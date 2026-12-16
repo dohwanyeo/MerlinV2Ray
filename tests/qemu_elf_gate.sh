@@ -35,7 +35,7 @@ cat > "${TMP_CFG_DIR}/vless_reality.json" <<'EOF'
         "realitySettings": {
           "serverName": "www.apple.com",
           "fingerprint": "chrome",
-          "publicKey": "m6_8v7yN9pL1qR3sT5uV7wX9yZ1aB3cD5eF7gH9iJ0k",
+          "publicKey": "y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg",
           "shortId": "1a2b3c4d",
           "spiderX": "/"
         }

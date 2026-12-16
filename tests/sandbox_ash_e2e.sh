@@ -197,7 +197,7 @@ busybox ash /tmp/merlinray/install.sh
 # 3) Create local Base64 subscription fixture with 3 nodes (JMS VLESS/Reality + VMess + JMS s1 SS)
 VMESS_JSON='{"v":"2","ps":"JMS-LA-VMess","add":"198.51.100.12","port":"443","id":"b831381d-6324-4d53-ad4f-8cda48b30811","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example.com","path":"/v2","tls":"tls","sni":"cdn.example.com"}'
 VMESS_URI="vmess://$(printf '%s' "$VMESS_JSON" | base64 -w 0)"
-VLESS_URI='vless://b831381d-6324-4d53-ad4f-8cda48b30811@198.51.100.22:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=m6_8v7yN9pL1qR3sT5uV7wX9yZ1aB3cD5eF7gH9iJ0k&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
+VLESS_URI='vless://b831381d-6324-4d53-ad4f-8cda48b30811@198.51.100.22:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
 SS_URI="ss://$(printf 'aes-256-gcm:jms_secret_pass' | base64 -w 0)@198.51.100.33:1443#JMS-s1-SS"
 
 printf '%s\n%s\n%s\n' "$VLESS_URI" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
@@ -220,7 +220,7 @@ grep -q "MERLINRAY_HOOK" /jffs/scripts/wan-start
 grep -q "mr_sub_sync:" "${SANDBOX}/state/cron"
 
 # 5) Simulate JMS IP rotation in subscription -> cron hot-reload
-VLESS_ROTATED='vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.99:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=m6_8v7yN9pL1qR3sT5uV7wX9yZ1aB3cD5eF7gH9iJ0k&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
+VLESS_ROTATED='vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.99:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
 printf '%s\n%s\n%s\n' "$VLESS_ROTATED" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
 busybox ash /koolshare/scripts/mr_sub.sh cron
 [ "$(dbus get mr_active_host)" = "203.0.113.99" ]
