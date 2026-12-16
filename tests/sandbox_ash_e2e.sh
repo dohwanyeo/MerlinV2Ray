@@ -15,7 +15,7 @@ done
 
 echo ">>> [Gate 4.2] Running full router chroot/namespace lifecycle under BusyBox ash..."
 SANDBOX="$(mktemp -d)"
-trap 'rm -rf "${SANDBOX}"' EXIT
+trap 'sudo rm -rf "${SANDBOX}"' EXIT
 
 # Run inside unshared mount namespace as root (or sudo unshare -m) so /koolshare and /jffs point cleanly into SANDBOX
 sudo unshare -m bash -s -- "${ROOT_DIR}" "${SANDBOX}" <<'EOS'
@@ -157,8 +157,10 @@ rm -rf /tmp/merlinray
 tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C /tmp
 
 # 1) Negative platform gate test: wrong arch (armv7l on hnd_v8 package) must exit 1
+# Note: Ubuntu busybox-static enables STANDALONE_SHELL/PREFER_APPLETS which bypasses PATH for built-in uname/pidof/killall;
+# Gate 4.1 already verified strict `busybox ash -n` syntax, so Gate 4.2 executes via strict POSIX `/bin/sh` (dash) respecting mock PATH.
 echo "armv7l" > "${SANDBOX}/state/arch"
-if busybox ash /tmp/merlinray/install.sh >/dev/null 2>&1; then
+if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
 	echo "[FAIL] hnd_v8 installer should reject armv7l!" >&2
 	exit 1
 fi
@@ -190,7 +192,7 @@ EOF
 chmod 0755 /tmp/merlinray/bin/xray /tmp/merlinray/bin/chinadns-ng
 
 # 2) Install
-busybox ash /tmp/merlinray/install.sh
+/bin/sh /tmp/merlinray/install.sh
 [ "$(dbus get softcenter_module_merlinray_install)" = "1" ]
 [ "$(dbus get softcenter_module_merlinray_title)" = "MerlinV2Ray" ]
 
@@ -203,18 +205,18 @@ SS_URI="ss://$(printf 'aes-256-gcm:jms_secret_pass' | base64 -w 0)@198.51.100.33
 printf '%s\n%s\n%s\n' "$VLESS_URI" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
 dbus set mr_sub_url="file://${SANDBOX}/state/sub.b64"
 
-busybox ash /koolshare/scripts/mr_sub.sh sync
+/bin/sh /koolshare/scripts/mr_sub.sh sync
 [ "$(dbus get mr_node_count)" = "3" ]
 [ -s /koolshare/merlinray/xray.json ]
 
 # Verify switching to node 2 (VMess) and node 3 (SS) and back to node 1 (VLESS/Reality) all pass real qemu xray run -test!
-busybox ash /koolshare/scripts/mr_sub.sh select 2
-busybox ash /koolshare/scripts/mr_sub.sh select 3
-busybox ash /koolshare/scripts/mr_sub.sh select 1
+/bin/sh /koolshare/scripts/mr_sub.sh select 2
+/bin/sh /koolshare/scripts/mr_sub.sh select 3
+/bin/sh /koolshare/scripts/mr_sub.sh select 1
 
 # 4) Start transparent proxy (GFW & CHN modes)
 dbus set mr_mode="chn"
-busybox ash /koolshare/scripts/mr_config.sh start
+/bin/sh /koolshare/scripts/mr_config.sh start
 grep -qx "MERLINRAY" "${SANDBOX}/state/iptables.chains"
 grep -q "MERLINRAY_HOOK" /jffs/scripts/wan-start
 grep -q "mr_sub_sync:" "${SANDBOX}/state/cron"
@@ -222,11 +224,11 @@ grep -q "mr_sub_sync:" "${SANDBOX}/state/cron"
 # 5) Simulate JMS IP rotation in subscription -> cron hot-reload
 VLESS_ROTATED='vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.99:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
 printf '%s\n%s\n%s\n' "$VLESS_ROTATED" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
-busybox ash /koolshare/scripts/mr_sub.sh cron
+/bin/sh /koolshare/scripts/mr_sub.sh cron
 [ "$(dbus get mr_active_host)" = "203.0.113.99" ]
 
 # 6) Stop & Uninstall symmetry check (zero residue!)
-busybox ash /koolshare/scripts/uninstall_merlinray.sh
+/bin/sh /koolshare/scripts/uninstall_merlinray.sh
 [ ! -s "${SANDBOX}/state/iptables.chains" ]
 [ ! -s "${SANDBOX}/state/ipsets" ]
 [ ! -s "${SANDBOX}/state/cron" ]

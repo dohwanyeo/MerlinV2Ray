@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/sync-public-assets.mjs && astro build",
+    "cf:build": "npm run build && cf-wrangler build",
+    "deploy": "npm run build && cf-wrangler build && cf deploy --prebuilt",
     "preview": "astro preview"
   },
   "dependencies": {
