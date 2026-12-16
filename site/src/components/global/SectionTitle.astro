@@ -1,0 +1,31 @@
+---
+import Text from "@/components/fundations/elements/Text.astro";
+
+interface Props {
+  eyebrow?: string;
+  title: string;
+  tag?: "h1" | "h2";
+  class?: string;
+}
+
+const { eyebrow, title, tag = "h2", class: className = "" } = Astro.props;
+---
+
+<div
+  class:list={[
+    "flex flex-col gap-4 border-b-2 border-foreground pb-6 lg:flex-row lg:items-end lg:justify-between",
+    className,
+  ]}
+>
+  <div class="space-y-2">
+    {eyebrow && (
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
+        {eyebrow}
+      </p>
+    )}
+    <Text tag={tag} variant="displayXL" class="max-w-4xl text-foreground">
+      {title}
+    </Text>
+  </div>
+  <slot />
+</div>

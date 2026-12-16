@@ -1,0 +1,99 @@
+name: Build, 5-Gate Verify, Release & Pages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: merlinv2ray-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.25
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+
+      - name: Install BusyBox, QEMU user-static, binutils & UPX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq busybox-static qemu-user-static binutils upx-ucl jq
+
+      - name: Build 7-platform offline tarballs
+        run: bash scripts/build_packages.sh
+
+      - name: Run Gates 1, 2 & 5 (SoftCenter Contract, Symmetry, Zero-Ad/Secret/DeAI)
+        run: python3 tests/run_all_gates.py --with-dist
+
+      - name: Run Gate 3 (ELF ABI & QEMU armv5/armv7/arm64 Live Execution)
+        run: bash tests/qemu_elf_gate.sh
+
+      - name: Run Gate 4 (True BusyBox ash Full Router Sandbox E2E)
+        run: bash tests/sandbox_ash_e2e.sh
+
+      - name: Upload built 7-platform packages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: merlinv2ray-packages
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* \
+              --title "MerlinV2Ray ${TAG}: 7-Platform Clean V2Ray & Xray Router Plugin" \
+              --notes-file RELEASE_NOTES.md
+          fi
+
+  deploy-companion-pages:
+    needs: verify-and-build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Astro companion site for GitHub Pages (/MerlinV2Ray/)
+        working-directory: site
+        env:
+          PUBLIC_SITE_TARGET: pages
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

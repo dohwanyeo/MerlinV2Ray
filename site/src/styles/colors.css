@@ -1,0 +1,11 @@
+@theme {
+  --color-background: oklch(0.978 0.002 248);
+  --color-foreground: oklch(0.22 0.018 260);
+  --color-muted: oklch(0.915 0.006 258);
+  --color-muted-foreground: oklch(0.47 0.016 258);
+  --color-night-300: oklch(0.8 0.016 260);
+  --color-night-600: oklch(0.4 0.02 260);
+  --color-accent: oklch(0.51 0.19 256);
+  --color-signal: oklch(0.62 0.17 154);
+  --color-surface: oklch(0.995 0.001 248);
+}

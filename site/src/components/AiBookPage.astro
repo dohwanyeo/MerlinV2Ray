@@ -1,0 +1,91 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Wrapper from "@/components/fundations/containers/Wrapper.astro";
+import SectionTitle from "@/components/global/SectionTitle.astro";
+import { COPY } from "@/data/copy";
+
+interface Props {
+  lang: "zh" | "en";
+}
+
+const { lang } = Astro.props;
+const t = COPY[lang];
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
+const siteOrigin = isPages ? "https://dohwanyeo.github.io/MerlinV2Ray" : "https://merlinv2ray.com";
+const basePath = isPages ? "/MerlinV2Ray" : "";
+
+const bookContent = fs.readFileSync(path.resolve(process.cwd(), "../books/BOOK.md"), "utf-8");
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "MerlinV2Ray",
+        item: `${siteOrigin}${lang === "zh" ? "/" : "/en/"}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: t.navAi,
+        item: `${siteOrigin}${lang === "zh" ? "/ai/" : "/en/ai/"}`,
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: t.aiMetaTitle,
+    description: t.aiMetaDesc,
+    url: `${siteOrigin}${lang === "zh" ? "/ai/" : "/en/ai/"}`,
+  },
+];
+---
+<BaseLayout lang={lang} title={t.aiMetaTitle} description={t.aiMetaDesc} pathSuffix="ai/" jsonLd={jsonLd}>
+  <section class="py-16 lg:py-24">
+    <Wrapper>
+      <SectionTitle
+        tag="h1"
+        eyebrow="::ILANG::v5.0::ENGINEERING_BOOK · AGENT-NATIVE ROUTER DELIVERY"
+        title={lang === "zh" ? "一句话交给桌面 AI，自动连路由器 SSH 装妥。" : "One prompt to your desktop AI. Automated LAN SSH delivery."}
+      />
+      <p class="mt-4 max-w-3xl text-base text-muted-foreground">
+        {lang === "zh"
+          ? "你只需要选择意图（仅安装纯净插件、导入订阅启动透明代理、回退指定历史版本、或彻底卸载还原），机型架构识别、内核校验、SHA-256 验签与软件中心注册全部由工程书锁死自动完成。"
+          : "You choose only the intent (install clean plugin, import subscription, roll back version, or uninstall). SoC detection, kernel gate checks, SHA-256 verification, and SoftCenter registration are deterministically executed."}
+      </p>
+
+      <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="rounded-xl border border-muted bg-surface p-5">
+          <p class="font-mono text-xs font-semibold text-accent">01 / INSTALL LATEST</p>
+          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh</code></pre>
+        </div>
+        <div class="rounded-xl border border-muted bg-surface p-5">
+          <p class="font-mono text-xs font-semibold text-accent">02 / INSTALL + SUBSCRIPTION</p>
+          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://..." --mode gfw</code></pre>
+        </div>
+        <div class="rounded-xl border border-muted bg-surface p-5">
+          <p class="font-mono text-xs font-semibold text-accent">03 / SAFE ROLLBACK</p>
+          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.0"</code></pre>
+        </div>
+      </div>
+
+      <div class="mt-10 rounded-xl border-2 border-foreground bg-surface p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-muted pb-4">
+          <span class="font-mono text-sm font-semibold text-foreground">books/BOOK.md (::ILANG::v5.0::ENGINEERING_BOOK)</span>
+          <div class="flex items-center gap-4 font-mono text-xs">
+            <a href={`${basePath}/books/BOOK.md`} class="text-accent underline underline-offset-4">Raw BOOK.md</a>
+            <a href={`${basePath}/skills/merlinv2ray/SKILL.md`} class="text-muted-foreground underline underline-offset-4 hover:text-foreground">SKILL.md</a>
+            <a href={`${basePath}/.well-known/agent-skills/index.json`} class="text-muted-foreground underline underline-offset-4 hover:text-foreground">agent-skills/index.json</a>
+          </div>
+        </div>
+        <pre class="mt-4 max-h-[540px] overflow-auto rounded-lg bg-foreground p-5 font-mono text-xs leading-relaxed text-background"><code>{bookContent}</code></pre>
+      </div>
+    </Wrapper>
+  </section>
+</BaseLayout>

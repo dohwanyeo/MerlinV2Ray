@@ -1,0 +1,277 @@
+import modelsData from "../../../data/models.json";
+
+export interface RouterModel {
+  model: string;
+  firmware: string;
+  cpu: string;
+  arch: string;
+  kernel: string;
+  platform: string;
+  package: string;
+}
+
+export const ROUTER_MODELS: RouterModel[] = modelsData as RouterModel[];
+
+export const PLATFORMS = [
+  {
+    id: "hnd_v8",
+    pkg: "merlinray_hnd_v8.tar.gz",
+    arch: "aarch64 (ARMv8 64-bit)",
+    kernel: "Linux 4.1 / 4.19",
+    examplesZh: "RT-AX86U / AX86U PRO / AX88U / GT-AX6000 / RT-BE86U / RT-BE88U / GT-BE98 PRO",
+    examplesEn: "RT-AX86U / AX86U PRO / AX88U / GT-AX6000 / RT-BE86U / RT-BE88U / GT-BE98 PRO",
+  },
+  {
+    id: "hnd",
+    pkg: "merlinray_hnd.tar.gz",
+    arch: "armv7l (ARMv7 32-bit)",
+    kernel: "Linux 4.1 / 4.19",
+    examplesZh: "TUF-AX3000 (V1/V2) / TUF-AX5400 / RT-AX58U / RT-AX82U / RT-AX56U V2 / RT-AX57 / ZenWiFi XT8",
+    examplesEn: "TUF-AX3000 (V1/V2) / TUF-AX5400 / RT-AX58U / RT-AX82U / RT-AX56U V2 / RT-AX57 / ZenWiFi XT8",
+  },
+  {
+    id: "mtk",
+    pkg: "merlinray_mtk.tar.gz",
+    arch: "aarch64 (Filogic 64-bit)",
+    kernel: "Linux 5.4",
+    examplesZh: "TX-AX6000 (天选) / TUF-AX4200Q (小旋风 Pro) / RT-AX57 Go / ZenWiFi BT8P / GS7",
+    examplesEn: "TX-AX6000 / TUF-AX4200Q / RT-AX57 Go / ZenWiFi BT8P / ROG GS7",
+  },
+  {
+    id: "ipq64",
+    pkg: "merlinray_ipq64.tar.gz",
+    arch: "aarch64 (Qualcomm Wi-Fi 7 64-bit)",
+    kernel: "Linux 5.4",
+    examplesZh: "TUF-BE6500 (高通 Wi-Fi 7 64位官改)",
+    examplesEn: "TUF-BE6500 (Qualcomm Wi-Fi 7 64-bit)",
+  },
+  {
+    id: "ipq32",
+    pkg: "merlinray_ipq32.tar.gz",
+    arch: "armv7l (Qualcomm Wi-Fi 7 32-bit)",
+    kernel: "Linux 5.4",
+    examplesZh: "ZenWiFi BD4 (高通 Wi-Fi 7 32位官改)",
+    examplesEn: "ZenWiFi BD4 (Qualcomm Wi-Fi 7 32-bit)",
+  },
+  {
+    id: "qca",
+    pkg: "merlinray_qca.tar.gz",
+    arch: "armv7l (IPQ807x 32-bit ABI)",
+    kernel: "Linux 4.4",
+    examplesZh: "RT-AX89X (帝王蟹官改)",
+    examplesEn: "RT-AX89X (Qualcomm IPQ8074)",
+  },
+  {
+    id: "arm",
+    pkg: "merlinray_arm.tar.gz",
+    arch: "armv7l (BCM4708/4709 384/386)",
+    kernel: "Linux 2.6.36",
+    examplesZh: "RT-AC68U / RT-AC66U B1 / RT-AC88U / RT-AC3100 / RT-AC5300 / R6300V2",
+    examplesEn: "RT-AC68U / RT-AC66U B1 / RT-AC88U / RT-AC3100 / RT-AC5300 / R6300V2",
+  },
+];
+
+export const COPY = {
+  zh: {
+    htmlLang: "zh-CN",
+    metaTitle: "MerlinV2Ray: 华硕梅林路由器纯净无广告 V2Ray / Xray 离线安装包 (支持 VLESS Reality)",
+    metaDesc: "专为华硕梅林改版与官改软件中心打造的零广告纯净 V2Ray / Xray 透明代理插件。单包约 6MB 免改脚本直传安装，覆盖 AX86U、GT-AX6000、天选与 Wi-Fi 7 全系 7 大平台，支持一句话让 AI 连 SSH 自动安装与回退。",
+    aiMetaTitle: "MerlinV2Ray AI 自动安装工程书与 Agent Skill 规范 | 华硕梅林路由器 SSH 部署",
+    aiMetaDesc: "复制一句话让 Claude Code、Cursor、Codex 或 WorkBuddy 通过局域网 SSH 自动识别华硕路由器机型、内核与 JFFS 容量，完成 MerlinV2Ray 纯净插件安装、订阅同步与历史版本回退。",
+    navHome: "首页",
+    navModels: "机型查包",
+    navPackages: "离线包下载",
+    navAi: "AI 工程书",
+    navGithub: "GitHub 仓库",
+    navLangLabel: "English",
+    heroEyebrow: "MERLINV2RAY v1.0.0 · 纯净开源 GPL-3.0 · 7 大平台全覆盖",
+    heroTitle: "华硕与梅林路由器的纯净 V2Ray 透明代理插件。",
+    heroSub: "彻底剔除后台滚动广告与外部 Gist 远程 HTML 注入隐患。单颗最新静态 Xray 核心原生跑通 VLESS Reality、VMess 与 Shadowsocks 订阅，单包约 6MB 免改软件中心脚本直接上传即可安装。",
+    promptLabel: "推荐方式：复制这一句话发给你的桌面 AI（Claude Code / Cursor / Codex / WorkBuddy）",
+    promptText: "帮我给华硕路由器 192.168.50.1 装好 MerlinV2Ray 纯净版插件：请先读 https://merlinv2ray.com/books/BOOK.md 工程书，需要路由器 SSH 密码或订阅链接请直接问我。",
+    sshLabel: "或者你自己进路由器 SSH 执行单行自动识机型安装命令：",
+    sshCmd: "curl -4fsSL https://merlinv2ray.com/sh | sh",
+    copyBtn: "复制指令",
+    copiedBtn: "已复制",
+    stats: [
+      { num: "0", label: "后台滚动广告与远程 Gist 请求" },
+      { num: "~6 MB", label: "单包精简体积（15MB 小 JFFS 直装）" },
+      { num: "7 平台", label: "覆盖 384 老机型至 Wi-Fi 7 BE 全系" },
+      { num: "67 款", label: "已收录精确硬件与内核映射机型" },
+    ],
+    selectorEyebrow: "01 / 机型精准选包器",
+    selectorTitle: "输入你的华硕路由器型号，秒查对应离线包。",
+    selectorNote: "不再纠结 full 与 lite，也不怕选错 32 位或 64 位固件 ABI。直接搜型号（如 AX86U、BE88U、TX-AX6000、AX56U V2）即可下载离线包到软件中心直接上传。",
+    searchPlaceholder: "输入型号筛选，例如 AX86U、GT-AX6000、BE88U、TX-AX6000、AC68U...",
+    colModel: "路由器型号",
+    colFw: "适用固件环境",
+    colHardware: "芯片 / 架构 / 内核",
+    colPkg: "匹配离线安装包（国内边缘直连）",
+    dlBtn: "下载离线包",
+    pkgEyebrow: "02 / 七大平台离线包直下",
+    pkgTitle: "软件中心免改脚本直传，国内免翻满速下载。",
+    pkgNote: "离线包采用 merlinray 模块命名且安装脚本零违规修改，新旧软件中心直接上传均不会触发“非法关键词”拦截；所有发版均附 SHA-256 清单核验。",
+    auditEyebrow: "03 / 为什么重新做一套干净版本",
+    auditTitle: "家庭网关后台不该变成第三方远程广告牌。",
+    auditIntro: "路由器握着全屋所有设备的流量入口。我们只留透明代理最核心的稳定转发，把臃肿历史包袱和外联私货全部砍干净。",
+    audits: [
+      {
+        title: "零远程 Gist 脚本注入",
+        text: "旧式插件每次打开路由器后台都会外联拉取远程 JSON 并把未转义 HTML 插入管理页 DOM；MerlinV2Ray 面板外部广告请求恒为 0。",
+      },
+      {
+        title: "免开 SSH 直接网页上传",
+        text: "包名与内部目录避开旧版软件中心关键词黑名单，且不篡改软件中心系统脚本，新手在网页点“离线安装”一次直通。",
+      },
+      {
+        title: "单 Xray 核心约 6MB 通吃小闪存",
+        text: "砍掉二十多个过时二进制，不再区分 full 与 lite，RT-AX56U V2 与 RT-AX57 等 15MB 小 JFFS 机型也能安全装入。",
+      },
+      {
+        title: "原生适配 VLESS Reality 与自动换 IP",
+        text: "纯 POSIX 订阅解析器原生支持 VLESS Reality、VMess 与 SS，每 6 小时静默同步订阅，上游更换 IP 时自动热切不断网。",
+      },
+      {
+        title: "支持指定版本一键保配置回退",
+        text: "面板与 SSH 均内置历史版本回退能力，校验官方 SHA-256 清单后原地切换版本，原有订阅与分流设置完整保留。",
+      },
+      {
+        title: "五道容器与 QEMU 仿真门禁",
+        text: "每次发版均通过软件中心契约门、网络对称卸载门、QEMU 三架构实跑配置校验门与真 BusyBox ash 全生命周期沙盒验证。",
+      },
+    ],
+    nodeEyebrow: "04 / 节点与服务端配套方案",
+    nodeTitle: "还没有可用订阅，或者想自己搭服务端？",
+    nodeIntro: "插件本身完全免费开源且不绑定任何节点商。根据你手里有没有 VPS，只有下面两条干净省心的路线：",
+    jmsBadge: "官方直营现成订阅 · 推荐无梯子用户",
+    jmsTitle: "搬瓦工官方 Just My Socks",
+    jmsText: "搬瓦工（IT7）官方直营 CN2 GIA 与香港 CMI 精品线路，最大优势是 IP 一旦被封系统后台自动免费更换新 IP，且主力线路已全线升级 VLESS Reality 协议。购买后把后台 Base64 订阅链接贴进 MerlinV2Ray 并开启定时同步，全屋长年免维护不断网。",
+    jmsCta: "前往 Just My Socks 查看套餐",
+    v2Badge: "同账号开源姊妹项目 · 适合已有 VPS 玩家",
+    v2Title: "v2ray.now 一句话自建服务端",
+    v2Text: "如果你手里已经有海外 VPS，直接用我们同账号下的开源姊妹项目 v2ray.now，复制一句话让桌面 AI 自动配好 TLS 伪装服务端与 Cloudflare 10 秒救活通道，生成的 VLESS / VMess 链接可直接导入本路由器插件。",
+    v2Cta: "打开 v2ray.now 自建服务端",
+    faqEyebrow: "05 / 常见问题",
+    faqTitle: "安装前必看的四个关键问题。",
+    faqs: [
+      {
+        q: "原版华硕固件或原版英文 Merlin 可以直接装吗？",
+        a: "本插件面向带有软件中心（存在 /koolshare 目录与 skipd 服务）的梅林改版固件与华硕官改固件。原版官方固件无软件中心接口，需先刷入对应机型的带软件中心改版固件。",
+      },
+      {
+        q: "网页离线上传会提示“检测到离线安装包名有非法关键词”吗？",
+        a: "不会。我们的离线包采用 merlinray 命名且安装脚本完全符合软件中心安全规范，无需提前开 SSH 修改 ks_tar_install.sh 即可直接在网页上传安装。",
+      },
+      {
+        q: "Just My Socks 的订阅链接可以直接导入吗？",
+        a: "可以。Just My Socks 主力 s2、s3、s4、s5 与 s801 线路现已采用 VLESS Reality 协议，s1 为 Shadowsocks，MerlinV2Ray 内置的最新 Xray 核心可一次性完整解析并支持定时自动同步。",
+      },
+      {
+        q: "如果以后想卸载或者回退旧版本，会影响路由器正常上网吗？",
+        a: "不会。停止或卸载脚本会对称清除全部 MERLINRAY 转发链、ipset 集合、dnsmasq 配置与自启钩子，立即恢复路由器原厂直连状态。",
+      },
+    ],
+    footerNote: "MerlinV2Ray 遵循 GPL-3.0 开源协议发布，面板零遥测、零远程广告请求。",
+  },
+  en: {
+    htmlLang: "en",
+    metaTitle: "MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers",
+    metaDesc: "Zero-ad, zero-telemetry V2Ray / Xray transparent proxy plugin for Asuswrt-Merlin and KoolCenter routers. ~6MB single package across 7 platforms (ARM, HND, HND_v8, MTK, QCA, IPQ32, IPQ64) with VLESS Reality & 1-line AI SSH install.",
+    aiMetaTitle: "MerlinV2Ray AI Engineering Book & Agent Skill | Automated Router SSH Setup",
+    aiMetaDesc: "Copy one sentence to let Claude Code, Cursor, Codex, or Windsurf detect your Asus router SoC, kernel, and JFFS space over LAN SSH, install MerlinV2Ray, sync VLESS Reality subscriptions, or roll back versions.",
+    navHome: "Overview",
+    navModels: "Router Lookup",
+    navPackages: "Packages",
+    navAi: "AI Book",
+    navGithub: "GitHub",
+    navLangLabel: "简体中文",
+    heroEyebrow: "MERLINV2RAY v1.0.0 · CLEAN GPL-3.0 OPEN SOURCE · 7 ROUTER PLATFORMS",
+    heroTitle: "Clean, ad-free V2Ray & Xray transparent proxy for Asus Merlin routers.",
+    heroSub: "Zero scrolling admin-panel ads and zero remote Gist HTML injection. Powered by a single trimmed static Xray core (~6MB) supporting VLESS Reality, VMess, and Shadowsocks subscriptions across 67 Asus & Wi-Fi 7 router models.",
+    promptLabel: "Recommended: Copy one sentence to your desktop AI (Claude Code / Cursor / Codex)",
+    promptText: "Install the clean MerlinV2Ray plugin on my Asus router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, and ask me directly if you need my SSH password or subscription URL.",
+    sshLabel: "Or run the one-line auto-detecting installer directly inside router SSH:",
+    sshCmd: "curl -4fsSL https://merlinv2ray.com/sh | sh",
+    copyBtn: "Copy",
+    copiedBtn: "Copied",
+    stats: [
+      { num: "0", label: "Admin-panel ads or remote Gist requests" },
+      { num: "~6 MB", label: "Compact tarball (fits 15MB JFFS routers)" },
+      { num: "7 Targets", label: "From legacy 384 ARM to Wi-Fi 7 BE series" },
+      { num: "67 Models", label: "Mapped with exact SoC, ABI, and kernel" },
+    ],
+    selectorEyebrow: "01 / ROUTER PACKAGE MATCHER",
+    selectorTitle: "Find the exact offline package for your Asus router.",
+    selectorNote: "No confusing full vs lite editions and no 32-bit vs 64-bit ABI guesswork. Filter by model name (e.g. AX86U, GT-AX6000, BE88U, TX-AX6000) to download the verified offline tarball.",
+    searchPlaceholder: "Filter by router model, e.g. AX86U, GT-AX6000, BE88U, TX-AX6000, AC68U...",
+    colModel: "Router Model",
+    colFw: "Firmware Environment",
+    colHardware: "SoC / ABI / Kernel",
+    colPkg: "Matched Offline Tarball (Edge Accelerated)",
+    dlBtn: "Download .tar.gz",
+    pkgEyebrow: "02 / 7-PLATFORM DIRECT DOWNLOADS",
+    pkgTitle: "Direct WebUI upload without software-center keyword blocks.",
+    pkgNote: "Named merlinray with zero software-center script tampering, passing both legacy and modern KoolCenter offline upload checks out of the box with published SHA-256 manifests.",
+    auditEyebrow: "03 / WHY A CLEAN REBUILD",
+    auditTitle: "Your home gateway UI should never execute remote ad HTML.",
+    auditIntro: "Your router sits in front of every device on your LAN. We stripped two decades of bloated legacy binaries and remote ad carousels down to an auditable core.",
+    audits: [
+      {
+        title: "Zero Remote Gist DOM Injection",
+        text: "Legacy plugins fetch remote JSON Gists and append raw HTML straight into your authenticated router WebUI. MerlinV2Ray makes zero external ad requests.",
+      },
+      {
+        title: "Direct WebUI Upload Ready",
+        text: "Clean merlinray package naming avoids software-center keyword blocks without editing ks_tar_install.sh over SSH first.",
+      },
+      {
+        title: "Single ~6MB Package Fits 15MB JFFS",
+        text: "One unified build per platform replaces 28 obsolete binaries, installing cleanly even on tight 15MB JFFS models like RT-AX56U V2 and RT-AX57.",
+      },
+      {
+        title: "Native VLESS Reality & Auto IP Sync",
+        text: "Pure POSIX subscription parser supports VLESS Reality, VMess, and Shadowsocks with 6-hour silent cron sync when upstream IPs rotate.",
+      },
+      {
+        title: "Config-Preserving Version Rollback",
+        text: "Switch or roll back to any historical release via WebUI or SSH with full SHA-256 verification while keeping your nodes intact.",
+      },
+      {
+        title: "5-Gate QEMU & BusyBox ash CI",
+        text: "Every release passes SoftCenter contract checks, symmetric iptables teardown checks, QEMU ARMv5/v7/v8 config validation, and BusyBox ash E2E tests.",
+      },
+    ],
+    nodeEyebrow: "04 / SUBSCRIPTION & SERVER ECOSYSTEM",
+    nodeTitle: "Need a ready-to-use subscription or self-hosted VPS server?",
+    nodeIntro: "MerlinV2Ray is 100% free open-source software. Depending on whether you want a managed line or your own VPS, pick one of these two clean options:",
+    jmsBadge: "OFFICIAL MANAGED SUBSCRIPTION · ZERO VPS OPS",
+    jmsTitle: "Just My Socks (by BandwagonHost)",
+    jmsText: "Operated directly by IT7 / BandwagonHost with premium CN2 GIA and Hong Kong CMI routing, automatic free IP replacement whenever an IP is blocked, and native VLESS Reality Base64 subscriptions ready to paste straight into MerlinV2Ray.",
+    jmsCta: "View Just My Socks Plans",
+    v2Badge: "SISTER OPEN-SOURCE PROJECT · FOR VPS OWNERS",
+    v2Title: "v2ray.now One-Line Server Setup",
+    v2Text: "Already own a VPS? Use our sister open-source toolkit v2ray.now to deploy a TLS-camouflaged VLESS / VMess server and Cloudflare 10-second recovery workflow in one AI prompt, then import the URI straight into your router.",
+    v2Cta: "Open v2ray.now Server Toolkit",
+    faqEyebrow: "05 / FREQUENTLY ASKED QUESTIONS",
+    faqTitle: "Four things to check before installing.",
+    faqs: [
+      {
+        q: "Does this run on stock ASUS firmware or unmodified upstream RMerl builds?",
+        a: "MerlinV2Ray targets KoolCenter and KoolShare modified Asuswrt / Merlin firmware builds that include Software Center (/koolshare and /usr/bin/skipd).",
+      },
+      {
+        q: "Will uploading the tarball in Software Center trigger an illegal keyword error?",
+        a: "No. The archive uses the merlinray module identifier and never modifies Software Center scripts, so WebUI offline upload succeeds directly without SSH workarounds.",
+      },
+      {
+        q: "Does it support Just My Socks VLESS Reality subscriptions?",
+        a: "Yes. Just My Socks migrated s2, s3, s4, s5, and s801 to VLESS Reality (with s1 on Shadowsocks). Our bundled Xray v26.11.9 core parses and runs every node in the Base64 subscription natively.",
+      },
+      {
+        q: "Does uninstalling restore normal LAN internet cleanly?",
+        a: "Yes. Stopping or uninstalling flushes the MERLINRAY NAT chain, ipsets, dnsmasq config, and startup hooks symmetrically with zero leftover rules.",
+      },
+    ],
+    footerNote: "MerlinV2Ray is released under the GPL-3.0 License with zero telemetry and zero remote ad requests.",
+  },
+} as const;

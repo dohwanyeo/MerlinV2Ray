@@ -1,0 +1,16 @@
+---
+interface Props {
+  variant?: "standard" | "prose";
+  class?: string;
+}
+const { variant = "standard", class: extraClass = "" } = Astro.props;
+const variantClasses = {
+  standard: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 w-full",
+  prose: "prose max-w-none",
+};
+const classes = `${variantClasses[variant]} ${extraClass}`.trim();
+---
+
+<div class={classes}>
+  <slot />
+</div>

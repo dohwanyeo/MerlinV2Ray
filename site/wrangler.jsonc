@@ -1,0 +1,14 @@
+{
+  "name": "merlinv2ray",
+  "main": "./worker/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "merlinv2ray.com/*", "zone_name": "merlinv2ray.com" },
+    { "pattern": "www.merlinv2ray.com/*", "zone_name": "merlinv2ray.com" }
+  ]
+}

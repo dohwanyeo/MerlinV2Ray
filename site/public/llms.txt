@@ -1,0 +1,17 @@
+# MerlinV2Ray
+
+> Clean, zero-ad, zero-telemetry V2Ray / Xray transparent proxy plugin for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Supports VLESS Reality, VMess, and Shadowsocks subscriptions in a single ~6MB package.
+
+Updated: 2026-12-16
+
+## Core Resources
+- [Chinese Homepage](https://merlinv2ray.com/): Model matcher (67 Asus models), 7-platform downloads, and 1-line AI SSH setup (https://merlinv2ray.com/index.md)
+- [English Homepage](https://merlinv2ray.com/en/): English documentation, package matrix, and router lookup (https://merlinv2ray.com/en/index.md)
+- [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK for automated LAN SSH delivery
+- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest (SHA-256: cb12bbd439cf635a232363f4731e1f749b7fbbca091e2f7b373b15226bfcc70a)
+- [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs or rolls back
+- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest version and 7-platform SHA-256 checksums
+
+## Related Ecosystem
+- [Managed VLESS/Reality Subscription](https://justmysocks.store): Official BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
+- [Self-Hosted VPS Server Toolkit](https://v2ray.now/): Sister open-source project for 1-line VPS VLESS/VMess server setup

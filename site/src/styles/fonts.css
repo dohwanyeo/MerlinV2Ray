@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "Switzer Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 101%;
+  ascent-override: 97%;
+  descent-override: 24.8%;
+  line-gap-override: 8.9%;
+}
+
+@theme {
+  --font-sans: "Switzer", "Switzer Fallback", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

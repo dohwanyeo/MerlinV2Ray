@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://merlinv2ray.com/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/ai/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/ai/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/ai/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/ai/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/ai/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/ai/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/ai/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/ai/" />
+  </url>
+</urlset>

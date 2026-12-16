@@ -1,0 +1,135 @@
+---
+import "@/styles/global.css";
+import Wrapper from "@/components/fundations/containers/Wrapper.astro";
+import { COPY } from "@/data/copy";
+
+interface Props {
+  lang: "zh" | "en";
+  title: string;
+  description: string;
+  pathSuffix?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const {
+  lang,
+  title,
+  description,
+  pathSuffix = "",
+  noindex = false,
+  jsonLd,
+} = Astro.props;
+
+const t = COPY[lang];
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
+const siteOrigin = isPages ? "https://dohwanyeo.github.io" : "https://merlinv2ray.com";
+const basePath = isPages ? "/MerlinV2Ray" : "";
+
+const zhUrl = `${siteOrigin}${basePath}/${pathSuffix}`;
+const enUrl = `${siteOrigin}${basePath}/en/${pathSuffix}`;
+const canonicalUrl = lang === "zh" ? zhUrl : enUrl;
+const ogImage = `${siteOrigin}${basePath}/og.png`;
+
+const homeHref = lang === "zh" ? `${basePath}/` : `${basePath}/en/`;
+const aiHref = lang === "zh" ? `${basePath}/ai/` : `${basePath}/en/ai/`;
+const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${basePath}/${pathSuffix}`;
+---
+<!DOCTYPE html>
+<html lang={t.htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? "noindex, follow" : "index, follow, max-image-preview:large"} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="x-default" href={zhUrl} />
+    <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
+    <link rel="alternate" type="text/markdown" href={`${canonicalUrl}index.md`} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MerlinV2Ray" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content={lang === "zh" ? "zh_CN" : "en_US"} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {jsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
+  </head>
+  <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased">
+    <header class="sticky top-0 z-40 border-b border-muted bg-background/90 backdrop-blur-md">
+      <Wrapper class="flex h-16 items-center justify-between gap-4">
+        <a href={homeHref} class="flex items-center gap-2.5 font-semibold tracking-tight text-foreground">
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-foreground font-mono text-xs font-bold text-background">M</span>
+          <span class="text-lg">MerlinV2Ray</span>
+          <span class="hidden rounded-full border border-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block">v1.0.0</span>
+        </a>
+        <nav class="flex items-center gap-4 text-sm font-medium sm:gap-6" aria-label="Primary">
+          <a href={`${homeHref}#models`} class="text-muted-foreground transition-colors hover:text-foreground">{t.navModels}</a>
+          <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground md:inline">{t.navPackages}</a>
+          <a href={aiHref} class="text-muted-foreground transition-colors hover:text-foreground">{t.navAi}</a>
+          {isPages && (
+            <a href="https://merlinv2ray.com/" target="_blank" rel="noopener" class="font-semibold text-accent hover:underline">
+              merlinv2ray.com
+            </a>
+          )}
+          <a href="https://github.com/dohwanyeo/MerlinV2Ray" target="_blank" rel="noopener noreferrer" class="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline">
+            {t.navGithub}
+          </a>
+          <a href={switchLangHref} class="rounded-md border border-muted bg-surface px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+            {t.navLangLabel}
+          </a>
+        </nav>
+      </Wrapper>
+    </header>
+
+    <main class="grow">
+      <slot />
+    </main>
+
+    <footer class="border-t-2 border-foreground bg-surface py-12">
+      <Wrapper class="flex flex-col justify-between gap-8 md:flex-row md:items-center">
+        <div class="space-y-2">
+          <p class="font-semibold text-foreground">MerlinV2Ray · Clean Router Proxy Architecture</p>
+          <p class="max-w-xl text-sm text-muted-foreground">{t.footerNote}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-5 text-sm font-medium">
+          {isPages ? (
+            <a href="https://merlinv2ray.com/" target="_blank" rel="noopener" class="text-foreground underline underline-offset-4">
+              merlinv2ray.com
+            </a>
+          ) : (
+            <a href="https://dohwanyeo.github.io/MerlinV2Ray/" target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
+              GitHub Pages Mirror
+            </a>
+          )}
+          <a href="https://github.com/dohwanyeo/MerlinV2Ray/releases" target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
+            Releases
+          </a>
+          <a href="https://v2ray.now/" target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
+            v2ray.now
+          </a>
+          <a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer" class="text-muted-foreground hover:text-foreground">
+            Just My Socks
+          </a>
+          <a href={`${basePath}/llms.txt`} class="font-mono text-xs text-muted-foreground hover:text-foreground">
+            llms.txt
+          </a>
+        </div>
+      </Wrapper>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,605 @@
+[
+  {
+    "model": "RT-AX86U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX86U PRO",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX86S",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4906",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX88U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX88U PRO",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AX6000",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AX11000",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AX11000 PRO",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AXE11000",
+    "firmware": "梅林改版",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AXE16000",
+    "firmware": "梅林改版",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-BE88U",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-BE86U",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-BE92U",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM6765",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-BE96U",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-BE98",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-BE98 PRO",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-BE58 GO",
+    "firmware": "梅林改版 3006.102",
+    "cpu": "BCM6764",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AC86U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4906",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AC2900",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4906",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "GT-AC5300",
+    "firmware": "华硕官改",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX68U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4906",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RT-AX92U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4906",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "ZenWiFi Pro XT12",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "ZenWiFi Pro ET12",
+    "firmware": "华硕官改",
+    "cpu": "BCM4912",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "ZenWiFi BQ16",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "BCM4916",
+    "arch": "aarch64",
+    "kernel": "4.19",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "RAX80",
+    "firmware": "梅林改版",
+    "cpu": "BCM4908",
+    "arch": "aarch64",
+    "kernel": "4.1",
+    "platform": "hnd_v8",
+    "package": "merlinray_hnd_v8.tar.gz"
+  },
+  {
+    "model": "TUF-AX3000",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "TUF-AX3000 V2",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "TUF-AX5400",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX58U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX58U V2",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX3000",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX3000 V2",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX82U",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX82U V2",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX5400",
+    "firmware": "梅林改版",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX56U",
+    "firmware": "梅林改版",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX56U V2",
+    "firmware": "华硕官改 (15MB JFFS)",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX57",
+    "firmware": "华硕官改 (15MB JFFS)",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX1800",
+    "firmware": "梅林改版",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AX95Q",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-AXE95Q",
+    "firmware": "梅林改版",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "ZenWiFi XT8",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "ZenWiFi ET8",
+    "firmware": "梅林改版",
+    "cpu": "BCM6756",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "ZenWiFi XD4",
+    "firmware": "华硕官改",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "ZenWiFi XD6",
+    "firmware": "梅林改版 / 官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "GS-AX3000",
+    "firmware": "华硕官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "GS-AX5400",
+    "firmware": "华硕官改",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "TUF-BE3600",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "BCM6764L",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RT-BE58U",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "BCM6764L",
+    "arch": "armv7l",
+    "kernel": "4.19",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RAX50",
+    "firmware": "梅林改版",
+    "cpu": "BCM6750",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "RAX70",
+    "firmware": "梅林改版",
+    "cpu": "BCM6755",
+    "arch": "armv7l",
+    "kernel": "4.1",
+    "platform": "hnd",
+    "package": "merlinray_hnd.tar.gz"
+  },
+  {
+    "model": "TX-AX6000",
+    "firmware": "华硕官改 (天选路由)",
+    "cpu": "MT7986A",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "TUF-AX4200Q",
+    "firmware": "华硕官改 (小旋风 Pro)",
+    "cpu": "MT7986A",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "RT-AX57 Go",
+    "firmware": "华硕官改",
+    "cpu": "MT7981B",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "ZenWiFi BT8P",
+    "firmware": "华硕官改",
+    "cpu": "MT7988",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "GS7 (ROG 魔盒)",
+    "firmware": "华硕官改",
+    "cpu": "MT7988",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "GS-BE7200X",
+    "firmware": "华硕官改",
+    "cpu": "MT7988",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "mtk",
+    "package": "merlinray_mtk.tar.gz"
+  },
+  {
+    "model": "RT-AX89X",
+    "firmware": "华硕官改 (帝王蟹)",
+    "cpu": "IPQ8074",
+    "arch": "armv7l (32位ABI)",
+    "kernel": "4.4",
+    "platform": "qca",
+    "package": "merlinray_qca.tar.gz"
+  },
+  {
+    "model": "ZenWiFi BD4",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "IPQ5312",
+    "arch": "armv7l",
+    "kernel": "5.4",
+    "platform": "ipq32",
+    "package": "merlinray_ipq32.tar.gz"
+  },
+  {
+    "model": "TUF-BE6500",
+    "firmware": "华硕官改 3006.102",
+    "cpu": "IPQ5322",
+    "arch": "aarch64",
+    "kernel": "5.4",
+    "platform": "ipq64",
+    "package": "merlinray_ipq64.tar.gz"
+  },
+  {
+    "model": "RT-AC68U",
+    "firmware": "梅林改版 384/386",
+    "cpu": "BCM4708",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  },
+  {
+    "model": "RT-AC66U B1",
+    "firmware": "梅林改版 384/386",
+    "cpu": "BCM4708",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  },
+  {
+    "model": "RT-AC88U",
+    "firmware": "梅林改版 384/386",
+    "cpu": "BCM4709",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  },
+  {
+    "model": "RT-AC3100",
+    "firmware": "梅林改版 384/386",
+    "cpu": "BCM4709",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  },
+  {
+    "model": "RT-AC5300",
+    "firmware": "梅林改版 384/386",
+    "cpu": "BCM4709",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  },
+  {
+    "model": "R6300V2",
+    "firmware": "梅林改版 386",
+    "cpu": "BCM4708",
+    "arch": "armv7l",
+    "kernel": "2.6.36",
+    "platform": "arm",
+    "package": "merlinray_arm.tar.gz"
+  }
+]

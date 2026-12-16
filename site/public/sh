@@ -1,0 +1,189 @@
+#!/bin/sh
+# MerlinV2Ray one-line SSH auto-detector, installer, subscription importer & rollback tool
+# Usage on Asuswrt-Merlin / KoolCenter router SSH:
+#   curl -4fsSL https://merlinv2ray.com/sh | sh
+#   curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://..." --mode gfw
+#   curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback 1.0.0
+#   curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
+
+set -e
+
+DL_BASE="${MERLINV2RAY_DL_BASE:-https://merlinv2ray.com/dl}"
+ACTION="install"
+TARGET_VER="latest"
+SUB_URL=""
+NODE_URI=""
+PROXY_MODE=""
+
+log() {
+	printf '[MerlinV2Ray] %s\n' "$*"
+}
+
+die() {
+	printf '[MerlinV2Ray][ERROR] %s\n' "$*" >&2
+	exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--install) ACTION="install"; shift ;;
+		--rollback|--version)
+			[ "$#" -ge 2 ] || die "缺少目标版本号参数（示例：--rollback 1.0.0）"
+			ACTION="install"
+			TARGET_VER="${2#v}"
+			shift 2
+			;;
+		--sub)
+			[ "$#" -ge 2 ] || die "缺少订阅地址参数"
+			SUB_URL="$2"
+			shift 2
+			;;
+		--uri)
+			[ "$#" -ge 2 ] || die "缺少节点链接参数"
+			NODE_URI="$2"
+			shift 2
+			;;
+		--mode)
+			[ "$#" -ge 2 ] || die "缺少分流模式参数（gfw | chn | global）"
+			PROXY_MODE="$2"
+			shift 2
+			;;
+		--doctor|--status) ACTION="doctor"; shift ;;
+		--uninstall) ACTION="uninstall"; shift ;;
+		*) die "未知参数：$1" ;;
+	esac
+done
+
+detect_router_platform() {
+	[ -d /koolshare ] && [ -x /usr/bin/skipd ] || die "当前路由器未检测到 KoolCenter / KoolShare 软件中心环境（缺少 /koolshare 或 /usr/bin/skipd）。"
+
+	ODMPID=$(nvram get odmpid 2>/dev/null || true)
+	PRODUCTID=$(nvram get productid 2>/dev/null || true)
+	MODEL="${ODMPID:-$PRODUCTID}"
+	UNAME_M=$(uname -m 2>/dev/null || true)
+	KVER=$(uname -r 2>/dev/null | awk -F '.' '{print $1"."$2}')
+	SC_PLAT=""
+	if [ -x /koolshare/bin/sc-endpoint ]; then
+		SC_PLAT=$(/koolshare/bin/sc-endpoint platform 2>/dev/null || true)
+	fi
+
+	case "$SC_PLAT" in
+		mtksoft)   PLAT="mtk"; return 0 ;;
+		qcasoft)   PLAT="qca"; return 0 ;;
+		ipq32soft) PLAT="ipq32"; return 0 ;;
+		ipq64soft) PLAT="ipq64"; return 0 ;;
+	esac
+
+	case "${KVER}:${UNAME_M}" in
+		2.6:armv7l) PLAT="arm" ;;
+		4.1:aarch64|4.19:aarch64) PLAT="hnd_v8" ;;
+		4.1:armv7l|4.19:armv7l)   PLAT="hnd" ;;
+		4.4:armv7l)               PLAT="qca" ;;
+		5.4:armv7l)               PLAT="ipq32" ;;
+		5.4:aarch64)
+			case "$MODEL" in
+				*BE6500*|*6500*|IPQ*|ipq*) PLAT="ipq64" ;;
+				*) PLAT="mtk" ;;
+			esac
+			;;
+		*)
+			die "暂不支持当前架构与内核组合（MODEL=${MODEL}, ARCH=${UNAME_M}, KERNEL=${KVER}）。"
+			;;
+	esac
+}
+
+fetch_file() {
+	url="$1"
+	dest="$2"
+	if command -v curl >/dev/null 2>&1; then
+		curl -4fsSL --connect-timeout 10 --max-time 60 -o "$dest" "$url" && return 0
+	fi
+	if command -v wget >/dev/null 2>&1; then
+		wget -q -T 45 -O "$dest" "$url" && return 0
+	fi
+	return 1
+}
+
+calc_sha256() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | awk '{print $1}'
+	elif command -v openssl >/dev/null 2>&1; then
+		openssl dgst -sha256 "$1" | awk '{print $NF}'
+	else
+		die "路由器缺少 sha256sum 与 openssl，无法校验安装包完整性。"
+	fi
+}
+
+run_doctor() {
+	detect_router_platform
+	JFFS_KB=$(df -k /jffs 2>/dev/null | awk 'NR==2 {print $4}')
+	INST_VER=$(dbus get mr_version 2>/dev/null || true)
+	ENABLE=$(dbus get mr_enable 2>/dev/null || echo "0")
+	NODES=$(dbus get mr_node_count 2>/dev/null || echo "0")
+	XRAY_PID=$(pidof xray 2>/dev/null | awk '{print $1}' || true)
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_PID=%s\n' \
+		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$NODES" "${XRAY_PID:-none}"
+}
+
+if [ "$ACTION" = "doctor" ]; then
+	run_doctor
+	exit 0
+fi
+
+if [ "$ACTION" = "uninstall" ]; then
+	[ -x /koolshare/scripts/uninstall_merlinray.sh ] || die "未检测到已安装的 MerlinV2Ray。"
+	/bin/sh /koolshare/scripts/uninstall_merlinray.sh
+	exit 0
+fi
+
+detect_router_platform
+if [ "$TARGET_VER" = "latest" ]; then
+	REF_PATH="latest"
+else
+	case "$TARGET_VER" in *[!0-9.]*|'') die "非法版本号：${TARGET_VER}" ;; esac
+	REF_PATH="v${TARGET_VER}"
+fi
+
+PKG_FILE="merlinray_${PLAT}.tar.gz"
+WORK="/tmp/merlinray_ssh.$$"
+mkdir -p "$WORK"
+trap 'rm -rf "$WORK"' EXIT INT TERM
+
+log "识别机型 ${MODEL:-ASUS} (${UNAME_M} / Linux ${KVER}) -> 匹配离线包 ${PKG_FILE} (${REF_PATH})"
+fetch_file "${DL_BASE}/${REF_PATH}/sha256sum.txt" "${WORK}/sha256sum.txt" || die "无法获取校验清单 ${DL_BASE}/${REF_PATH}/sha256sum.txt"
+EXP_SHA=$(awk -v f="$PKG_FILE" '$2 == f || $2 == "*"f {print $1; exit}' "${WORK}/sha256sum.txt")
+[ -n "$EXP_SHA" ] || die "校验清单中未找到 ${PKG_FILE}"
+
+log "正在经国内边缘加速源下载 ${PKG_FILE}..."
+fetch_file "${DL_BASE}/${REF_PATH}/${PKG_FILE}" "${WORK}/${PKG_FILE}" || die "下载 ${PKG_FILE} 失败"
+ACT_SHA=$(calc_sha256 "${WORK}/${PKG_FILE}")
+[ "$ACT_SHA" = "$EXP_SHA" ] || die "SHA-256 校验失败（期望 ${EXP_SHA}，实际 ${ACT_SHA}）"
+log "SHA-256 校验通过：${ACT_SHA}"
+
+rm -rf /tmp/merlinray
+tar -xzf "${WORK}/${PKG_FILE}" -C /tmp
+/bin/sh /tmp/merlinray/install.sh
+
+if [ -n "$PROXY_MODE" ]; then
+	case "$PROXY_MODE" in
+		gfw|chn|global) dbus set mr_mode="$PROXY_MODE" ;;
+		*) die "不支持的分流模式：${PROXY_MODE}（可选 gfw | chn | global）" ;;
+	esac
+fi
+
+if [ -n "$SUB_URL" ]; then
+	dbus set mr_sub_url="$SUB_URL"
+fi
+
+if [ -n "$NODE_URI" ]; then
+	ENC_URI=$(printf '%s' "$NODE_URI" | base64 | tr -d '\r\n ')
+	dbus set mr_manual_uris="$ENC_URI"
+fi
+
+if [ -n "$SUB_URL" ] || [ -n "$NODE_URI" ]; then
+	log "正在导入节点并启动透明代理..."
+	/bin/sh /koolshare/scripts/mr_sub.sh sync
+	/bin/sh /koolshare/scripts/mr_config.sh start
+fi
+
+run_doctor

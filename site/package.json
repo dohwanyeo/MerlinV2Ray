@@ -1,0 +1,22 @@
+{
+  "name": "merlinv2ray-site",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "node scripts/sync-public-assets.mjs && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@tailwindcss/forms": "^0.5.11",
+    "@tailwindcss/typography": "^0.5.19",
+    "astro": "^5.16.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "cf": "^1.1.0",
+    "tailwindcss": "^4.1.18",
+    "wrangler": "^4.20.0"
+  }
+}
