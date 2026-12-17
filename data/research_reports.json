@@ -384,11 +384,11 @@
           "headingEn": "2. Userspace Bit-Width Disambiguation and SoftCenter Gate Contract",
           "headingZh": "2. 同芯异构用户态位宽识别与软件中心准入契约",
           "bodyEn": [
-            "Model names alone are insufficient when firmware variants run 32-bit userspace atop a 64-bit SoC. On Broadcom HND (RT-AC86U uses 32-bit armv7l userspace despite an ARMv8 CPU, whereas GT-AC5300, RT-AX88U, and GT-AX6000 run full 64-bit aarch64) and Qualcomm Wi-Fi 7 (TUF-BE3600 and RT-BE58U use 32-bit ipq32soft userspace on IPQ5018/5322, whereas RT-BE88U and GT-BE98 use 64-bit HND/IPQ64), installing a 64-bit ELF binary on 32-bit userspace fails with Exec format error.",
+            "Model generation names alone are insufficient when product families split between 32-bit and 64-bit userspace builds. Within Broadcom HND Wi-Fi 6/7 lines (TUF-AX3000, RT-AX58U, and RT-BE58U use 32-bit armv7l userspace requiring hnd, whereas RT-AC86U, RT-AX86U, RT-AX88U, and GT-AX6000 run 64-bit aarch64 requiring hnd_v8) and Qualcomm Wi-Fi 7 (ZenWiFi BD4 uses 32-bit ipq32 userspace on IPQ5312, whereas TUF-BE6500 uses 64-bit ipq64), installing a 64-bit ELF binary on 32-bit userspace fails with Exec format error.",
             "MerlinV2Ray combines two independent safeguards: (1) data/models.json catalogs all 67 entries following FAIR provenance principles (Wilkinson et al., 2016) with explicit firmwareVendor, soc, kernel, arch, and UI skin fields; and (2) both sh/install.sh and plugin/merlinray/install.sh query /koolshare/bin/sc-endpoint platform alongside uname -m and uname -r at runtime, rejecting mismatched tarballs prior to modifying /koolshare."
           ],
           "bodyZh": [
-            "在嵌入式路由领域，仅凭芯片型号不足以判断用户态 ELF 位宽。例如博通 HND 世代的 RT-AC86U 虽搭载 64 位 ARMv8 处理器，原厂及改版固件却运行 32 位 armv7l 用户态（需装 hnd 包），而同世代 GT-AC5300、RT-AX88U 与 GT-AX6000 则运行纯 64 位 aarch64 用户态（适用 hnd_v8 包）；高通 Wi-Fi 7 世代同样存在 ipq32（如 TUF-BE3600、RT-BE58U）与 ipq64（如 TUF-BE6500）的位宽分化。",
+            "在嵌入式路由领域，仅凭系列代号不足以判断用户态 ELF 位宽。例如同属博通 HND 体系的 TUF-AX3000、RT-AX58U 与 RT-BE58U 运行 32 位 armv7l 用户态（需装 hnd 包），而 RT-AC86U、RT-AX86U、RT-AX88U 与 GT-AX6000 则运行纯 64 位 aarch64 用户态（适用 hnd_v8 包）；高通 Wi-Fi 7 世代同样存在 ipq32（如 ZenWiFi BD4）与 ipq64（如 TUF-BE6500）的位宽分化。",
             "为此系统构建了双重防呆屏障：第一，data/models.json 遵循 FAIR 科学数据溯源原则（Wilkinson 等，2016），结构化收录 67 条机型记录的芯片、内核、位宽、固件分支与皮肤标识；第二，SSH 安装器与离线包内 install.sh 在运行期实测 sc-endpoint platform、uname -m 与 uname -r，任何位宽或内核世代不匹配均在写盘前直接拦截退出。"
           ]
         },

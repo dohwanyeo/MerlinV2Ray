@@ -83,19 +83,19 @@
       "code": "FG-2026-02",
       "titleZh": "华硕梅林 67 款机型离线包选型与内核位宽 SSH 自检指南 | MerlinV2Ray",
       "titleEn": "Merlin 67-Router Package Match & ABI Check Guide | MerlinV2Ray",
-      "descZh": "解决 RT-AC86U、RT-AC68U、TX-AX6000、TUF-BE6500 等梅林路由器选错 32/64 位安装包报错问题，附 uname 内核检测与 v1.0.2 七包精确字节对照表。",
-      "descEn": "Avoid Exec format error and kernel-too-old crashes on RT-AC68U, RT-AC86U, and Wi-Fi 7 Merlin routers with SSH ABI detection and v1.0.2 package sizes.",
+      "descZh": "解决 TUF-AX3000、RT-AC68U、TX-AX6000、TUF-BE6500 等梅林路由器选错 32/64 位安装包报错问题，附 uname 内核检测与 v1.0.2 七包精确字节对照表。",
+      "descEn": "Avoid Exec format error and kernel-too-old crashes on RT-AC68U, TUF-AX3000, and Wi-Fi 7 Merlin routers with SSH ABI detection and v1.0.2 package sizes.",
       "h1Zh": "67 款华硕与网件改版固件路由器选包核对与内核 ABI 现场自检指南",
       "h1En": "Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models",
       "subtitleZh": "对应学术档案 TR-2026-02（DOI: 10.5281/zenodo.25311963）的硬件选包与实测体积指南",
       "subtitleEn": "Hardware verification and exact v1.0.2 archive size guide accompanying TR-2026-02",
-      "summaryZh": "同为博通或高通 64 位处理器，不同改版固件可能运行 32 位用户态（如 RT-AC86U 需装 hnd 包、ZenWiFi BD4 需装 ipq32 包），而 RT-AC68U 等 Linux 2.6.36 老机型必须使用 Go 1.23 专版 arm 包。不确定机型时，用下方命令一秒确认。",
-      "summaryEn": "Routers sharing a 64-bit ARMv8 SoC often run 32-bit userspace depending on the firmware SDK (for example RT-AC86U uses hnd 32-bit while GT-AX6000 uses hnd_v8 64-bit), and Linux 2.6.36 boards require the Go 1.23 arm build. Verify your exact target in seconds below.",
+      "summaryZh": "不同世代的博通或高通路由器存在 32 位与 64 位用户态分化（如 TUF-AX3000 / RT-AX58U 需装 32 位 hnd 包、ZenWiFi BD4 需装 32 位 ipq32 包、RT-AX86U / RT-AC86U 适用 64 位 hnd_v8 包），而 RT-AC68U 等 Linux 2.6.36 老机型必须使用 Go 1.23 专版 arm 包。不确定机型时，用下方命令一秒确认。",
+      "summaryEn": "Router firmware SDKs split across 32-bit and 64-bit userspace (for example TUF-AX3000 and RT-AX58U use 32-bit hnd while RT-AX86U and RT-AC86U use 64-bit hnd_v8), and Linux 2.6.36 boards require the Go 1.23 arm build. Verify your exact target in seconds below.",
       "checklistHeadersZh": ["离线包文件", "适用架构与内核", "v1.0.2 精确体积 (字节)", "典型代表路由器"],
       "checklistHeadersEn": ["Archive Filename", "Userspace ABI & Kernel", "v1.0.2 Size (Exact Bytes)", "Representative Models"],
       "checklistRowsZh": [
-        ["merlinray_hnd_v8.tar.gz", "aarch64 (64 位) · Linux 4.1 / 4.19", "7.24 MiB (7,586,554 B)", "RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-BE88U、GT-BE98"],
-        ["merlinray_hnd.tar.gz", "armv7l (32 位) · Linux 4.1 / 4.19", "7.13 MiB (7,478,385 B)", "RT-AC86U、TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-BE58U"],
+        ["merlinray_hnd_v8.tar.gz", "aarch64 (64 位) · Linux 4.1 / 4.19", "7.24 MiB (7,586,554 B)", "RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98"],
+        ["merlinray_hnd.tar.gz", "armv7l (32 位) · Linux 4.1 / 4.19", "7.13 MiB (7,478,385 B)", "TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U"],
         ["merlinray_mtk.tar.gz", "aarch64 (64 位) · Linux 5.4", "7.24 MiB (7,586,544 B)", "TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7"],
         ["merlinray_ipq64.tar.gz", "aarch64 (64 位) · Linux 5.4 Wi-Fi 7", "7.24 MiB (7,586,554 B)", "TUF-BE6500"],
         ["merlinray_ipq32.tar.gz", "armv7l (32 位) · Linux 5.4 Wi-Fi 7", "7.13 MiB (7,478,384 B)", "ZenWiFi BD4"],
@@ -103,8 +103,8 @@
         ["merlinray_arm.tar.gz", "armv7l (32 位) · Linux 2.6.36 (Go 1.23)", "6.11 MiB (6,409,264 B)", "RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000"]
       ],
       "checklistRowsEn": [
-        ["merlinray_hnd_v8.tar.gz", "aarch64 (64-bit) · Linux 4.1 / 4.19", "7.24 MiB (7,586,554 B)", "RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-BE88U, GT-BE98"],
-        ["merlinray_hnd.tar.gz", "armv7l (32-bit) · Linux 4.1 / 4.19", "7.13 MiB (7,478,385 B)", "RT-AC86U, TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-BE58U"],
+        ["merlinray_hnd_v8.tar.gz", "aarch64 (64-bit) · Linux 4.1 / 4.19", "7.24 MiB (7,586,554 B)", "RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98"],
+        ["merlinray_hnd.tar.gz", "armv7l (32-bit) · Linux 4.1 / 4.19", "7.13 MiB (7,478,385 B)", "TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U"],
         ["merlinray_mtk.tar.gz", "aarch64 (64-bit) · Linux 5.4", "7.24 MiB (7,586,544 B)", "TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7"],
         ["merlinray_ipq64.tar.gz", "aarch64 (64-bit) · Linux 5.4 Wi-Fi 7", "7.24 MiB (7,586,554 B)", "TUF-BE6500"],
         ["merlinray_ipq32.tar.gz", "armv7l (32-bit) · Linux 5.4 Wi-Fi 7", "7.13 MiB (7,478,384 B)", "ZenWiFi BD4"],
@@ -115,14 +115,14 @@
         {
           "heading": "第一步：在路由器 SSH 用一条命令看清真实用户态位宽",
           "paragraphs": [
-            "登录路由器 SSH 后执行 uname -m && uname -r && nvram get productid。若输出 aarch64 则对应 64 位包（hnd_v8、mtk、ipq64）；若输出 armv7l 且内核为 2.6.36.4 则必须选 merlinray_arm.tar.gz；若输出 armv7l 且内核为 4.1 或 4.19（最典型的是 RT-AC86U 与 TUF-AX3000），则选择 merlinray_hnd.tar.gz。",
+            "登录路由器 SSH 后执行 uname -m && uname -r && nvram get productid。若输出 aarch64 则对应 64 位包（hnd_v8、mtk、ipq64）；若输出 armv7l 且内核为 2.6.36.4 则必须选 merlinray_arm.tar.gz；若输出 armv7l 且内核为 4.1 或 4.19（如 TUF-AX3000、RT-AX58U、RT-BE58U），则选择 merlinray_hnd.tar.gz。",
             "如果不想手工核对，直接运行 curl -4fsSL https://merlinv2ray.com/sh | sh，安装器会自动结合 /koolshare/bin/sc-endpoint 与内核版本拉取唯一匹配的离线包并核对 SHA-256。"
           ]
         },
         {
-          "heading": "第二步：最易踩坑的三大机型速记（AC86U / AC68U / 双平台 Wi-Fi 7）",
+          "heading": "第二步：最易踩坑的三大机型速记（TUF-AX3000 / AC68U / 双平台 Wi-Fi 7）",
           "paragraphs": [
-            "1) RT-AC86U 虽然 CPU 是双核 64 位 BCM4906，但华硕原厂与改版固件用户态全部编译为 32 位 armv7l，网页离线上传必须传 merlinray_hnd.tar.gz（7.13 MiB），传 hnd_v8 会被安装门禁安全拦截。",
+            "1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.13 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.24 MiB）。",
             "2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.11 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。"
           ]
         }
@@ -136,9 +136,9 @@
           ]
         },
         {
-          "heading": "Step 2: Avoiding the RT-AC86U 32-Bit Userspace & RT-AC68U Kernel Traps",
+          "heading": "Step 2: Avoiding the 32-Bit HND Userspace & RT-AC68U Kernel Traps",
           "paragraphs": [
-            "RT-AC86U ships a 64-bit BCM4906 CPU paired with a 32-bit armv7l userspace firmware build, so manual WebUI uploads must use merlinray_hnd.tar.gz (7.13 MiB). Uploading a 64-bit archive is safely blocked before touching /koolshare.",
+            "Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.13 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.24 MiB).",
             "Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.11 MiB, Go 1.23 Xray v25.1.30)."
           ]
         }
