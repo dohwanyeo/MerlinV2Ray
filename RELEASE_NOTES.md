@@ -10,8 +10,9 @@
 4. **零跨插件干扰**：从运行中的 `v1.0.0` 在线升级时不再调用旧版 `mr_config.sh`，仅按 `/proc/<pid>/cmdline` 精准停用 `/koolshare/merlinray/` 专属进程，同机其他插件运行中的共享 `/koolshare/bin/xray` 进程与文件毫发无损；检测到第三方代理链占用 `PREROUTING` 时仅提示冲突而不跨插件调用第三方停机脚本。
 5. **QEMU 真回环与 11 项故障注入门禁 + 4 篇 Zenodo 永久 DOI 技术报告**：CI Gate 3 新增全部 7 个离线包在 QEMU 下的 `UDP :7913 -> TCP :7914` 真实域名解析闭环测试；Gate 4 直接拉取真实已发版 `v1.0.0`/`v1.0.1` 归档完成跨代升级与 11 项故障注入回归。
 
-### 系统工程技术报告（Zenodo 永久 DOI，CC BY 4.0）
+### 系统工程技术报告与软件归档（Zenodo 永久 DOI，CC BY 4.0 / GPL-3.0）
 
+- **软件归档 (`MerlinV2Ray v1.0.2`)**：DOI [`10.5281/zenodo.25312427`](https://doi.org/10.5281/zenodo.25312427)（Concept DOI: [`10.5281/zenodo.25312426`](https://doi.org/10.5281/zenodo.25312426)）
 - **`TR-2026-01`**：嵌入式 Linux 网关上基于本地 TCP 代理隧道的分域防污染 DNS 架构（DOI: [`10.5281/zenodo.25311961`](https://doi.org/10.5281/zenodo.25311961)）
 - **`TR-2026-02`**：面向 67 款华硕梅林与 KoolCenter 固件路由器的跨代内核与 ELF ABI 兼容矩阵（DOI: [`10.5281/zenodo.25311963`](https://doi.org/10.5281/zenodo.25311963)）
 - **`TR-2026-03`**：路由器 JFFS2 闪存上的事务化升级、私有命名空间隔离与故障安全回滚机制（DOI: [`10.5281/zenodo.25311966`](https://doi.org/10.5281/zenodo.25311966)）

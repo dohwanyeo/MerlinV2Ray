@@ -195,10 +195,10 @@ export default {
         return new Response(request.method === "HEAD" ? null : text, {
           status: 200,
           headers: {
-            "Content-Type", "text/markdown; charset=utf-8",
+            "Content-Type": "text/markdown; charset=utf-8",
             "x-markdown-tokens": String(estTokens),
             "Vary": "Accept",
-            "Cache-Control", "public, max-age=600",
+            "Cache-Control": "public, max-age=600",
             "X-Robots-Tag": "noindex",
           },
         });
