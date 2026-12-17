@@ -86,9 +86,9 @@ EOF
 cat > "${SANDBOX}/mocks/mv" <<EOF
 #!/bin/sh
 if [ -f "${SANDBOX}/state/fail_sync_mv" ]; then
-	case "\$*" in
-		*"/koolshare/merlinray/xray.json"*) exit 1 ;;
-	esac
+	for arg in "\$@"; do
+		[ "\$arg" = "/koolshare/merlinray/xray.json" ] && exit 1
+	done
 fi
 exec "${REAL_MV}" "\$@"
 EOF

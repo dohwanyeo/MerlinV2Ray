@@ -524,8 +524,8 @@ refresh_nodes_from_sources() {
 	manual_raw=$(mr_get mr_manual_uris)
 	work_raw="/tmp/mr_sub_raw.$$"
 	work_lines="/tmp/mr_sub_lines.$$"
-	work_tsv="$MR_DIR/.nodes.tsv.new.$$"
-	cand_cfg="$MR_DIR/.xray.json.new.$$"
+	work_tsv="$MR_DIR/.nodes_new.$$.tsv"
+	cand_cfg="$MR_DIR/.xray_new.$$.json"
 	: >"$work_lines" || return 1
 	: >"$work_tsv" || { rm -f "$work_lines"; echo_date "配置分区无法写入暂存节点表。"; return 1; }
 
@@ -589,8 +589,8 @@ refresh_nodes_from_sources() {
 	new_cfg_hash=$(mr_sha256 "$cand_cfg") || { rm -f "$work_tsv" "$cand_cfg"; return 1; }
 	summary_json=$(awk -F '\t' 'BEGIN {printf "["} {printf "%s{\"id\":%s,\"proto\":\"%s\",\"name\":\"%s\",\"host\":\"%s\",\"port\":%s}", (NR>1?",":""), $1, $2, $3, $4, $5} END {printf "]"}' "$work_tsv")
 
-	prev_tsv="$MR_DIR/.nodes.tsv.bak.$$"
-	prev_cfg="$MR_DIR/.xray.json.bak.$$"
+	prev_tsv="$MR_DIR/.nodes_bak.$$.tsv"
+	prev_cfg="$MR_DIR/.xray_bak.$$.json"
 	had_prev_tsv="0"
 	had_prev_cfg="0"
 	if [ -f "$MR_NODES_TSV" ]; then
