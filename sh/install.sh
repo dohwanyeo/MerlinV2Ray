@@ -180,6 +180,41 @@ run_short_timeout() {
 	"$@"
 }
 
+parse_nslookup_answer() {
+	pna_out="$1"
+	pna_host="$2"
+	pna_port="$3"
+	pna_rc="$4"
+	if printf '%s\n' "$pna_out" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
+		printf 'unverified\n'
+		return 0
+	fi
+	printf '%s\n' "$pna_out" | awk -v h="$pna_host" -v p="$pna_port" -v rc="$pna_rc" '
+	BEGIN { saw_srv=0; port_ok=(p == "53" ? 1 : 0); in_ans=0; saw_ip=0 }
+	/^Server:[ \t]*/ { saw_srv=1 }
+	!in_ans && (index($0, h ":" p) > 0 || index($0, h "#" p) > 0) { port_ok=1 }
+	/^Name:[ \t]*/ { in_ans=1; next }
+	in_ans && /^Address([ \t]+[0-9]+)?[ \t]*:[ \t]*/ {
+		line = $0
+		sub(/^Address([ \t]+[0-9]+)?[ \t]*:[ \t]*/, "", line)
+		sub(/[ \t\r\n].*$/, "", line)
+		if (line ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && line != "0.0.0.0") {
+			n = split(line, oct, ".")
+			if (n == 4 && oct[1]+0 <= 255 && oct[2]+0 <= 255 && oct[3]+0 <= 255 && oct[4]+0 <= 255) {
+				saw_ip=1
+			}
+		} else if (line ~ /^[0-9a-fA-F:]+$/ && index(line, ":") > 0 && line != "::" && line != h ":" p) {
+			saw_ip=1
+		}
+	}
+	END {
+		if (rc + 0 != 0) print "0"
+		else if (!saw_srv || !port_ok) print "unverified"
+		else if (saw_ip) print "1"
+		else print "0"
+	}'
+}
+
 dns_probe_host_port() {
 	dp_host="$1"
 	dp_port="$2"
@@ -187,7 +222,7 @@ dns_probe_host_port() {
 	LAST_DNS_PROBE="unverified"
 	if command -v dig >/dev/null 2>&1; then
 		dp_ans=$(run_short_timeout dig +time=2 +tries=1 +short -p "$dp_port" "@${dp_host}" "$dp_qname" A 2>/dev/null || true)
-		if printf '%s\n' "$dp_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+		if printf '%s\n' "$dp_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' && ! printf '%s\n' "$dp_ans" | grep -qx '0.0.0.0'; then
 			LAST_DNS_PROBE="1"
 		else
 			LAST_DNS_PROBE="0"
@@ -195,41 +230,112 @@ dns_probe_host_port() {
 		return 0
 	fi
 	if command -v nslookup >/dev/null 2>&1; then
+		dp_rc=0
 		if nslookup --help 2>&1 | grep -qi 'busybox'; then
-			dp_rc=0
 			if nslookup --help 2>&1 | grep -Fq -- '-type='; then
 				dp_out=$(run_short_timeout nslookup -type=a "$dp_qname" "${dp_host}:${dp_port}" 2>&1) || dp_rc=$?
 			else
 				dp_out=$(run_short_timeout nslookup "$dp_qname" "${dp_host}:${dp_port}" 2>&1) || dp_rc=$?
 			fi
-			if [ "$dp_rc" -eq 0 ]; then
-				if [ "$dp_port" = "53" ] || printf '%s\n' "$dp_out" | grep -Fq "${dp_host}:${dp_port}"; then
-					LAST_DNS_PROBE="1"
-				else
-					LAST_DNS_PROBE="unverified"
-				fi
-			else
-				LAST_DNS_PROBE="0"
-			fi
-			return 0
-		fi
-		dp_rc=0
-		dp_out=$(run_short_timeout nslookup "-port=${dp_port}" -timeout=2 -retry=1 "$dp_qname" "$dp_host" 2>&1) || dp_rc=$?
-		if printf '%s\n' "$dp_out" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
-			LAST_DNS_PROBE="unverified"
-		elif [ "$dp_rc" -eq 0 ]; then
-			if [ "$dp_port" = "53" ] || printf '%s\n' "$dp_out" | grep -Eq "${dp_host}[#:]${dp_port}"; then
-				LAST_DNS_PROBE="1"
-			else
-				LAST_DNS_PROBE="unverified"
-			fi
 		else
-			LAST_DNS_PROBE="0"
+			dp_out=$(run_short_timeout nslookup "-port=${dp_port}" -timeout=2 -retry=1 "$dp_qname" "$dp_host" 2>&1) || dp_rc=$?
 		fi
+		LAST_DNS_PROBE=$(parse_nslookup_answer "$dp_out" "$dp_host" "$dp_port" "$dp_rc" | tr -d '\r\n ')
+		[ -z "$LAST_DNS_PROBE" ] && LAST_DNS_PROBE="unverified"
 		return 0
 	fi
 	LAST_DNS_PROBE="unverified"
 	return 0
+}
+
+detect_dns_frontend() {
+	FRONT_HOST="127.0.0.1"
+	FRONT_PORT="53"
+	FRONT_CUSTOM="0"
+	FRONT_OWNER="firmware"
+
+	svc_bin=$(command -v service 2>/dev/null || true)
+	if [ -n "$svc_bin" ] && [ -r "$svc_bin" ] && ! is_elf_binary "$svc_bin" && grep -q 'dnsmasq' "$svc_bin" 2>/dev/null; then
+		sp=$(sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' "$svc_bin" 2>/dev/null | tail -n 1)
+		shost=$(sed -n 's/.*--listen-address=\([0-9.][0-9.]*\).*/\1/p' "$svc_bin" 2>/dev/null | head -n 1)
+		[ -n "$sp" ] && FRONT_PORT="$sp"
+		[ -n "$shost" ] && FRONT_HOST="$shost"
+	else
+		cfg_port=""
+		for dcf in /etc/dnsmasq.conf /tmp/etc/dnsmasq.conf /jffs/configs/dnsmasq.conf.add; do
+			[ -r "$dcf" ] || continue
+			cp_val=$(sed -n 's/^[ \t]*port[ \t]*=[ \t]*\([0-9][0-9]*\).*/\1/p' "$dcf" 2>/dev/null | tail -n 1)
+			[ -n "$cp_val" ] && cfg_port="$cp_val"
+		done
+		if [ "$cfg_port" = "0" ]; then
+			FRONT_PORT="0"
+			FRONT_CUSTOM="1"
+		elif [ -n "$cfg_port" ]; then
+			FRONT_PORT="$cfg_port"
+		else
+			for pdir in /proc/[0-9]*; do
+				[ -r "$pdir/comm" ] || continue
+				[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
+				pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+				pp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' | tail -n 1)
+				if [ -n "$pp" ]; then
+					FRONT_PORT="$pp"
+					break
+				fi
+			done
+		fi
+	fi
+
+	[ -n "${MR_PROBE_FRONT_HOST:-}" ] && FRONT_HOST="$MR_PROBE_FRONT_HOST"
+	[ -n "${MR_PROBE_FRONT_PORT:-}" ] && FRONT_PORT="$MR_PROBE_FRONT_PORT"
+
+	if [ "$FRONT_PORT" = "0" ]; then
+		FRONT_CUSTOM="1"
+	else
+		fhex=$(printf '%04X' "$FRONT_PORT" 2>/dev/null || true)
+		if [ -n "$fhex" ]; then
+			inodes=""
+			for upf in /proc/net/udp /proc/net/udp6; do
+				[ -r "$upf" ] || continue
+				in_part=$(awk -v h="$FRONT_HOST" -v p=":${fhex}" '
+				BEGIN {
+					n = split(h, o, ".")
+					if (n == 4) {
+						hle = sprintf("%02X%02X%02X%02X", o[4]+0, o[3]+0, o[2]+0, o[1]+0)
+						hbe = sprintf("%02X%02X%02X%02X", o[1]+0, o[2]+0, o[3]+0, o[4]+0)
+					} else { hle = ""; hbe = "" }
+				}
+				NR > 1 && $10 != "0" {
+					u = toupper($2)
+					if (u == ("00000000" p) || u == ("0100007F" p) || u == ("7F000001" p) || (hle != "" && (u == (hle p) || u == (hbe p))) || u == ("00000000000000000000000000000000" p) || u == ("00000000000000000000000001000000" p) || u == ("00000000000000000000000000000001" p)) {
+						print $10
+					}
+				}' "$upf" 2>/dev/null || true)
+				[ -n "$in_part" ] && inodes="${inodes} ${in_part}"
+			done
+			for ino in $inodes; do
+				for fd in /proc/[0-9]*/fd/*; do
+					[ -L "$fd" ] || continue
+					lnk=$(readlink "$fd" 2>/dev/null || true)
+					if [ "$lnk" = "socket:[${ino}]" ]; then
+						opdir=${fd%/fd/*}
+						ocomm=$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null || true)
+						if [ -n "$ocomm" ] && [ "$ocomm" != "dnsmasq" ]; then
+							FRONT_CUSTOM="1"
+						fi
+					fi
+				done
+			done
+		fi
+	fi
+
+	if [ "$FRONT_CUSTOM" = "1" ]; then
+		FRONT_OWNER="custom"
+	elif [ -s /jffs/configs/dnsmasq.d/merlinray.conf ] && { grep -q "MERLINRAY_HOOK" /jffs/scripts/dnsmasq.postconf 2>/dev/null || grep -q "conf-dir=/jffs/configs/dnsmasq.d" /etc/dnsmasq.conf 2>/dev/null; }; then
+		FRONT_OWNER="plugin"
+	else
+		FRONT_OWNER="firmware"
+	fi
 }
 
 run_doctor() {
@@ -297,22 +403,74 @@ run_doctor() {
 		fi
 	fi
 
+	detect_dns_frontend
+	DNS_FRONT_OK="skip"
 	DNS_DIRECT_OK="skip"
 	DNS_TRUST_OK="skip"
 	UPSTREAM_OK="skip"
-	if [ "$ENABLE" = "1" ]; then
-		if is_elf_binary /koolshare/merlinray/bin/xray || is_elf_binary /koolshare/merlinray/bin/chinadns-ng || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
-			WAN_DNS=$(nvram get wan0_dns 2>/dev/null | awk '{print $1}')
-			case "$WAN_DNS" in ''|127.*|0.0.0.0) WAN_DNS="223.5.5.5" ;; esac
-			P_DIRECT_HOST="${MR_PROBE_DIRECT_HOST:-$WAN_DNS}"
-			P_DIRECT_PORT="${MR_PROBE_DIRECT_PORT:-53}"
-			P_CDNS_PORT="${MR_PROBE_CDNS_PORT:-7913}"
-			P_SOCKS_PORT="${MR_PROBE_SOCKS_PORT:-23456}"
-			P_UP_HOST="${MR_PROBE_UPSTREAM_HOST:-8.8.8.8}"
-			P_UP_PORT="${MR_PROBE_UPSTREAM_PORT:-53}"
+	DO_NET_PROBE="0"
+	if is_elf_binary /koolshare/merlinray/bin/xray || is_elf_binary /koolshare/merlinray/bin/chinadns-ng || is_elf_binary /koolshare/bin/xray || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
+		DO_NET_PROBE="1"
+	fi
 
-			if command -v python3 >/dev/null 2>&1; then
-				PROBE_OUT=$(python3 - "$LOCAL_HEALTHY" "$P_DIRECT_HOST" "$P_DIRECT_PORT" "$P_CDNS_PORT" "$P_SOCKS_PORT" "$P_UP_HOST" "$P_UP_PORT" <<'PY' 2>/dev/null || echo "0 0 0"
+	if [ "$DO_NET_PROBE" = "1" ]; then
+		if [ "$FRONT_PORT" = "0" ]; then
+			DNS_FRONT_OK="unverified"
+		elif command -v python3 >/dev/null 2>&1; then
+			DNS_FRONT_OK=$(python3 - "$FRONT_HOST" "$FRONT_PORT" <<'PY' 2>/dev/null || echo "0"
+import os, socket, struct, sys
+host, port = sys.argv[1], int(sys.argv[2])
+def q(name):
+    tx = os.urandom(2)
+    lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
+    pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(1.5)
+    try:
+        s.sendto(pkt, (host, port))
+        r, _ = s.recvfrom(2048)
+        return len(r) >= 28 and r[:2] == tx and (r[2] & 0x80) != 0 and (r[3] & 0x0f) == 0 and int.from_bytes(r[6:8], "big") >= 1
+    except OSError:
+        return False
+    finally:
+        s.close()
+print("1" if any(q(n) for n in ("www.qq.com", "inside00.example.test", "www.google.com")) else "0")
+PY
+)
+			[ -z "$DNS_FRONT_OK" ] && DNS_FRONT_OK="0"
+		else
+			f_any_unver="0"
+			DNS_FRONT_OK="0"
+			for fqd in www.qq.com inside00.example.test www.google.com; do
+				dns_probe_host_port "$FRONT_HOST" "$FRONT_PORT" "$fqd"
+				if [ "$LAST_DNS_PROBE" = "1" ]; then
+					DNS_FRONT_OK="1"
+					break
+				elif [ "$LAST_DNS_PROBE" = "unverified" ]; then
+					f_any_unver="1"
+				fi
+			done
+			if [ "$DNS_FRONT_OK" != "1" ] && [ "$f_any_unver" = "1" ]; then
+				DNS_FRONT_OK="unverified"
+			fi
+		fi
+		if [ "$ENABLE" = "1" ] && [ "$FRONT_OWNER" = "custom" ] && [ "$DNS_FRONT_OK" = "1" ]; then
+			DNS_FRONT_OK="unverified"
+		fi
+	fi
+
+	if [ "$ENABLE" = "1" ] && [ "$DO_NET_PROBE" = "1" ]; then
+		WAN_DNS=$(nvram get wan0_dns 2>/dev/null | awk '{print $1}')
+		case "$WAN_DNS" in ''|127.*|0.0.0.0) WAN_DNS="223.5.5.5" ;; esac
+		P_DIRECT_HOST="${MR_PROBE_DIRECT_HOST:-$WAN_DNS}"
+		P_DIRECT_PORT="${MR_PROBE_DIRECT_PORT:-53}"
+		P_CDNS_PORT="${MR_PROBE_CDNS_PORT:-7913}"
+		P_SOCKS_PORT="${MR_PROBE_SOCKS_PORT:-23456}"
+		P_UP_HOST="${MR_PROBE_UPSTREAM_HOST:-8.8.8.8}"
+		P_UP_PORT="${MR_PROBE_UPSTREAM_PORT:-53}"
+
+		if command -v python3 >/dev/null 2>&1; then
+			PROBE_OUT=$(python3 - "$LOCAL_HEALTHY" "$P_DIRECT_HOST" "$P_DIRECT_PORT" "$P_CDNS_PORT" "$P_SOCKS_PORT" "$P_UP_HOST" "$P_UP_PORT" <<'PY' 2>/dev/null || echo "0 0 0"
 import os, socket, struct, sys
 
 loc_ok, d_host, d_port, c_port, s_port, u_host, u_port = (
@@ -383,32 +541,31 @@ else:
 print(f"{d_res} {t_res} {u_res}")
 PY
 )
-				DNS_DIRECT_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $1}')
-				DNS_TRUST_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $2}')
-				UPSTREAM_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $3}')
-				[ -z "$DNS_DIRECT_OK" ] && DNS_DIRECT_OK="0"
-				[ -z "$DNS_TRUST_OK" ] && DNS_TRUST_OK="0"
-				[ -z "$UPSTREAM_OK" ] && UPSTREAM_OK="0"
-			else
-				dns_probe_host_port "$P_DIRECT_HOST" "$P_DIRECT_PORT" "www.qq.com"
-				DNS_DIRECT_OK="$LAST_DNS_PROBE"
-				if [ "$LOCAL_HEALTHY" = "1" ]; then
-					dns_probe_host_port "127.0.0.1" "$P_CDNS_PORT" "www.google.com"
-					DNS_TRUST_OK="$LAST_DNS_PROBE"
-					if command -v curl >/dev/null 2>&1; then
-						if curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || \
-						   curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; then
-							UPSTREAM_OK="1"
-						else
-							UPSTREAM_OK="0"
-						fi
+			DNS_DIRECT_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $1}')
+			DNS_TRUST_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $2}')
+			UPSTREAM_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $3}')
+			[ -z "$DNS_DIRECT_OK" ] && DNS_DIRECT_OK="0"
+			[ -z "$DNS_TRUST_OK" ] && DNS_TRUST_OK="0"
+			[ -z "$UPSTREAM_OK" ] && UPSTREAM_OK="0"
+		else
+			dns_probe_host_port "$P_DIRECT_HOST" "$P_DIRECT_PORT" "www.qq.com"
+			DNS_DIRECT_OK="$LAST_DNS_PROBE"
+			if [ "$LOCAL_HEALTHY" = "1" ]; then
+				dns_probe_host_port "127.0.0.1" "$P_CDNS_PORT" "www.google.com"
+				DNS_TRUST_OK="$LAST_DNS_PROBE"
+				if command -v curl >/dev/null 2>&1; then
+					if curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || \
+					   curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; then
+						UPSTREAM_OK="1"
 					else
-						UPSTREAM_OK="unverified"
+						UPSTREAM_OK="0"
 					fi
 				else
-					DNS_TRUST_OK="0"
-					UPSTREAM_OK="0"
+					UPSTREAM_OK="unverified"
 				fi
+			else
+				DNS_TRUST_OK="0"
+				UPSTREAM_OK="0"
 			fi
 		fi
 	fi
@@ -423,7 +580,10 @@ PY
 		elif [ "$DNS_DIRECT_OK" = "0" ] && [ "$ROUTING_MODE" != "global" ]; then
 			HEALTH_STATE="degraded_direct_dns"
 			HEALTHY="0"
-		elif [ "$DNS_TRUST_OK" = "unverified" ] || [ "$UPSTREAM_OK" = "unverified" ] || { [ "$DNS_DIRECT_OK" = "unverified" ] && [ "$ROUTING_MODE" != "global" ]; }; then
+		elif [ "$DNS_FRONT_OK" = "0" ]; then
+			HEALTH_STATE="degraded_dns_frontend"
+			HEALTHY="0"
+		elif [ "$DNS_TRUST_OK" = "unverified" ] || [ "$UPSTREAM_OK" = "unverified" ] || [ "$DNS_FRONT_OK" = "unverified" ] || { [ "$DNS_DIRECT_OK" = "unverified" ] && [ "$ROUTING_MODE" != "global" ]; }; then
 			HEALTH_STATE="unverified_probe"
 			HEALTHY="0"
 		else
@@ -431,19 +591,30 @@ PY
 			HEALTHY="1"
 		fi
 	else
-		if [ "$LOCAL_HEALTHY" = "1" ]; then
-			HEALTH_STATE="disabled"
-			HEALTHY="1"
-		else
+		RESTORE_FAIL_FLAG=$(dbus get mr_dns_restore_failed 2>/dev/null | tr -d '\r\n ')
+		if [ "$DNS_FRONT_OK" = "1" ] && [ "$RESTORE_FAIL_FLAG" = "1" ]; then
+			dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+			RESTORE_FAIL_FLAG=""
+		fi
+		if [ "$DNS_FRONT_OK" = "0" ] || [ "$RESTORE_FAIL_FLAG" = "1" ]; then
+			HEALTH_STATE="dns_restore_failed"
+			HEALTHY="0"
+		elif [ "$LOCAL_HEALTHY" != "1" ]; then
 			HEALTH_STATE="local_fault"
 			HEALTHY="0"
+		elif [ "$DNS_FRONT_OK" = "unverified" ] && [ "$FRONT_PORT" != "0" ]; then
+			HEALTH_STATE="unverified_probe"
+			HEALTHY="0"
+		else
+			HEALTH_STATE="disabled"
+			HEALTHY="1"
 		fi
 	fi
 
-	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nROUTING_MODE=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nROUTING_MODE=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_FRONT_PORT=%s\nDNS_FRONT_OWNER=%s\nDNS_FRONT_OK=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
 		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$ROUTING_MODE" "$NODES" \
 		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$PORTS_LISTENING" "$CFG_OK" \
-		"$LOCAL_HEALTHY" "$DNS_DIRECT_OK" "$DNS_TRUST_OK" "$UPSTREAM_OK" "$HEALTH_STATE" "$HEALTHY"
+		"$LOCAL_HEALTHY" "$FRONT_PORT" "$FRONT_OWNER" "$DNS_FRONT_OK" "$DNS_DIRECT_OK" "$DNS_TRUST_OK" "$UPSTREAM_OK" "$HEALTH_STATE" "$HEALTHY"
 
 	[ "$HEALTHY" = "1" ] || return 1
 }

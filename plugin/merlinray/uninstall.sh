@@ -9,12 +9,13 @@ echo_date() {
 
 echo_date "开始卸载 MerlinV2Ray 并还原路由器网络规则..."
 
+STOP_RC=0
 if [ -x /koolshare/scripts/mr_config.sh ]; then
-	/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || true
+	/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || STOP_RC=$?
 fi
 
 rm -rf /koolshare/merlinray
-rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /var/lock/merlinray.lock
+rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /tmp/merlinray_front_wd_tries /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \
       /koolshare/scripts/mr_config.sh \
@@ -40,6 +41,10 @@ dbus remove softcenter_module_merlinray_md5 >/dev/null 2>&1
 
 rm -f /koolshare/scripts/uninstall_merlinray.sh >/dev/null 2>&1
 
-echo_date "MerlinV2Ray 已彻底卸载，其他插件共享程序未受影响，路由器已恢复原厂转发与 DNS 状态。"
+if [ "$STOP_RC" -eq 0 ]; then
+	echo_date "MerlinV2Ray 已彻底卸载，其他插件共享程序未受影响，路由器已恢复原厂转发与 DNS 状态。"
+else
+	echo_date "MerlinV2Ray 文件与规则已卸载，但停用阶段 dnsmasq 重启返回异常，请检查路由器 DNS 服务状态！"
+fi
 echo "XU6J03M6"
-exit 0
+exit "$STOP_RC"

@@ -11,10 +11,10 @@
       "displayName": "MerlinV2Ray Router & Checksum MCP Server",
       "type": "application/mcp-server-card+json",
       "url": "https://merlinv2ray.com/.well-known/mcp/server-card.json",
-      "description": "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.4 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
+      "description": "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.5 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
       "representativeQueries": [
         "Which MerlinV2Ray package and SHA-256 checksum matches RT-AX86U or RT-AC86U?",
-        "Check exact byte sizes for all 7 MerlinV2Ray v1.0.4 offline router tarballs",
+        "Check exact byte sizes for all 7 MerlinV2Ray v1.0.5 offline router tarballs",
         "How do I diagnose port 7914 ChinaDNS-NG TCP tunnel health over router SSH?"
       ]
     },

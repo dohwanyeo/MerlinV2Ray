@@ -6,12 +6,13 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.4"
+[ -z "$PLVER" ] && PLVER="1.0.5"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
 BACKUP_VERIFIED="0"
 KEEP_BACKUP_ON_EXIT="0"
+DNS_RESTORE_FAILED="0"
 PREV_VER=""
 WAS_ENABLED="0"
 
@@ -42,6 +43,8 @@ exit_install() {
 	else
 		if [ "$KEEP_BACKUP_ON_EXIT" = "1" ]; then
 			echo_date "MerlinV2Ray 安装中止（错误码：${code}），应急恢复快照已保留于 ${BACKUP_DIR}。"
+		elif [ "$DNS_RESTORE_FAILED" = "1" ]; then
+			echo_date "MerlinV2Ray 安装中止（错误码：${code}），插件配置已回滚保留，但路由器直连 DNS 恢复未通过，请检查 dnsmasq 服务！"
 		else
 			echo_date "MerlinV2Ray 安装中止（错误码：${code}），路由器原有环境已保持安全。"
 		fi
@@ -300,6 +303,32 @@ udp_port_listening() {
 	return 1
 }
 
+udp_host_port_listening() {
+	uh_host="$1"
+	uh_port="$2"
+	hex=$(printf '%04X' "$uh_port" 2>/dev/null)
+	for pf in /proc/net/udp /proc/net/udp6; do
+		[ -r "$pf" ] || continue
+		awk -v h="$uh_host" -v p=":${hex}" '
+		BEGIN {
+			n = split(h, o, ".")
+			if (n == 4) {
+				hle = sprintf("%02X%02X%02X%02X", o[4]+0, o[3]+0, o[2]+0, o[1]+0)
+				hbe = sprintf("%02X%02X%02X%02X", o[1]+0, o[2]+0, o[3]+0, o[4]+0)
+			} else { hle = ""; hbe = "" }
+		}
+		NR > 1 {
+			u = toupper($2)
+			if (u == ("00000000" p) || u == ("0100007F" p) || u == ("7F000001" p) || (hle != "" && (u == (hle p) || u == (hbe p))) || u == ("00000000000000000000000000000000" p) || u == ("00000000000000000000000001000000" p) || u == ("00000000000000000000000000000001" p)) {
+				found=1; exit
+			}
+		}
+		END { exit(found ? 0 : 1) }' "$pf" 2>/dev/null && return 0
+	done
+	netstat -uln 2>/dev/null | grep -Eq "(0\.0\.0\.0|127\.0\.0\.1|${uh_host}|::)[:.]${uh_port}[ \t]" && return 0
+	return 1
+}
+
 RESTORE_DNS_PROBE_UNVERIFIED="0"
 
 run_cmd_short_timeout() {
@@ -310,12 +339,48 @@ run_cmd_short_timeout() {
 	"$@"
 }
 
-probe_restored_dns_7913() {
-	RESTORE_DNS_PROBE_UNVERIFIED="0"
+parse_nslookup_answer() {
+	pna_out="$1"
+	pna_host="$2"
+	pna_port="$3"
+	pna_rc="$4"
+	if printf '%s\n' "$pna_out" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
+		printf 'unverified\n'
+		return 0
+	fi
+	printf '%s\n' "$pna_out" | awk -v h="$pna_host" -v p="$pna_port" -v rc="$pna_rc" '
+	BEGIN { saw_srv=0; port_ok=(p == "53" ? 1 : 0); in_ans=0; saw_ip=0 }
+	/^Server:[ \t]*/ { saw_srv=1 }
+	!in_ans && (index($0, h ":" p) > 0 || index($0, h "#" p) > 0) { port_ok=1 }
+	/^Name:[ \t]*/ { in_ans=1; next }
+	in_ans && /^Address([ \t]+[0-9]+)?[ \t]*:[ \t]*/ {
+		line = $0
+		sub(/^Address([ \t]+[0-9]+)?[ \t]*:[ \t]*/, "", line)
+		sub(/[ \t\r\n].*$/, "", line)
+		if (line ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && line != "0.0.0.0") {
+			n = split(line, oct, ".")
+			if (n == 4 && oct[1]+0 <= 255 && oct[2]+0 <= 255 && oct[3]+0 <= 255 && oct[4]+0 <= 255) {
+				saw_ip=1
+			}
+		} else if (line ~ /^[0-9a-fA-F:]+$/ && index(line, ":") > 0 && line != "::" && line != h ":" p) {
+			saw_ip=1
+		}
+	}
+	END {
+		if (rc + 0 != 0) print "0"
+		else if (!saw_srv || !port_ok) print "unverified"
+		else if (saw_ip) print "1"
+		else print "0"
+	}'
+}
+
+probe_dns_host_port() {
+	pd_host="$1"
+	pd_port="$2"
 	if type python3 >/dev/null 2>&1; then
-		py_rc=0
-		python3 -c '
+		python3 - "$pd_host" "$pd_port" <<'PY' 2>/dev/null || printf '0\n'
 import os, socket, struct, sys
+host, port = sys.argv[1], int(sys.argv[2])
 def q(name):
     tx = os.urandom(2)
     lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
@@ -323,62 +388,162 @@ def q(name):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.settimeout(1.5)
     try:
-        s.sendto(pkt, ("127.0.0.1", 7913))
+        s.sendto(pkt, (host, port))
         r, _ = s.recvfrom(2048)
         return len(r) >= 28 and r[:2] == tx and (r[2] & 0x80) != 0 and (r[3] & 0x0f) == 0 and int.from_bytes(r[6:8], "big") >= 1
     except OSError:
         return False
     finally:
         s.close()
-sys.exit(0 if any(q(n) for n in ("www.google.com", "inside00.example.test", "www.qq.com")) else 1)
-' >/dev/null 2>&1 || py_rc=$?
-		return "$py_rc"
+print("1" if any(q(n) for n in ("www.google.com", "inside00.example.test", "www.qq.com")) else "0")
+PY
+		return 0
 	fi
 	if type dig >/dev/null 2>&1; then
 		for qdom in www.qq.com inside00.example.test www.google.com; do
-			dig_ans=$(run_cmd_short_timeout dig +time=2 +tries=1 +short -p 7913 @127.0.0.1 "$qdom" A 2>/dev/null || true)
-			if printf '%s\n' "$dig_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+			dig_ans=$(run_cmd_short_timeout dig +time=2 +tries=1 +short -p "$pd_port" "@${pd_host}" "$qdom" A 2>/dev/null || true)
+			if printf '%s\n' "$dig_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' && ! printf '%s\n' "$dig_ans" | grep -qx '0.0.0.0'; then
+				printf '1\n'
 				return 0
 			fi
 		done
-		return 1
+		printf '0\n'
+		return 0
 	fi
 	if type nslookup >/dev/null 2>&1; then
+		is_bb="0"
+		has_type_flag="0"
 		if nslookup --help 2>&1 | grep -qi 'busybox'; then
-			has_type_flag="0"
+			is_bb="1"
 			nslookup --help 2>&1 | grep -Fq -- '-type=' && has_type_flag="1"
-			for qdom in www.qq.com inside00.example.test www.google.com; do
-				ns_rc=0
-				if [ "$has_type_flag" = "1" ]; then
-					ns_out=$(run_cmd_short_timeout nslookup -type=a "$qdom" 127.0.0.1:7913 2>&1) || ns_rc=$?
-				else
-					ns_out=$(run_cmd_short_timeout nslookup "$qdom" 127.0.0.1:7913 2>&1) || ns_rc=$?
-				fi
-				if [ "$ns_rc" -eq 0 ] && printf '%s\n' "$ns_out" | grep -Fq '127.0.0.1:7913'; then
-					return 0
-				fi
-			done
-			return 1
 		fi
-		first_rc=0
-		first_try=$(run_cmd_short_timeout nslookup -port=7913 -timeout=2 -retry=1 www.qq.com 127.0.0.1 2>&1) || first_rc=$?
-		if printf '%s\n' "$first_try" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
-			RESTORE_DNS_PROBE_UNVERIFIED="1"
-			return 1
-		fi
-		if [ "$first_rc" -eq 0 ] && printf '%s\n' "$first_try" | grep -Eq '127\.0\.0\.1[#:]7913'; then
-			return 0
-		fi
-		for qdom in inside00.example.test www.google.com; do
+		any_unver="0"
+		for qdom in www.qq.com inside00.example.test www.google.com; do
 			ns_rc=0
-			ns_out=$(run_cmd_short_timeout nslookup -port=7913 -timeout=2 -retry=1 "$qdom" 127.0.0.1 2>&1) || ns_rc=$?
-			if [ "$ns_rc" -eq 0 ] && printf '%s\n' "$ns_out" | grep -Eq '127\.0\.0\.1[#:]7913'; then
+			if [ "$is_bb" = "1" ]; then
+				if [ "$has_type_flag" = "1" ]; then
+					ns_out=$(run_cmd_short_timeout nslookup -type=a "$qdom" "${pd_host}:${pd_port}" 2>&1) || ns_rc=$?
+				else
+					ns_out=$(run_cmd_short_timeout nslookup "$qdom" "${pd_host}:${pd_port}" 2>&1) || ns_rc=$?
+				fi
+			else
+				ns_out=$(run_cmd_short_timeout nslookup "-port=${pd_port}" -timeout=2 -retry=1 "$qdom" "$pd_host" 2>&1) || ns_rc=$?
+			fi
+			verdict=$(parse_nslookup_answer "$ns_out" "$pd_host" "$pd_port" "$ns_rc" | tr -d '\r\n ')
+			if [ "$verdict" = "1" ]; then
+				printf '1\n'
 				return 0
+			elif [ "$verdict" = "unverified" ]; then
+				any_unver="1"
 			fi
 		done
+		if [ "$any_unver" = "1" ]; then
+			printf 'unverified\n'
+		else
+			printf '0\n'
+		fi
+		return 0
+	fi
+	printf 'unverified\n'
+}
+
+probe_restored_dns_7913() {
+	RESTORE_DNS_PROBE_UNVERIFIED="0"
+	p79_res=$(probe_dns_host_port "127.0.0.1" "7913" | tr -d '\r\n ')
+	if [ "$p79_res" = "1" ]; then
+		return 0
+	elif [ "$p79_res" = "unverified" ]; then
+		RESTORE_DNS_PROBE_UNVERIFIED="1"
 		return 1
 	fi
-	RESTORE_DNS_PROBE_UNVERIFIED="1"
+	return 1
+}
+
+detect_installer_dns_frontend() {
+	INST_FRONT_HOST="127.0.0.1"
+	INST_FRONT_PORT="53"
+	svc_bin=$(command -v service 2>/dev/null || true)
+	if [ -n "$svc_bin" ] && [ -r "$svc_bin" ] && ! is_elf_file "$svc_bin" && grep -q 'dnsmasq' "$svc_bin" 2>/dev/null; then
+		sp=$(sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' "$svc_bin" 2>/dev/null | tail -n 1)
+		shost=$(sed -n 's/.*--listen-address=\([0-9.][0-9.]*\).*/\1/p' "$svc_bin" 2>/dev/null | head -n 1)
+		[ -n "$sp" ] && INST_FRONT_PORT="$sp"
+		[ -n "$shost" ] && INST_FRONT_HOST="$shost"
+	else
+		cfg_port=""
+		for dcf in /etc/dnsmasq.conf /tmp/etc/dnsmasq.conf /jffs/configs/dnsmasq.conf.add; do
+			[ -r "$dcf" ] || continue
+			cp_val=$(sed -n 's/^[ \t]*port[ \t]*=[ \t]*\([0-9][0-9]*\).*/\1/p' "$dcf" 2>/dev/null | tail -n 1)
+			[ -n "$cp_val" ] && cfg_port="$cp_val"
+		done
+		if [ -n "$cfg_port" ]; then
+			INST_FRONT_PORT="$cfg_port"
+		else
+			for pdir in /proc/[0-9]*; do
+				[ -r "$pdir/comm" ] || continue
+				[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
+				pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+				pp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' | tail -n 1)
+				if [ -n "$pp" ]; then
+					INST_FRONT_PORT="$pp"
+					break
+				fi
+			done
+		fi
+	fi
+	[ -n "${MR_PROBE_FRONT_HOST:-}" ] && INST_FRONT_HOST="$MR_PROBE_FRONT_HOST"
+	[ -n "${MR_PROBE_FRONT_PORT:-}" ] && INST_FRONT_PORT="$MR_PROBE_FRONT_PORT"
+}
+
+restart_and_verify_direct_dns() {
+	INST_DNS_RESTORE_RESULT="failed"
+	detect_installer_dns_frontend
+	need_live="0"
+	if is_elf_file /koolshare/merlinray/bin/xray || is_elf_file "$DIR/bin/xray" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ] || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
+		need_live="1"
+	fi
+	if [ "$INST_FRONT_PORT" = "0" ]; then
+		service restart_dnsmasq >/dev/null 2>&1 || return 1
+		dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+		INST_DNS_RESTORE_RESULT="unverified"
+		return 0
+	fi
+	r_try=1
+	while [ "$r_try" -le 3 ]; do
+		svc_rc=0
+		service restart_dnsmasq >/dev/null 2>&1 || svc_rc=$?
+		if [ "$svc_rc" -eq 0 ]; then
+			if [ "$need_live" = "0" ]; then
+				dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+				INST_DNS_RESTORE_RESULT="restored"
+				return 0
+			fi
+			detect_installer_dns_frontend
+			w_i=0
+			while [ "$w_i" -lt 5 ]; do
+				udp_host_port_listening "$INST_FRONT_HOST" "$INST_FRONT_PORT" && break
+				sleep 0.1 2>/dev/null || sleep 1
+				w_i=$((w_i + 1))
+			done
+			if udp_host_port_listening "$INST_FRONT_HOST" "$INST_FRONT_PORT"; then
+				fp_res=$(probe_dns_host_port "$INST_FRONT_HOST" "$INST_FRONT_PORT" | tr -d '\r\n ')
+				if [ "$fp_res" = "1" ]; then
+					dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+					INST_DNS_RESTORE_RESULT="restored"
+					return 0
+				elif [ "$fp_res" = "unverified" ]; then
+					dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+					INST_DNS_RESTORE_RESULT="unverified"
+					return 0
+				fi
+			fi
+		fi
+		if [ "$r_try" -lt 3 ]; then
+			sleep 0.25 2>/dev/null || sleep 1
+		fi
+		r_try=$((r_try + 1))
+	done
+	dbus set mr_dns_restore_failed="1" >/dev/null 2>&1 || true
+	INST_DNS_RESTORE_RESULT="failed"
 	return 1
 }
 
@@ -450,10 +615,23 @@ revoke_unhealthy_rollback_takeover() {
 		cru d mr_watchdog >/dev/null 2>&1 || true
 		cru d mr_sub_sync >/dev/null 2>&1 || true
 	fi
-	service restart_dnsmasq >/dev/null 2>&1 || true
 	dbus set mr_enable="0"
-	[ -n "$rb_tag" ] && dbus set mr_rollback_reason="$rb_tag"
-	echo_date "已撤销未恢复旧版的 DNS 接管与 NAT 规则，路由器已退回原厂直连 DNS，节点与订阅配置均完整保留。"
+	if restart_and_verify_direct_dns; then
+		[ -n "$rb_tag" ] && dbus set mr_rollback_reason="$rb_tag"
+		if [ "$INST_DNS_RESTORE_RESULT" = "unverified" ]; then
+			echo_date "已撤销未恢复旧版的 DNS 接管与 NAT 规则，完成 dnsmasq 重启与端口监听核验，节点与订阅配置完整保留。"
+		else
+			echo_date "已撤销未恢复旧版的 DNS 接管与 NAT 规则，路由器已退回原厂直连 DNS，节点与订阅配置均完整保留。"
+		fi
+	else
+		DNS_RESTORE_FAILED="1"
+		if [ -n "$rb_tag" ]; then
+			dbus set mr_rollback_reason="${rb_tag}:dns_restore_failed"
+		else
+			dbus set mr_rollback_reason="dns_restore_failed"
+		fi
+		echo_date "已撤销未恢复旧版的 DNS 接管与 NAT 规则（节点与订阅配置完整保留），但 dnsmasq 重启或直连 DNS 恢复失败！"
+	fi
 }
 
 rollback_and_fail() {
@@ -634,5 +812,6 @@ dbus set mr_version="${PLVER}"
 dbus set mr_arch="${PKG_ARCH}"
 dbus set mr_skin="${UI_TYPE}"
 dbus remove mr_rollback_reason >/dev/null 2>&1 || true
+dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
 
 exit_install 0

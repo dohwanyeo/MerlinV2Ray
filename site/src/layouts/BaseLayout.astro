@@ -78,7 +78,7 @@ const navAiLabel = isPages
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="x-default" href={zhUrl} />
     <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
-    <link rel="alternate" type="text/markdown" href={`${selfUrl}index.md`} />
+    {!noindex && <link rel="alternate" type="text/markdown" href={`${selfUrl}index.md`} />}
 
     {!isPages && (
       <>
@@ -133,7 +133,7 @@ const navAiLabel = isPages
           <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-foreground font-mono text-xs font-bold text-background">M</span>
           <span class="text-base sm:text-lg">MerlinV2Ray</span>
           <span class="hidden rounded-full border border-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block">
-            {isPages ? "Research · v1.0.4" : "v1.0.4"}
+            {isPages ? "Research · v1.0.5" : "v1.0.5"}
           </span>
         </a>
         <nav class="flex shrink-0 items-center gap-2.5 text-xs font-medium sm:gap-5 sm:text-sm" aria-label="Primary">
@@ -196,6 +196,11 @@ const navAiLabel = isPages
           <a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer" class="text-muted-foreground hover:text-foreground">
             Just My Socks
           </a>
+          {!noindex && (
+            <a href={`${selfUrl}index.md`} target="_blank" rel="noopener noreferrer" class="font-mono text-xs text-muted-foreground hover:text-foreground">
+              index.md
+            </a>
+          )}
           <a href={`${basePath}/llms.txt`} target="_blank" rel="noopener noreferrer" class="font-mono text-xs text-muted-foreground hover:text-foreground">
             llms.txt
           </a>
@@ -242,7 +247,7 @@ const navAiLabel = isPages
             },
             {
               name: "merlinv2ray_package_manifest",
-              description: "Retrieve exact v1.0.4 release archive bytes, MiB sizes, Xray-core versions, SHA-256 checksums, and edge download URLs for one or all 7 hardware platforms.",
+              description: "Retrieve exact v1.0.5 release archive bytes, MiB sizes, Xray-core versions, SHA-256 checksums, and edge download URLs for one or all 7 hardware platforms.",
               annotations: RO,
               inputSchema: {
                 type: "object",

@@ -209,6 +209,18 @@ EOF
 		echo_date "重启 dnsmasq 应用分流规则失败，已撤销临时 DNS 配置。"
 		return 1
 	fi
+	if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ]; then
+		mr_detect_dns_frontend
+		if [ "$MR_FRONT_PORT" != "0" ] && ! mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+			sleep 0.2 2>/dev/null || sleep 1
+			if ! mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+				rm -f "$conf"
+				sed -i '/MERLINRAY_HOOK/d' /jffs/scripts/dnsmasq.postconf 2>/dev/null || true
+				echo_date "重启 dnsmasq 后前端端口 ${MR_FRONT_PORT} 未进入监听，已撤销临时 DNS 配置。"
+				return 1
+			fi
+		fi
+	fi
 	return 0
 }
 
@@ -278,23 +290,23 @@ remove_all_hooks() {
 }
 
 teardown_dataplane() {
+	TEARDOWN_DNS_OK="0"
 	flush_iptables
 	if [ -f /jffs/scripts/dnsmasq.postconf ]; then
 		sed -i '/MERLINRAY_HOOK/d' /jffs/scripts/dnsmasq.postconf 2>/dev/null || true
 	fi
-	had_dns_conf="0"
-	[ -f /jffs/configs/dnsmasq.d/merlinray.conf ] && had_dns_conf="1"
 	rm -f /jffs/configs/dnsmasq.d/merlinray.conf
 	mr_kill_owned "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN"
 	mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
 	mr_del mr_loaded_cfg_hash
+	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
 	for setname in mr_whitelist mr_blacklist mr_gfwlist mr_chnroute; do
 		ipset destroy "$setname" >/dev/null 2>&1 || true
 	done
-	if [ "$had_dns_conf" = "1" ]; then
-		service restart_dnsmasq >/dev/null 2>&1 || true
+	if mr_restart_and_verify_dnsmasq; then
+		TEARDOWN_DNS_OK="1"
 	else
-		service restart_dnsmasq >/dev/null 2>&1 || true
+		TEARDOWN_DNS_OK="0"
 	fi
 }
 
@@ -310,9 +322,15 @@ do_start() {
 		teardown_dataplane
 		remove_all_hooks
 		mr_set mr_enable "0"
-		echo_date "启动失败，已完整回滚网络规则并保持原厂直连 DNS。"
+		if [ "$TEARDOWN_DNS_OK" = "1" ]; then
+			echo_date "启动失败，已完整回滚网络规则并保持原厂直连 DNS。"
+		else
+			echo_date "启动失败，已清理插件转发与接管规则，但 dnsmasq 重启或直连 DNS 恢复未通过，请检查路由器 DNS 服务！"
+		fi
 		return 1
 	fi
+	mr_del mr_dns_restore_failed
+	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
 	mr_set mr_enable "1"
 	ensure_maintenance_hooks
 	echo_date "MerlinV2Ray 透明代理已启用并挂载防火墙与巡检自愈钩子。"
@@ -329,7 +347,17 @@ do_stop() {
 		remove_all_hooks
 		mr_set mr_enable "0"
 	fi
-	echo_date "MerlinV2Ray 数据面已停用，局域网已恢复原厂直连 DNS。"
+	if [ "$TEARDOWN_DNS_OK" != "1" ]; then
+		echo_date "MerlinV2Ray 数据面已停用并清理接管配置，但 dnsmasq 重启或直连 DNS 恢复失败，请检查路由器 DNS 服务！"
+		return 1
+	fi
+	if [ "${MR_DNS_RESTORE_RESULT:-restored}" = "custom_preserved" ]; then
+		echo_date "MerlinV2Ray 数据面已停用，检测到第三方自定义 DNS 服务在线，已退让保留现有端口绑定。"
+	elif [ "${MR_DNS_RESTORE_RESULT:-restored}" = "unverified" ]; then
+		echo_date "MerlinV2Ray 数据面已停用，已完成 dnsmasq 重启与端口监听核验。"
+	else
+		echo_date "MerlinV2Ray 数据面已停用，局域网已恢复原厂直连 DNS。"
+	fi
 	return 0
 }
 
@@ -341,9 +369,15 @@ do_reload() {
 		if [ "$(mr_get mr_enable)" = "1" ]; then
 			ensure_maintenance_hooks
 		fi
-		echo_date "热重载未通过，已自动撤下转发与 no-resolv 恢复直连 DNS，并保留定时同步与巡检任务供后续自愈重试。"
+		if [ "$TEARDOWN_DNS_OK" = "1" ]; then
+			echo_date "热重载未通过，已自动撤下转发与 no-resolv 恢复直连 DNS，并保留定时同步与巡检任务供后续自愈重试。"
+		else
+			echo_date "热重载未通过，已撤下插件转发与 no-resolv 配置，但 dnsmasq 重启或直连 DNS 恢复未通过！"
+		fi
 		return 1
 	fi
+	mr_del mr_dns_restore_failed
+	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
 	if [ "$(mr_get mr_enable)" = "1" ]; then
 		ensure_maintenance_hooks
 	fi
@@ -354,6 +388,40 @@ do_reload() {
 do_watchdog() {
 	[ "$(mr_get mr_enable)" = "1" ] || return 0
 	if mr_check_runtime_health; then
+		if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ] || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
+			mr_detect_dns_frontend
+			if [ "$MR_FRONT_OWNER" = "custom" ]; then
+				return 0
+			fi
+			fp_state=$(mr_probe_dns_frontend | tr -d '\r\n ')
+			if [ "$fp_state" = "1" ] || [ "$fp_state" = "unverified" ]; then
+				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+				return 0
+			fi
+			if [ "$MR_FRONT_OWNER" != "plugin" ]; then
+				echo_date "Watchdog 检测到本地 DNS 入口（${MR_FRONT_HOST}:${MR_FRONT_PORT}）未响应，但未确认本插件接管标记，跳过自动重启。"
+				return 1
+			fi
+			wd_cnt=0
+			if [ -f /tmp/merlinray_front_wd_tries ]; then
+				wd_cnt=$(sed -n '1p' /tmp/merlinray_front_wd_tries 2>/dev/null | tr -d '\r\n ')
+				case "$wd_cnt" in ''|*[!0-9]*) wd_cnt=0 ;; esac
+			fi
+			if [ "$wd_cnt" -ge 3 ]; then
+				echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次上限，暂停重复重启以免干扰系统服务。"
+				return 1
+			fi
+			wd_cnt=$((wd_cnt + 1))
+			printf '%s\n' "$wd_cnt" >/tmp/merlinray_front_wd_tries
+			echo_date "Watchdog 检测到前端 dnsmasq（${MR_FRONT_HOST}:${MR_FRONT_PORT}）停止响应，正在执行受限恢复（第 ${wd_cnt}/3 次）..."
+			if mr_restart_and_verify_dnsmasq; then
+				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+				echo_date "Watchdog 已恢复前端 dnsmasq 并核验本地 DNS 查询正常。"
+				return 0
+			fi
+			echo_date "Watchdog 重启前端 dnsmasq 后本地 DNS 查询仍未恢复！"
+			return 1
+		fi
 		return 0
 	fi
 	echo_date "Watchdog 检测到核心守护进程退出或配置失步，正在尝试自愈重载..."
