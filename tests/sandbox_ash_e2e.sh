@@ -217,6 +217,43 @@ fi
 exit 0
 EOF
 
+cat > "${SANDBOX}/mocks/pidof" <<'EOF'
+#!/bin/sh
+target="$1"
+found=""
+for pdir in /proc/[0-9]*; do
+	[ -r "$pdir/cmdline" ] || continue
+	p="${pdir#/proc/}"
+	[ "$p" = "$$" ] && continue
+	cmd="$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)"
+	case "$cmd" in
+		*"/$target "*|*"/$target") found="${found:+$found }$p" ;;
+	esac
+done
+if [ -n "$found" ]; then
+	printf '%s\n' "$found"
+	exit 0
+fi
+exit 1
+EOF
+
+cat > "${SANDBOX}/mocks/killall" <<'EOF'
+#!/bin/sh
+for target in "$@"; do
+	case "$target" in -*) continue ;; esac
+	for pdir in /proc/[0-9]*; do
+		[ -r "$pdir/cmdline" ] || continue
+		p="${pdir#/proc/}"
+		[ "$p" = "$$" ] && continue
+		cmd="$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)"
+		case "$cmd" in
+			*"/$target "*|*"/$target") kill -9 "$p" 2>/dev/null || true ;;
+		esac
+	done
+done
+exit 0
+EOF
+
 chmod 0755 "${SANDBOX}/mocks/"*
 export PATH="${SANDBOX}/mocks:${PATH}"
 
@@ -330,12 +367,6 @@ inject_sandbox_shims "/koolshare/bin" "0"
 ORIG_FOREIGN_XRAY_SHA="$(sha256sum /koolshare/bin/xray | awk '{print $1}')"
 ORIG_FOREIGN_CDNS_SHA="$(sha256sum /koolshare/bin/chinadns-ng | awk '{print $1}')"
 
-# Spawn a LIVE foreign /koolshare/bin/xray --foreign daemon owned by another plugin!
-/koolshare/bin/xray --foreign >/dev/null 2>&1 &
-FOREIGN_PID=$!
-sleep 1
-kill -0 "$FOREIGN_PID"
-
 # Seed 3-protocol Base64 subscription into real v1.0.0 and start v1.0.0!
 VMESS_JSON='{"v":"2","ps":"JMS-LA-VMess","add":"198.51.100.12","port":"443","id":"b831381d-6324-4d53-ad4f-8cda48b30811","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example.com","path":"/v2","tls":"tls","sni":"cdn.example.com"}'
 VMESS_URI="vmess://$(printf '%s' "$VMESS_JSON" | base64 -w 0)"
@@ -347,6 +378,12 @@ dbus set mr_sub_url="file://${SANDBOX}/state/sub.b64"
 /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
 dbus set mr_mode="global"
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
+
+# Now spawn a LIVE foreign /koolshare/bin/xray --foreign daemon owned by another plugin alongside running v1.0.0!
+/koolshare/bin/xray --foreign >/dev/null 2>&1 &
+FOREIGN_PID=$!
+sleep 1
+kill -0 "$FOREIGN_PID"
 
 # Confirm real v1.0.0 xray.json lacks port 7914!
 ! grep -q '7914' /koolshare/merlinray/xray.json
