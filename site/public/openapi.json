@@ -1,0 +1,158 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MerlinV2Ray Public Read-Only Lookup API",
+    "version": "1.0.2",
+    "description": "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.2 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
+    "license": {
+      "name": "GPL-3.0",
+      "url": "https://www.gnu.org/licenses/gpl-3.0.html"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://merlinv2ray.com"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check read-only lookup service health and dataset counts",
+        "responses": {
+          "200": {
+            "description": "Operational service status and catalog counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/models": {
+      "get": {
+        "operationId": "matchRouterModels",
+        "summary": "Match router models by model name, SoC, firmware, or platform",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Router model, SoC, or platform query (e.g. RT-AX86U, AC68U, hnd_v8)",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matched router models with package bytes and SHA-256 digests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or empty query parameter q",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/packages": {
+      "get": {
+        "operationId": "getPackageManifest",
+        "summary": "Retrieve v1.0.2 package sizes, Xray versions, and SHA-256 checksums",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "description": "Optional platform id (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Release manifest entry or full 7-platform manifest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown platform identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/search": {
+      "get": {
+        "operationId": "searchDocsAndModels",
+        "summary": "Search across router models, packages, SSH runbooks, and Zenodo DOI reports",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Keyword query (e.g. 7914, JFFS, Reality, AC86U)",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Structured JSON search matches with source URLs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing query parameter q",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,22 +1,25 @@
 # MerlinV2Ray (v1.0.2)
 
-> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.11 to 7.23 MiB single-package tarballs (>= 15 MiB free /jffs advised).
+> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.11 to 7.24 MiB single-package tarballs (>= 15 MiB free /jffs advised).
 
 Updated: 2026-12-16
 
 ## Core Resources
 - [Chinese Portal](https://merlinv2ray.com/): Model matcher (67 router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup (https://merlinv2ray.com/index.md)
-- [English Portal](https://merlinv2ray.com/en/): English documentation, package matrix, and technical reports (https://merlinv2ray.com/en/index.md)
+- [English Portal](https://merlinv2ray.com/en/): English documentation, package matrix, and SSH field runbooks (https://merlinv2ray.com/en/index.md)
 - [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.2 for automated credential-safe LAN SSH delivery
-- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.2 (SHA-256: 0f10d19e15ad3c9245f31385385013909ceff5bda1156ebd805c792f40c80aee)
+- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.2 (SHA-256: 70e82991b817a1c25cc686c191b4acc3e9c8e9328f89e4c13fb383a0a4a92afc)
+- [Full Knowledge Bundle](https://merlinv2ray.com/llms-full.txt): Complete engineering specification and technical corpus
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
-- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest version and 7-platform SHA-256 checksums
+- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest v1.0.2 bytes, MiB sizes, and 7-platform SHA-256 checksums
+- [OpenAPI 3.1 Lookup Spec](https://merlinv2ray.com/openapi.json): Public read-only /api/agent/models, /api/agent/packages, and /api/agent/search endpoints
+- [MCP Server Card](https://merlinv2ray.com/.well-known/mcp/server-card.json): Streamable HTTP MCP lookup service (/mcp)
 
-## Systems Technical Reports (Zenodo DOIs, Author: Yeo, Dohwan)
-- [TR-2026-01: Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways](https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/): Zenodo DOI https://doi.org/10.5281/zenodo.25311961 | Markdown (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/index.md) | PDF (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf)
-- [TR-2026-02: Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models](https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/): Zenodo DOI https://doi.org/10.5281/zenodo.25311963 | Markdown (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/index.md) | PDF (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf)
-- [TR-2026-03: Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage](https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/): Zenodo DOI https://doi.org/10.5281/zenodo.25311966 | Markdown (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/index.md) | PDF (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf)
-- [TR-2026-04: VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways](https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/): Zenodo DOI https://doi.org/10.5281/zenodo.25311968 | Markdown (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/index.md) | PDF (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf)
+## Router Field Engineering Runbooks & Zenodo DOIs
+- [FG-2026-01: Field Runbook: Diagnosing Split-Horizon 7913/7914 Router DNS & Fail-Open Recovery](https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/): Router SSH runbook for TR-2026-01 (https://doi.org/10.5281/zenodo.25311961) | Markdown (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/index.md) | English PDF (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf)
+- [FG-2026-02: Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models](https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/): Router SSH runbook for TR-2026-02 (https://doi.org/10.5281/zenodo.25311963) | Markdown (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/index.md) | English PDF (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf)
+- [FG-2026-03: Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback](https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/): Router SSH runbook for TR-2026-03 (https://doi.org/10.5281/zenodo.25311966) | Markdown (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/index.md) | English PDF (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf)
+- [FG-2026-04: Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes](https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/): Router SSH runbook for TR-2026-04 (https://doi.org/10.5281/zenodo.25311968) | Markdown (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/index.md) | English PDF (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf)
 
 ## Related Ecosystem
 - [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement

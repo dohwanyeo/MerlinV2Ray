@@ -1,22 +1,23 @@
-# MerlinV2Ray v1.0.2 AI Engineering Book (English Agent Guide + 7-Platform Reference + Canonical Spec)
+# MerlinV2Ray v1.0.2 AI Engineering Book & Read-Only MCP Service
 
-This endpoint provides the English execution guide and 7-platform hardware matrix alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`LANG:zh`) for deterministic router SSH delivery:
+This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (6.11 to 7.24 MiB) alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` for deterministic router SSH delivery:
 
-1. **Credential Safety**: Authenticate using the user's local `~/.ssh/config` or an interactive local terminal prompt. Never ask the user to paste plaintext SSH passwords into chat, and redact subscription URLs in output.
-2. **Private Coexistence & Transactional Rollback**: MerlinV2Ray v1.0.2 installs binaries strictly under `/koolshare/merlinray/bin/{xray,chinadns-ng}`, verifies pre-upgrade SHA-256 backup manifests before modifying `/koolshare`, and manages daemons via owned PID files plus `/proc/<pid>/cmdline` checks without touching `/koolshare/bin`.
-3. **Health Verification**: Always run `curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor` after install, sync, or rollback and confirm `HEALTHY=1` (verifying `XRAY_PID`, `CDNS_PID`, `DISK_CFG_HAS_7914=1`, `LOADED_CFG_MATCH=1`, and `PORTS_LISTENING=1` when enabled).
+- Streamable HTTP MCP: https://merlinv2ray.com/mcp
+- OpenAPI 3.1 Spec: https://merlinv2ray.com/openapi.json
+- Router Lookup API: https://merlinv2ray.com/api/agent/models?q=RT-AX86U
+- Agent Search: https://merlinv2ray.com/.well-known/search?q=7914
 
-## 7-Platform Hardware & Kernel Reference Matrix (6.11 to 7.23 MiB, >= 15 MiB Free /jffs Recommended)
+## 7-Platform Hardware & Kernel Reference Matrix (6.11 to 7.24 MiB, >= 15 MiB Free /jffs Recommended)
 
-| Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Size |
+| Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` (64-bit) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` (32-bit) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` (64-bit) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` (64-bit) | Linux 5.4 (Wi-Fi 7) | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` (32-bit) | Linux 5.4 (Wi-Fi 7) | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| `qca` | `merlinray_qca.tar.gz` | `armv7l` (32-bit) | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| `arm` | `merlinray_arm.tar.gz` | `armv7l` (32-bit) | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.11 MiB |
+| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,586,554 B) |
+| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,385 B) |
+| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,586,544 B) |
+| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,586,554 B) |
+| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,384 B) |
+| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,382 B) |
+| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.11 MiB (6,409,264 B) |
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK

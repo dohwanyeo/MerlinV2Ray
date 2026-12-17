@@ -6,13 +6,20 @@ description: Install, configure, verify, or roll back the clean ad-free MerlinV2
 
 # MerlinV2Ray Router Skill (v1.0.2)
 
-Use this skill when a user asks to install, update, import a subscription into, roll back, or uninstall V2Ray / Xray on an Asuswrt-Merlin or KoolCenter router.
+Use this skill when a user asks to install, update, import a subscription into, roll back, or uninstall V2Ray / Xray on an Asuswrt-Merlin or KoolCenter router, or to look up router package compatibility and SHA-256 checksums.
 
 ## Security & Coexistence Guarantees
 
 1. **Zero Credential Exposure**: Authenticate via the user's local `~/.ssh/config` key/host alias or open a local interactive terminal prompt so the user enters SSH credentials locally. Never ask the user to paste plaintext SSH passwords into chat, and redact subscription tokens in chat summaries.
 2. **Private Binary & PID Isolation**: Binaries live strictly under `/koolshare/merlinray/bin/{xray,chinadns-ng}` and processes are tracked by owned PID files with `/proc/<pid>/cmdline` checks. Pre-existing `/koolshare/bin/` binaries and processes from other plugins remain untouched.
 3. **7914 DNS Tunnel & Transactional Safety**: Upgrades verify a complete SHA-256 backup manifest before mutating `/koolshare`, automatically migrate legacy `xray.json` files to expose `127.0.0.1:7914` (`dns-tunnel`), reconcile `mr_loaded_cfg_hash`, and run a 2-minute watchdog (`mr_watchdog`) that strips `no-resolv` upon persistent daemon failure.
+
+## Public Read-Only Discovery & Lookup Endpoints
+
+- **Streamable HTTP MCP**: `https://merlinv2ray.com/mcp` (tools: `merlinv2ray_match_router`, `merlinv2ray_package_manifest`, `merlinv2ray_search_docs`; card: `https://merlinv2ray.com/.well-known/mcp/server-card.json`)
+- **Router Hardware Lookup API**: `GET https://merlinv2ray.com/api/agent/models?q=<router_model_or_soc>` (returns matched entries from the 67-router directory with exact `v1.0.2` archive bytes, MiB, SHA-256, and `source_url`; returns `not_found: true` when unlisted)
+- **7-Platform Package Manifest API**: `GET https://merlinv2ray.com/api/agent/packages` (or `?platform=hnd_v8`; returns exact bytes, MiB, Xray-core version, and SHA-256 from `version.json`)
+- **Search for Agents**: `GET https://merlinv2ray.com/.well-known/search?q=<keyword>` (returns Markdown search results across models, packages, SSH runbooks, and DOI reports; OpenAPI spec at `https://merlinv2ray.com/openapi.json`)
 
 ## Workflow
 
@@ -38,7 +45,7 @@ Use this skill when a user asks to install, update, import a subscription into, 
    - Managed VLESS/Reality subscription with automatic IP replacement: https://justmysocks.store
    - Self-hosted VPS server setup: https://v2ray.now/
 
-## Published Technical Reports (Zenodo DOIs)
+## Published Technical Reports (Zenodo DOIs, Academic Archive at `dohwanyeo.github.io/MerlinV2Ray`)
 
 - **TR-2026-01**: Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels (`https://doi.org/10.5281/zenodo.25311961`)
 - **TR-2026-02**: Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Router Models (`https://doi.org/10.5281/zenodo.25311963`)

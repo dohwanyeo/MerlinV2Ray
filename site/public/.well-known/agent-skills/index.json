@@ -1,12 +1,12 @@
 {
-  "$schema": "https://agentskills.io/schemas/index.v0.2.0.json",
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
   "skills": [
     {
       "name": "merlinv2ray",
       "type": "skill-md",
       "description": "Install, configure, verify, or roll back the clean ad-free MerlinV2Ray v1.0.2 (Xray VLESS/Reality + VMess + ChinaDNS-NG 7914 tunnel) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH.",
       "url": "https://merlinv2ray.com/skills/merlinv2ray/SKILL.md",
-      "digest": "sha256:0f10d19e15ad3c9245f31385385013909ceff5bda1156ebd805c792f40c80aee"
+      "digest": "sha256:70e82991b817a1c25cc686c191b4acc3e9c8e9328f89e4c13fb383a0a4a92afc"
     }
   ]
 }

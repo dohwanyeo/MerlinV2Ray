@@ -54,6 +54,16 @@ const researchHref = isPages
     : `${basePath}/en/research/`;
 const aiHref = lang === "zh" ? `${basePath}/ai/` : `${basePath}/en/ai/`;
 const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${basePath}/${pathSuffix}`;
+const navResearchLabel = isPages
+  ? t.navResearch
+  : lang === "zh"
+    ? "排障手册"
+    : "Field Guides";
+const navAiLabel = isPages
+  ? lang === "zh"
+    ? "门禁复现"
+    : "Reproduce"
+  : t.navAi;
 ---
 <!DOCTYPE html>
 <html lang={t.htmlLang}>
@@ -69,6 +79,15 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     <link rel="alternate" hreflang="x-default" href={zhUrl} />
     <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
     <link rel="alternate" type="text/markdown" href={`${selfUrl}index.md`} />
+
+    {!isPages && (
+      <>
+        <meta name="agent:instructions" content="Use this search API to find router hardware packages, SHA-256 checksums, and SSH troubleshooting runbooks across MerlinV2Ray. Results are returned in Markdown." />
+        <meta name="agent:endpoint" content="https://merlinv2ray.com/.well-known/search?q={query}" />
+        <meta name="agent:method" content="GET" />
+        <meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/" />
+      </>
+    )}
 
     {scholarMeta && (
       <>
@@ -124,10 +143,10 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
               <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground md:inline">{t.navPackages}</a>
             </>
           )}
-          <a href={researchHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{t.navResearch}</a>
-          <a href={aiHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{t.navAi}</a>
+          <a href={researchHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{navResearchLabel}</a>
+          <a href={aiHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{navAiLabel}</a>
           {isPages && (
-            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener" class="hidden font-semibold text-accent hover:underline sm:inline">
+            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener noreferrer" class="hidden font-semibold text-accent hover:underline sm:inline">
               merlinv2ray.com
             </a>
           )}
@@ -153,28 +172,114 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
         </div>
         <div class="flex flex-wrap items-center gap-5 text-sm font-medium">
           {isPages ? (
-            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener" class="text-foreground underline underline-offset-4">
+            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-4">
               merlinv2ray.com
             </a>
           ) : (
-            <a href={lang === "zh" ? "https://dohwanyeo.github.io/MerlinV2Ray/" : "https://dohwanyeo.github.io/MerlinV2Ray/en/"} target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
+            <a href={lang === "zh" ? "https://dohwanyeo.github.io/MerlinV2Ray/" : "https://dohwanyeo.github.io/MerlinV2Ray/en/"} target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
               {lang === "zh" ? "学术研究归档 (DOI)" : "Research Archive (DOI)"}
             </a>
           )}
           <a href="https://github.com/dohwanyeo/MerlinV2Ray/releases" target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
             Releases
           </a>
-          <a href="https://v2ray.now/" target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
+          <a href="https://v2ray.now/" target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
             v2ray.now
           </a>
           <a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer" class="text-muted-foreground hover:text-foreground">
             Just My Socks
           </a>
-          <a href={`${basePath}/llms.txt`} class="font-mono text-xs text-muted-foreground hover:text-foreground">
+          <a href={`${basePath}/llms.txt`} target="_blank" rel="noopener noreferrer" class="font-mono text-xs text-muted-foreground hover:text-foreground">
             llms.txt
           </a>
         </div>
       </Wrapper>
     </footer>
+
+    {!isPages && (
+      <script is:inline>
+        (function() {
+          var hosts = [];
+          try { if (document.modelContext) hosts.push(document.modelContext); } catch (e) {}
+          try { if (navigator.modelContext && hosts.indexOf(navigator.modelContext) < 0) hosts.push(navigator.modelContext); } catch (e) {}
+          if (!hosts.length) return;
+          var ac = new AbortController();
+          var RO = { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false };
+          function parseArg(a) {
+            if (typeof a === "string") { try { return JSON.parse(a); } catch (e) { return {}; } }
+            return a || {};
+          }
+          var tools = [
+            {
+              name: "merlinv2ray_match_router",
+              description: "Match an Asuswrt-Merlin or KoolCenter router model (e.g. RT-AX86U, GT-AX6000, RT-AC86U, RT-AC68U, TUF-BE6500) to its verified offline package, kernel ABI, byte size, and SHA-256 digest.",
+              annotations: RO,
+              inputSchema: {
+                type: "object",
+                properties: {
+                  q: { type: "string", description: "Router model, SoC, or platform name, e.g. AX86U, AC68U, hnd_v8" }
+                },
+                required: ["q"]
+              },
+              execute: async function(a) {
+                a = parseArg(a);
+                var q = String((a && a.q) || "").trim();
+                var input = document.getElementById("router-search");
+                if (input && "value" in input) {
+                  input.value = q;
+                  input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                var r = await fetch("/api/agent/models?q=" + encodeURIComponent(q), { signal: ac.signal });
+                return await r.json();
+              }
+            },
+            {
+              name: "merlinv2ray_package_manifest",
+              description: "Retrieve exact v1.0.2 release archive bytes, MiB sizes, Xray-core versions, SHA-256 checksums, and edge download URLs for one or all 7 hardware platforms.",
+              annotations: RO,
+              inputSchema: {
+                type: "object",
+                properties: {
+                  platform: { type: "string", description: "Optional platform id: arm, hnd, hnd_v8, qca, mtk, ipq32, or ipq64" }
+                }
+              },
+              execute: async function(a) {
+                a = parseArg(a);
+                var p = String((a && a.platform) || "").trim();
+                var r = await fetch("/api/agent/packages" + (p ? "?platform=" + encodeURIComponent(p) : ""), { signal: ac.signal });
+                return await r.json();
+              }
+            },
+            {
+              name: "merlinv2ray_search_docs",
+              description: "Search MerlinV2Ray router hardware compatibility records, SSH troubleshooting runbooks, and Zenodo DOI technical report metadata.",
+              annotations: RO,
+              inputSchema: {
+                type: "object",
+                properties: {
+                  q: { type: "string", description: "Keyword or troubleshooting symptom, e.g. 7914, JFFS, Reality, AC86U" }
+                },
+                required: ["q"]
+              },
+              execute: async function(a) {
+                a = parseArg(a);
+                var r = await fetch("/api/agent/search?q=" + encodeURIComponent(String((a && a.q) || "").trim()), { signal: ac.signal });
+                return await r.json();
+              }
+            }
+          ];
+          hosts.forEach(function(mc) {
+            if (typeof mc.registerTool === "function") {
+              tools.forEach(function(t) {
+                try { mc.registerTool(Object.assign({}, t, { signal: ac.signal }), { signal: ac.signal }); } catch (e) {}
+              });
+            } else if (typeof mc.provideContext === "function") {
+              try { mc.provideContext({ tools: tools }); } catch (e) {}
+            }
+          });
+          window.addEventListener("pagehide", function() { try { ac.abort(); } catch (e) {} });
+        })();
+      </script>
+    )}
   </body>
 </html>

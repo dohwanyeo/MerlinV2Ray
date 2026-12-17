@@ -1,4 +1,11 @@
-# MerlinV2Ray v1.0.2 AI 工程书
+# MerlinV2Ray v1.0.2 AI 自动部署工程书与只读 MCP 接口
+
+复制一句脱敏指令交给桌面 AI（Claude Code / Cursor / Codex / WorkBuddy），复用本机 SSH 凭据自动完成路由器架构识别、SHA-256 校验、7914 隧道验活或历史版本回退。
+
+- Streamable HTTP MCP: https://merlinv2ray.com/mcp
+- OpenAPI 3.1 规范: https://merlinv2ray.com/openapi.json
+- 机型查询接口: https://merlinv2ray.com/api/agent/models?q=RT-AX86U
+- 搜索接口: https://merlinv2ray.com/.well-known/search?q=7914
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK

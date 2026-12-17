@@ -1,11 +1,13 @@
+import modelsData from "../../data/models.json";
+import releaseManifest from "../../data/release_manifest.json";
+import reportsData from "../../data/research_reports.json";
+import fieldGuidesData from "../../data/field_guides.json";
+
 const REPO_RELEASE_BASE = "https://github.com/dohwanyeo/MerlinV2Ray/releases";
 const CANONICAL_HOST = "merlinv2ray.com";
-const REPORT_SLUGS = [
-  "split-horizon-dns-tcp-tunnel",
-  "kernel-abi-hardware-compatibility-matrix",
-  "transactional-jffs-upgrade-isolation",
-  "reality-tls-transparent-gateway-verification",
-];
+const ORIGIN = `https://${CANONICAL_HOST}`;
+const REPORTS = reportsData.reports;
+const REPORT_SLUGS = REPORTS.map((r) => r.slug);
 
 const HTML_ROUTES = new Set([
   "/",
@@ -28,13 +30,606 @@ const SLASHLESS_HTML_DIRS = new Set([
   ...REPORT_SLUGS.map((s) => `/en/research/${s}`),
 ]);
 
+const KNOWN_WELL_KNOWN_FILES = new Set([
+  "/.well-known/agent-skills/index.json",
+  "/.well-known/api-catalog",
+  "/.well-known/mcp/server-card.json",
+  "/.well-known/ai-catalog.json",
+  "/.well-known/poppy.json",
+  "/.well-known/http-message-signatures-directory",
+]);
+
+const WELL_KNOWN_CONTENT_TYPES = {
+  "/.well-known/agent-skills/index.json": "application/json; charset=utf-8",
+  "/.well-known/api-catalog": 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+  "/.well-known/mcp/server-card.json": "application/mcp-server-card+json; charset=utf-8",
+  "/.well-known/ai-catalog.json": "application/json; charset=utf-8",
+  "/.well-known/poppy.json": "application/json; charset=utf-8",
+  "/.well-known/http-message-signatures-directory": "application/http-message-signatures-directory+json; charset=utf-8",
+};
+
+const RO_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const MCP_TOOLS = [
+  {
+    name: "merlinv2ray_match_router",
+    title: "Match Router Hardware Package",
+    description:
+      "Match an Asuswrt-Merlin or KoolCenter router model (e.g. RT-AX86U, GT-AX6000, RT-AC86U, RT-AC68U, TUF-BE6500) to its verified offline package, kernel ABI, exact byte size, and SHA-256 digest.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: {
+          type: "string",
+          description: "Router model, SoC, or platform identifier, e.g. RT-AX86U, AC68U, BCM4912, hnd_v8",
+        },
+      },
+      required: ["q"],
+    },
+    annotations: RO_ANNOTATIONS,
+  },
+  {
+    name: "merlinv2ray_package_manifest",
+    title: "Get v1.0.2 Offline Package Manifest",
+    description:
+      "Retrieve exact v1.0.2 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        platform: {
+          type: "string",
+          description: "Optional platform id: arm, hnd, hnd_v8, qca, mtk, ipq32, or ipq64",
+        },
+      },
+    },
+    annotations: RO_ANNOTATIONS,
+  },
+  {
+    name: "merlinv2ray_search_docs",
+    title: "Search Router Runbooks & Technical Reports",
+    description:
+      "Search MerlinV2Ray router compatibility entries, LAN SSH troubleshooting runbooks, and Zenodo DOI technical report summaries.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: {
+          type: "string",
+          description: "Keyword or troubleshooting symptom, e.g. 7914, JFFS, Reality, rollback, AC86U",
+        },
+      },
+      required: ["q"],
+    },
+    annotations: RO_ANNOTATIONS,
+  },
+];
+
+// RFC 9110 §12.4.2 Accept quality-value negotiation (never returns Markdown on q=0 or wildcard-only browser headers)
+function prefersMarkdown(accept) {
+  if (!accept) return false;
+  const lower = accept.toLowerCase();
+  if (!lower.includes("text/markdown")) return false;
+  let mdSeen = false;
+  let mdQ = 0;
+  let htmlQ = 0;
+  for (const part of lower.split(",")) {
+    const segs = part.trim().split(";");
+    const cleanMime = (segs[0] || "").trim();
+    if (!cleanMime) continue;
+    let q = 1;
+    for (let i = 1; i < segs.length; i += 1) {
+      const [k, v] = segs[i].trim().split("=");
+      if (k === "q" && v !== undefined) {
+        const parsed = Number.parseFloat(v);
+        q = Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(1, parsed));
+      }
+    }
+    if (cleanMime === "text/markdown") {
+      mdSeen = true;
+      mdQ = Math.max(mdQ, q);
+    } else if (cleanMime === "text/html" || cleanMime === "application/xhtml+xml") {
+      htmlQ = Math.max(htmlQ, q);
+    }
+  }
+  return mdSeen && mdQ > 0 && mdQ >= htmlQ;
+}
+
 function isInAppChatUA(ua) {
   return /(MicroMessenger|QQ\/|TIM\/)/i.test(ua || "");
 }
 
+function jsonResponse(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body, null, 2) + "\n", {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
+      ...extraHeaders,
+    },
+  });
+}
+
+function queryModels(rawQ) {
+  const q = String(rawQ || "").trim();
+  const needle = q.toLowerCase();
+  const tokens = needle.split(/\s+/).filter(Boolean);
+  const matches = modelsData
+    .filter((m) => {
+      const hay = `${m.model} ${m.firmware} ${m.cpu} ${m.arch} ${m.kernel} ${m.platform} ${m.package}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    })
+    .slice(0, 25)
+    .map((m) => {
+      const pkgMeta = releaseManifest.packages[m.platform] || null;
+      return {
+        model: m.model,
+        firmware: m.firmware,
+        cpu: m.cpu,
+        arch: m.arch,
+        kernel: m.kernel,
+        platform: m.platform,
+        package: m.package,
+        bytes: pkgMeta ? pkgMeta.bytes : null,
+        mib: pkgMeta ? pkgMeta.mib : null,
+        xray_core: pkgMeta ? pkgMeta.xray_core : null,
+        sha256: pkgMeta ? pkgMeta.sha256 : null,
+        download_url: `${ORIGIN}/dl/latest/${m.package}`,
+        source_url: `${ORIGIN}/#models`,
+      };
+    });
+
+  return {
+    query: q,
+    version: releaseManifest.version,
+    not_found: matches.length === 0,
+    count: matches.length,
+    matches,
+    source_url: `${ORIGIN}/#models`,
+  };
+}
+
+function queryPackages(rawPlatform) {
+  const plat = String(rawPlatform || "").trim().toLowerCase();
+  if (!plat) {
+    return {
+      ok: true,
+      data: {
+        version: releaseManifest.version,
+        xray_core: releaseManifest.xray_core,
+        xray_core_legacy_arm: releaseManifest.xray_core_legacy_arm,
+        chinadns_ng: releaseManifest.chinadns_ng,
+        packages: releaseManifest.packages,
+        source_url: `${ORIGIN}/#packages`,
+      },
+    };
+  }
+  const entry = releaseManifest.packages[plat];
+  if (!entry) {
+    return {
+      ok: false,
+      error: {
+        error: "unknown_platform",
+        platform: plat,
+        allowed: Object.keys(releaseManifest.packages),
+        source_url: `${ORIGIN}/#packages`,
+      },
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      version: releaseManifest.version,
+      platform: plat,
+      ...entry,
+      latest_url: `${ORIGIN}/dl/latest/${entry.filename}`,
+      source_url: `${ORIGIN}/#packages`,
+    },
+  };
+}
+
+function searchAll(rawQ) {
+  const q = String(rawQ || "").trim();
+  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = [];
+
+  for (const m of modelsData) {
+    const hay = `${m.model} ${m.firmware} ${m.cpu} ${m.arch} ${m.kernel} ${m.platform} ${m.package}`.toLowerCase();
+    if (tokens.length && tokens.every((t) => hay.includes(t))) {
+      const p = releaseManifest.packages[m.platform];
+      matches.push({
+        type: "router_model",
+        title: `${m.model} (${m.platform} -> ${m.package})`,
+        summary: `${m.cpu} · ${m.arch} · Linux ${m.kernel} · ${p ? `${p.mib.toFixed(2)} MiB (${p.bytes} B, sha256:${p.sha256.slice(0, 16)}...)` : ""}`,
+        source_url: `${ORIGIN}/#models`,
+        download_url: `${ORIGIN}/dl/latest/${m.package}`,
+      });
+      if (matches.length >= 12) break;
+    }
+  }
+
+  for (const [plat, p] of Object.entries(releaseManifest.packages)) {
+    const hay = `${plat} ${p.filename} ${p.xray_core} ${p.go_min_kernel} package tarball mib sha256`.toLowerCase();
+    if (!tokens.length || tokens.some((t) => hay.includes(t))) {
+      matches.push({
+        type: "offline_package",
+        title: `${p.filename} (${plat}, ${p.mib.toFixed(2)} MiB)`,
+        summary: `${p.bytes} bytes · Xray ${p.xray_core} (Linux ${p.go_min_kernel}) · SHA-256 ${p.sha256}`,
+        source_url: `${ORIGIN}/#packages`,
+        download_url: `${ORIGIN}/dl/latest/${p.filename}`,
+      });
+    }
+  }
+
+  for (const r of REPORTS) {
+    const fg = fieldGuidesData.guides[r.slug];
+    const hay = `${r.reportNumber} ${r.slug} ${r.titleEn} ${r.titleZh} ${r.keywords.join(" ")} ${fg.code} ${fg.h1En} ${fg.h1Zh} ${fg.summaryEn} ${fg.summaryZh}`.toLowerCase();
+    if (!tokens.length || tokens.some((t) => hay.includes(t))) {
+      matches.push({
+        type: "ssh_field_runbook",
+        title: `${fg.code}: ${fg.h1En}`,
+        summary: fg.summaryEn,
+        source_url: `${ORIGIN}/en/research/${r.slug}/`,
+        zh_url: `${ORIGIN}/research/${r.slug}/`,
+      });
+      matches.push({
+        type: "zenodo_technical_report",
+        title: `${r.reportNumber}: ${r.titleEn} (DOI ${r.doi})`,
+        summary: r.subtitleEn,
+        source_url: `https://dohwanyeo.github.io/MerlinV2Ray/en/research/${r.slug}/`,
+        doi_url: r.doiUrl,
+        pdf_url: `${ORIGIN}/en/research/${r.slug}/paper.pdf`,
+      });
+    }
+  }
+
+  return {
+    query: q,
+    version: releaseManifest.version,
+    not_found: matches.length === 0,
+    count: matches.length,
+    matches: matches.slice(0, 20),
+    source_url: `${ORIGIN}/`,
+  };
+}
+
+function handleSearchForAgents(request, url) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Accept",
+      },
+    });
+  }
+  const rawQ = (url.searchParams.get("q") || "").trim();
+  const displayQ = rawQ || "MerlinV2Ray v1.0.2 overview";
+  const res = searchAll(rawQ);
+  const lines = [
+    `# Search results for: "${displayQ}"`,
+    "",
+    `Service: MerlinV2Ray v${releaseManifest.version} (${ORIGIN}) · Matches: ${res.count}`,
+    "",
+  ];
+  if (res.matches.length === 0) {
+    lines.push(
+      `No direct record matched "${displayQ}". Try a router model (e.g. \`RT-AX86U\`, \`RT-AC86U\`, \`RT-AC68U\`, \`TUF-BE6500\`), platform (\`hnd_v8\`, \`hnd\`, \`arm\`, \`mtk\`, \`ipq64\`), or SSH topic (\`7914\`, \`JFFS\`, \`Reality\`, \`rollback\`).`,
+      "",
+      `- Full 67-router directory: ${ORIGIN}/#models`,
+      `- 7-platform SHA-256 manifest: ${ORIGIN}/api/agent/packages`,
+      `- LAN SSH Engineering Book: ${ORIGIN}/books/BOOK.md`
+    );
+  } else {
+    for (const item of res.matches) {
+      lines.push(`## [${item.title}](${item.source_url})`, `- Type: \`${item.type}\``, `- Summary: ${item.summary}`);
+      if (item.download_url) lines.push(`- Download: ${item.download_url}`);
+      if (item.doi_url) lines.push(`- Zenodo DOI: ${item.doi_url}`);
+      lines.push("");
+    }
+  }
+  const body = lines.join("\n") + "\n";
+  return new Response(request.method === "HEAD" ? null : body, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Accept-Query": "q",
+      "x-markdown-tokens": String(Math.max(1, Math.ceil(body.length / 4))),
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=120",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
+    },
+  });
+}
+
+function handleRestApi(request, url) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Accept",
+      },
+    });
+  }
+  const p = url.pathname;
+  if (p === "/api" || p === "/api/") {
+    return jsonResponse({
+      service: "merlinv2ray",
+      version: releaseManifest.version,
+      openapi: `${ORIGIN}/openapi.json`,
+      mcp: `${ORIGIN}/mcp`,
+      endpoints: {
+        health: `${ORIGIN}/api/health`,
+        models: `${ORIGIN}/api/agent/models?q={model_or_soc}`,
+        packages: `${ORIGIN}/api/agent/packages?platform={optional_platform}`,
+        search: `${ORIGIN}/api/agent/search?q={keyword}`,
+      },
+    });
+  }
+  if (p === "/api/health") {
+    return jsonResponse({
+      ok: true,
+      service: "merlinv2ray",
+      version: releaseManifest.version,
+      models_count: modelsData.length,
+      packages_count: Object.keys(releaseManifest.packages).length,
+      reports_count: REPORTS.length,
+    });
+  }
+  if (p === "/api/agent/models") {
+    const q = (url.searchParams.get("q") || "").trim();
+    if (!q) {
+      return jsonResponse(
+        {
+          error: "missing_query",
+          message: "Query parameter q is required, e.g. /api/agent/models?q=RT-AX86U",
+        },
+        400,
+        { "Cache-Control": "no-store" }
+      );
+    }
+    return jsonResponse(queryModels(q));
+  }
+  if (p === "/api/agent/packages") {
+    const plat = url.searchParams.get("platform") || "";
+    const out = queryPackages(plat);
+    return out.ok ? jsonResponse(out.data) : jsonResponse(out.error, 404, { "Cache-Control": "no-store" });
+  }
+  if (p === "/api/agent/search") {
+    const q = (url.searchParams.get("q") || "").trim();
+    if (!q) {
+      return jsonResponse(
+        {
+          error: "missing_query",
+          message: "Query parameter q is required, e.g. /api/agent/search?q=7914",
+        },
+        400,
+        { "Cache-Control": "no-store" }
+      );
+    }
+    return jsonResponse(searchAll(q));
+  }
+  return jsonResponse({ error: "not_found", path: p }, 404, { "Cache-Control": "no-store" });
+}
+
+function handleMcpRpcMessage(msg) {
+  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
+    return {
+      jsonrpc: "2.0",
+      id: msg && "id" in msg ? msg.id : null,
+      error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" },
+    };
+  }
+  const hasId = Object.prototype.hasOwnProperty.call(msg, "id");
+  const { id, method, params } = msg;
+
+  if (!hasId) {
+    return null;
+  }
+
+  if (method === "initialize") {
+    const supported = ["2025-06-18", "2025-03-26", "2024-11-05"];
+    const reqVer = params && typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+    const protocolVersion = supported.includes(reqVer) ? reqVer : "2025-06-18";
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        protocolVersion,
+        capabilities: {
+          tools: { listChanged: false },
+        },
+        serverInfo: {
+          name: "merlinv2ray-lookup",
+          version: releaseManifest.version,
+          title: "MerlinV2Ray Router & Package Lookup",
+        },
+        instructions:
+          "Use merlinv2ray_match_router to map Asuswrt-Merlin / KoolCenter router models to verified v1.0.2 offline packages and SHA-256 digests, merlinv2ray_package_manifest to inspect exact archive bytes, and merlinv2ray_search_docs to search LAN SSH runbooks.",
+      },
+    };
+  }
+
+  if (method === "ping") {
+    return { jsonrpc: "2.0", id, result: {} };
+  }
+
+  if (method === "tools/list") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: { tools: MCP_TOOLS },
+    };
+  }
+
+  if (method === "tools/call") {
+    const toolName = params && typeof params.name === "string" ? params.name : "";
+    const args = params && params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+
+    if (toolName === "merlinv2ray_match_router") {
+      const q = typeof args.q === "string" ? args.q.trim() : "";
+      if (!q) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32602, message: "Missing required string parameter: q" },
+        };
+      }
+      const data = queryModels(q);
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+          structuredContent: data,
+          isError: false,
+        },
+      };
+    }
+
+    if (toolName === "merlinv2ray_package_manifest") {
+      const plat = typeof args.platform === "string" ? args.platform.trim() : "";
+      const out = queryPackages(plat);
+      const payload = out.ok ? out.data : out.error;
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+          structuredContent: payload,
+          isError: !out.ok,
+        },
+      };
+    }
+
+    if (toolName === "merlinv2ray_search_docs") {
+      const q = typeof args.q === "string" ? args.q.trim() : "";
+      if (!q) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32602, message: "Missing required string parameter: q" },
+        };
+      }
+      const data = searchAll(q);
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+          structuredContent: data,
+          isError: false,
+        },
+      };
+    }
+
+    return {
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32602, message: `Unknown tool: ${toolName}` },
+    };
+  }
+
+  return {
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32601, message: `Method not found: ${method}` },
+  };
+}
+
+async function handleMcp(request) {
+  const corsHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version",
+    "X-Robots-Tag": "noindex",
+  };
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const accept = (request.headers.get("Accept") || "").toLowerCase();
+    if (accept.includes("text/event-stream") && !accept.includes("application/json") && !accept.includes("text/html")) {
+      return new Response(null, {
+        status: 405,
+        headers: { ...corsHeaders, Allow: "POST, OPTIONS" },
+      });
+    }
+    return jsonResponse(
+      {
+        name: "merlinv2ray-lookup",
+        version: releaseManifest.version,
+        protocolVersion: "2025-06-18",
+        transport: "streamable-http",
+        endpoint: `${ORIGIN}/mcp`,
+        serverCard: `${ORIGIN}/.well-known/mcp/server-card.json`,
+        tools: MCP_TOOLS.map((t) => t.name),
+      },
+      200,
+      { "Cache-Control": "no-store" }
+    );
+  }
+
+  if (request.method === "DELETE") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405, headers: { ...corsHeaders, Allow: "GET, POST, DELETE, OPTIONS" } });
+  }
+
+  let parsed;
+  try {
+    parsed = await request.json();
+  } catch {
+    return jsonResponse(
+      { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+      400,
+      { "Cache-Control": "no-store" }
+    );
+  }
+
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      return jsonResponse(
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Empty batch" } },
+        400,
+        { "Cache-Control": "no-store" }
+      );
+    }
+    const replies = parsed.map(handleMcpRpcMessage).filter((r) => r !== null);
+    if (replies.length === 0) {
+      return new Response(null, { status: 202, headers: corsHeaders });
+    }
+    return jsonResponse(replies, 200, { "Cache-Control": "no-store" });
+  }
+
+  const reply = handleMcpRpcMessage(parsed);
+  if (reply === null) {
+    return new Response(null, { status: 202, headers: corsHeaders });
+  }
+  return jsonResponse(reply, 200, { "Cache-Control": "no-store" });
+}
+
 function renderBrowserGuardHtml(targetUrl) {
   const safeUrl = String(targetUrl).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
   }[c]));
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -71,21 +666,19 @@ async function handleEdgeDownload(request, pathname, ctx) {
   let cacheControl = "public, max-age=600";
 
   if (pathname === "/dl/version.json" || pathname === "/dl/latest/version.json") {
-    upstreamUrl = `${REPO_RELEASE_BASE}/latest/download/version.json`;
-    ttl = 300;
-    cacheControl = "public, max-age=300";
-  } else {
-    const mLatest = pathname.match(/^\/dl\/latest\/([a-zA-Z0-9._-]+)$/);
-    const mVer = pathname.match(/^\/dl\/(v[0-9]+\.[0-9]+\.[0-9]+)\/([a-zA-Z0-9._-]+)$/);
-    if (mLatest) {
-      upstreamUrl = `${REPO_RELEASE_BASE}/latest/download/${mLatest[1]}`;
-      ttl = 600;
-      cacheControl = "public, max-age=600";
-    } else if (mVer) {
-      upstreamUrl = `${REPO_RELEASE_BASE}/download/${mVer[1]}/${mVer[2]}`;
-      ttl = 31536000;
-      cacheControl = "public, max-age=31536000, immutable";
-    }
+    return jsonResponse(releaseManifest, 200, { "Cache-Control": "public, max-age=300" });
+  }
+
+  const mLatest = pathname.match(/^\/dl\/latest\/([a-zA-Z0-9._-]+)$/);
+  const mVer = pathname.match(/^\/dl\/(v[0-9]+\.[0-9]+\.[0-9]+)\/([a-zA-Z0-9._-]+)$/);
+  if (mLatest) {
+    upstreamUrl = `${REPO_RELEASE_BASE}/latest/download/${mLatest[1]}`;
+    ttl = 600;
+    cacheControl = "public, max-age=600";
+  } else if (mVer) {
+    upstreamUrl = `${REPO_RELEASE_BASE}/download/${mVer[1]}/${mVer[2]}`;
+    ttl = 31536000;
+    cacheControl = "public, max-age=31536000, immutable";
   }
 
   if (!upstreamUrl) {
@@ -136,6 +729,17 @@ async function handleEdgeDownload(request, pathname, ctx) {
   return resp;
 }
 
+function appendAgentLinkHeaders(headers, origin, pathname) {
+  const mdTwin = `${origin}${pathname}index.md`;
+  headers.append("Link", `<${mdTwin}>; rel="alternate"; type="text/markdown"`);
+  headers.append("Link", `<${origin}/.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"`);
+  headers.append("Link", `<${origin}/openapi.json>; rel="service-desc"; type="application/json"`);
+  headers.append("Link", `<${origin}/llms.txt>; rel="service-doc"; type="text/plain"`);
+  headers.append("Link", `<${origin}/.well-known/agent-skills/index.json>; rel="describedby"; type="application/json"`);
+  headers.append("Link", `<${origin}/.well-known/agent-skills/index.json>; rel="service-meta"; type="application/json"`);
+  headers.append("Link", `<${origin}/.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"`);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -148,12 +752,69 @@ export default {
 
     const pathname = url.pathname;
 
-    // 2. Domestic edge download mirror (/dl/*)
+    // 2. Streamable HTTP MCP Server (/mcp)
+    if (pathname === "/mcp") {
+      return handleMcp(request);
+    }
+
+    // 3. Public Read-Only Agent Lookup REST API (/api/*)
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return handleRestApi(request, url);
+    }
+
+    // 4. Search for Agents (/.well-known/search)
+    if (pathname === "/.well-known/search") {
+      return handleSearchForAgents(request, url);
+    }
+
+    // 5. Well-known discovery manifests & clean JSON 404 for unpublished auth/optional endpoints (never HTML fallback)
+    if (pathname.startsWith("/.well-known/")) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          },
+        });
+      }
+      if (!KNOWN_WELL_KNOWN_FILES.has(pathname)) {
+        return jsonResponse({ error: "not_found", path: pathname }, 404, { "Cache-Control": "no-store" });
+      }
+      const wkRes = await env.ASSETS.fetch(new Request(new URL(pathname, url.origin).toString(), { method: "GET" }));
+      if (!wkRes.ok) {
+        return jsonResponse({ error: "not_found", path: pathname }, 404, { "Cache-Control": "no-store" });
+      }
+      const h = new Headers(wkRes.headers);
+      h.set("Content-Type", WELL_KNOWN_CONTENT_TYPES[pathname] || "application/json; charset=utf-8");
+      h.set("Access-Control-Allow-Origin", "*");
+      h.set("X-Content-Type-Options", "nosniff");
+      h.set("X-Robots-Tag", "noindex");
+      h.set("Cache-Control", "public, max-age=300");
+      return new Response(request.method === "HEAD" ? null : wkRes.body, { status: 200, headers: h });
+    }
+
+    // 6. OpenAPI 3.1 spec & DNS-AID I-Lang service index
+    if (pathname === "/openapi.json" || pathname === "/ai/index.ilang") {
+      const res = await env.ASSETS.fetch(new Request(new URL(pathname, url.origin).toString(), { method: "GET" }));
+      const h = new Headers(res.headers);
+      h.set(
+        "Content-Type",
+        pathname.endsWith(".json") ? "application/json; charset=utf-8" : "text/plain; charset=utf-8"
+      );
+      h.set("Access-Control-Allow-Origin", "*");
+      h.set("X-Content-Type-Options", "nosniff");
+      h.set("X-Robots-Tag", "noindex");
+      h.set("Cache-Control", "public, max-age=300");
+      return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
+    }
+
+    // 7. Domestic edge download mirror (/dl/*)
     if (pathname.startsWith("/dl/")) {
       return handleEdgeDownload(request, pathname, ctx);
     }
 
-    // 3. One-line SSH installer (/sh and /install.sh)
+    // 8. One-line SSH installer (/sh and /install.sh)
     if (pathname === "/sh" || pathname === "/install.sh") {
       const assetUrl = new URL("/install.sh", url.origin);
       const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET" }));
@@ -164,69 +825,82 @@ export default {
       return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
     }
 
-    // 4. Permanent 301 trailing-slash normalization for HTML directories
+    // 9. Explicit /404 and /404.html template path must return true HTTP 404 (not 307 -> 200)
+    if (pathname === "/404" || pathname === "/404/" || pathname === "/404.html") {
+      const errRes = await env.ASSETS.fetch(new Request(new URL("/not-found-sentinel", url.origin).toString(), { method: "GET" }));
+      const h = new Headers(errRes.headers);
+      h.set("Content-Type", "text/html; charset=utf-8");
+      h.set("X-Robots-Tag", "noindex, follow");
+      h.set("Cache-Control", "private, no-store");
+      return new Response(request.method === "HEAD" ? null : errRes.body, { status: 404, headers: h });
+    }
+
+    // 10. Permanent 301 trailing-slash normalization for HTML directories
     if (SLASHLESS_HTML_DIRS.has(pathname)) {
       url.pathname = `${pathname}/`;
       return Response.redirect(url.toString(), 301);
     }
 
-    // 5. WeChat / QQ / TIM anti-flood browser guard on HTML pages
+    // 11. WeChat / QQ / TIM anti-flood browser guard on HTML pages
     const ua = request.headers.get("User-Agent") || "";
     if (HTML_ROUTES.has(pathname) && isInAppChatUA(ua)) {
-      return new Response(renderBrowserGuardHtml(url.toString()), {
+      return new Response(request.method === "HEAD" ? null : renderBrowserGuardHtml(url.toString()), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "private, no-store",
-          "Vary": "User-Agent",
+          "Cache-Control": "private, no-store, no-transform",
+          "Vary": "Accept, User-Agent",
           "X-Robots-Tag": "noindex, follow",
         },
       });
     }
 
-    // 6. Accept: text/markdown content negotiation for AI Agents
+    // 12. RFC 9110 Accept: text/markdown content negotiation for AI Agents
     const accept = request.headers.get("Accept") || "";
-    if (HTML_ROUTES.has(pathname) && accept.includes("text/markdown") && !accept.includes("text/html")) {
+    if (HTML_ROUTES.has(pathname) && prefersMarkdown(accept)) {
       const mdPath = pathname.endsWith("/") ? `${pathname}index.md` : `${pathname}/index.md`;
       const mdRes = await env.ASSETS.fetch(new Request(new URL(mdPath, url.origin).toString(), { method: "GET" }));
       if (mdRes.ok) {
         const text = await mdRes.text();
         const estTokens = Math.max(1, Math.ceil(text.length / 4));
-        return new Response(request.method === "HEAD" ? null : text, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/markdown; charset=utf-8",
-            "x-markdown-tokens": String(estTokens),
-            "Vary": "Accept",
-            "Cache-Control": "public, max-age=600",
-            "X-Robots-Tag": "noindex",
-          },
-        });
+        const h = new Headers();
+        h.set("Content-Type", "text/markdown; charset=utf-8");
+        h.set("x-markdown-tokens", String(estTokens));
+        h.set("Vary", "Accept, User-Agent");
+        h.set("Cache-Control", "private, no-store, no-transform");
+        h.set("X-Content-Type-Options", "nosniff");
+        h.set("X-Robots-Tag", "noindex");
+        appendAgentLinkHeaders(h, url.origin, pathname);
+        return new Response(request.method === "HEAD" ? null : text, { status: 200, headers: h });
       }
     }
 
-    // 7. Serve static assets with clean SEO, Scholar PDF headers, & Agent-Ready RFC 8288 Link headers
+    // 13. Serve static assets with clean SEO, Scholar PDF headers, & Agent-Ready RFC 8288 Link headers
     const res = await env.ASSETS.fetch(request);
     const headers = new Headers(res.headers);
 
     if (pathname.endsWith(".pdf") && res.ok) {
       headers.set("Content-Type", "application/pdf");
       headers.set("Cache-Control", "public, max-age=86400");
-    } else if (pathname.endsWith(".md") || pathname.startsWith("/.well-known/")) {
-      headers.set("X-Robots-Tag", "noindex");
-      if (pathname.endsWith(".md")) {
-        headers.set("Content-Type", "text/markdown; charset=utf-8");
-      } else if (pathname.endsWith(".json")) {
-        headers.set("Content-Type", "application/json; charset=utf-8");
-      }
+    } else if (pathname.endsWith(".md")) {
+      headers.set("X-Robots-Tag", "noindex, follow");
+      headers.set("Content-Type", "text/markdown; charset=utf-8");
+      headers.set("X-Content-Type-Options", "nosniff");
     } else if (HTML_ROUTES.has(pathname) && res.ok) {
-      const mdTwin = `${url.origin}${pathname}index.md`;
-      headers.append("Link", `<${mdTwin}>; rel="alternate"; type="text/markdown"`);
-      headers.append("Link", `<${url.origin}/llms.txt>; rel="describedby"; type="text/plain"`);
-      headers.append("Link", `<${url.origin}/.well-known/agent-skills/index.json>; rel="service-meta"; type="application/json"`);
+      for (const k of ["ETag", "Content-Length", "Content-Encoding", "Last-Modified"]) {
+        headers.delete(k);
+      }
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set("Cache-Control", "private, no-store, no-transform");
       headers.set("Vary", "Accept, User-Agent");
+      headers.set("X-Content-Type-Options", "nosniff");
+      appendAgentLinkHeaders(headers, url.origin, pathname);
+      return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers });
+    } else if (res.status === 404) {
+      headers.set("X-Robots-Tag", "noindex, follow");
+      headers.set("Cache-Control", "private, no-store");
     }
 
-    return new Response(res.body, { status: res.status, headers });
+    return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers });
   },
 };

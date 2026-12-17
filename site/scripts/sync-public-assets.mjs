@@ -15,6 +15,13 @@ function writeLf(relPath, content) {
   fs.writeFileSync(full, content.replace(/\r\n/g, "\n"), "utf-8");
 }
 
+function removeIfExists(relPath) {
+  const full = path.join(pubDir, relPath);
+  if (fs.existsSync(full)) {
+    fs.rmSync(full, { recursive: true, force: true });
+  }
+}
+
 function copyBytesVerified(srcFile, dstRelPath, expectedMd5) {
   const buf = fs.readFileSync(srcFile);
   const actualMd5 = crypto.createHash("md5").update(buf).digest("hex");
@@ -27,16 +34,42 @@ function copyBytesVerified(srcFile, dstRelPath, expectedMd5) {
 }
 
 const models = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/models.json"), "utf-8"));
+const releaseManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/release_manifest.json"), "utf-8"));
 const reportsData = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/research_reports.json"), "utf-8"));
 const refsData = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/academic_references.json"), "utf-8"));
+const fieldGuides = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/field_guides.json"), "utf-8"));
+
+const pkgs = releaseManifest.packages;
+const mibValues = Object.values(pkgs).map((p) => Number(p.mib));
+const minMib = Math.min(...mibValues).toFixed(2);
+const maxMib = Math.max(...mibValues).toFixed(2);
 const reports = reportsData.reports;
 const refMap = new Map(refsData.references.map((r) => [r.id, r]));
 const entMap = new Map(refsData.entities.map((e) => [e.qid, e]));
 
-// 1. Copy sh/install.sh -> public/sh and public/install.sh
+const PLATFORM_META = [
+  { id: "hnd_v8", abi: "aarch64", kernel: "Linux 4.1/4.19", go: "Go 1.27" },
+  { id: "hnd", abi: "armv7l", kernel: "Linux 4.1/4.19", go: "Go 1.27" },
+  { id: "mtk", abi: "aarch64", kernel: "Linux 5.4", go: "Go 1.27" },
+  { id: "ipq64", abi: "aarch64", kernel: "Linux 5.4 Wi-Fi 7", go: "Go 1.27" },
+  { id: "ipq32", abi: "armv7l", kernel: "Linux 5.4 Wi-Fi 7", go: "Go 1.27" },
+  { id: "qca", abi: "armv7l", kernel: "Linux 4.4", go: "Go 1.27" },
+  { id: "arm", abi: "armv7l", kernel: "Linux 2.6.36", go: "Go 1.23" },
+];
+
+// 1. Copy sh/install.sh -> public/sh and public/install.sh + static dl/version.json
 const shText = fs.readFileSync(path.join(repoRoot, "sh/install.sh"), "utf-8").replace(/\r\n/g, "\n");
 writeLf("sh", shText);
 writeLf("install.sh", shText);
+
+const manifestJson = JSON.stringify(releaseManifest, null, 2) + "\n";
+writeLf("dl/version.json", manifestJson);
+writeLf("dl/latest/version.json", manifestJson);
+const shaLines =
+  Object.values(pkgs)
+    .map((p) => `${p.sha256}  ${p.filename}`)
+    .join("\n") + "\n";
+writeLf("dl/latest/sha256sum.txt", shaLines);
 
 // 2. Copy books/BOOK.md and skills/merlinv2ray/SKILL.md + compute SHA-256 for .well-known/agent-skills/index.json
 const bookText = fs.readFileSync(path.join(repoRoot, "books/BOOK.md"), "utf-8").replace(/\r\n/g, "\n");
@@ -54,7 +87,7 @@ writeLf(
   ".well-known/agent-skills/index.json",
   JSON.stringify(
     {
-      $schema: "https://agentskills.io/schemas/index.v0.2.0.json",
+      $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
       skills: [
         {
           name: "merlinv2ray",
@@ -73,20 +106,399 @@ writeLf(
 
 writeLf(".nojekyll", "");
 
-// 3. Copy all 4 MD5-verified academic technical report PDFs to both /research/<slug>/paper.pdf and /en/research/<slug>/paper.pdf
+// 3. Agent-Ready 100 discovery artifacts exclusively on merlinv2ray.com (never publish cards on static Pages where endpoints do not run)
+const mainOnlyPaths = [
+  "openapi.json",
+  "ai/index.ilang",
+  ".well-known/api-catalog",
+  ".well-known/mcp",
+  ".well-known/ai-catalog.json",
+  ".well-known/poppy.json",
+  ".well-known/http-message-signatures-directory",
+];
+
+if (isPages) {
+  for (const rel of mainOnlyPaths) removeIfExists(rel);
+} else {
+  const RO_ANNOTATIONS = {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  };
+
+  const mcpTools = [
+    {
+      name: "merlinv2ray_match_router",
+      title: "Match Router Hardware Package",
+      description:
+        "Match an Asuswrt-Merlin or KoolCenter router model (e.g. RT-AX86U, GT-AX6000, RT-AC86U, RT-AC68U, TUF-BE6500) to its verified offline package, kernel ABI, exact byte size, and SHA-256 digest.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          q: {
+            type: "string",
+            description: "Router model, SoC, or platform identifier, e.g. RT-AX86U, AC68U, BCM4912, hnd_v8",
+          },
+        },
+        required: ["q"],
+      },
+      annotations: RO_ANNOTATIONS,
+    },
+    {
+      name: "merlinv2ray_package_manifest",
+      title: "Get v1.0.2 Offline Package Manifest",
+      description:
+        "Retrieve exact v1.0.2 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          platform: {
+            type: "string",
+            description: "Optional platform id: arm, hnd, hnd_v8, qca, mtk, ipq32, or ipq64",
+          },
+        },
+      },
+      annotations: RO_ANNOTATIONS,
+    },
+    {
+      name: "merlinv2ray_search_docs",
+      title: "Search Router Runbooks & Technical Reports",
+      description:
+        "Search MerlinV2Ray router compatibility entries, LAN SSH troubleshooting runbooks, and Zenodo DOI technical report summaries.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          q: {
+            type: "string",
+            description: "Keyword or troubleshooting symptom, e.g. 7914, JFFS, Reality, rollback, AC86U",
+          },
+        },
+        required: ["q"],
+      },
+      annotations: RO_ANNOTATIONS,
+    },
+  ];
+
+  writeLf(
+    ".well-known/mcp/server-card.json",
+    JSON.stringify(
+      {
+        version: "1.0",
+        protocolVersion: "2025-06-18",
+        serverInfo: {
+          name: "merlinv2ray-lookup",
+          version: releaseManifest.version,
+          title: "MerlinV2Ray Router & Package Lookup",
+        },
+        description:
+          "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.2 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
+        documentationUrl: "https://merlinv2ray.com/ai/",
+        transport: {
+          type: "streamable-http",
+          endpoint: "https://merlinv2ray.com/mcp",
+        },
+        capabilities: {
+          tools: {
+            listChanged: false,
+          },
+        },
+        tools: mcpTools,
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  writeLf(
+    ".well-known/api-catalog",
+    JSON.stringify(
+      {
+        linkset: [
+          {
+            anchor: "https://merlinv2ray.com/api/",
+            "service-desc": [
+              {
+                href: "https://merlinv2ray.com/openapi.json",
+                type: "application/json",
+              },
+            ],
+            "service-doc": [
+              {
+                href: "https://merlinv2ray.com/llms.txt",
+                type: "text/plain",
+              },
+            ],
+            status: [
+              {
+                href: "https://merlinv2ray.com/api/health",
+                type: "application/json",
+              },
+            ],
+          },
+        ],
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  writeLf(
+    "openapi.json",
+    JSON.stringify(
+      {
+        openapi: "3.1.0",
+        info: {
+          title: "MerlinV2Ray Public Read-Only Lookup API",
+          version: releaseManifest.version,
+          description:
+            "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.2 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
+          license: {
+            name: "GPL-3.0",
+            url: "https://www.gnu.org/licenses/gpl-3.0.html",
+          },
+        },
+        servers: [{ url: "https://merlinv2ray.com" }],
+        paths: {
+          "/api/health": {
+            get: {
+              operationId: "getHealth",
+              summary: "Check read-only lookup service health and dataset counts",
+              responses: {
+                "200": {
+                  description: "Operational service status and catalog counts",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+              },
+            },
+          },
+          "/api/agent/models": {
+            get: {
+              operationId: "matchRouterModels",
+              summary: "Match router models by model name, SoC, firmware, or platform",
+              parameters: [
+                {
+                  name: "q",
+                  in: "query",
+                  required: true,
+                  description: "Router model, SoC, or platform query (e.g. RT-AX86U, AC68U, hnd_v8)",
+                  schema: { type: "string", minLength: 1, maxLength: 80 },
+                },
+              ],
+              responses: {
+                "200": {
+                  description: "Matched router models with package bytes and SHA-256 digests",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+                "400": {
+                  description: "Missing or empty query parameter q",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+              },
+            },
+          },
+          "/api/agent/packages": {
+            get: {
+              operationId: "getPackageManifest",
+              summary: "Retrieve v1.0.2 package sizes, Xray versions, and SHA-256 checksums",
+              parameters: [
+                {
+                  name: "platform",
+                  in: "query",
+                  required: false,
+                  description: "Optional platform id (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64)",
+                  schema: { type: "string" },
+                },
+              ],
+              responses: {
+                "200": {
+                  description: "Release manifest entry or full 7-platform manifest",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+                "404": {
+                  description: "Unknown platform identifier",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+              },
+            },
+          },
+          "/api/agent/search": {
+            get: {
+              operationId: "searchDocsAndModels",
+              summary: "Search across router models, packages, SSH runbooks, and Zenodo DOI reports",
+              parameters: [
+                {
+                  name: "q",
+                  in: "query",
+                  required: true,
+                  description: "Keyword query (e.g. 7914, JFFS, Reality, AC86U)",
+                  schema: { type: "string", minLength: 1, maxLength: 120 },
+                },
+              ],
+              responses: {
+                "200": {
+                  description: "Structured JSON search matches with source URLs",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+                "400": {
+                  description: "Missing query parameter q",
+                  content: { "application/json": { schema: { type: "object" } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  writeLf(
+    ".well-known/ai-catalog.json",
+    JSON.stringify(
+      {
+        specVersion: "1.0",
+        host: {
+          displayName: "MerlinV2Ray",
+          identifier: "did:web:merlinv2ray.com",
+          documentationUrl: "https://merlinv2ray.com/ai/",
+        },
+        entries: [
+          {
+            identifier: "urn:air:merlinv2ray.com:mcp:router-lookup",
+            displayName: "MerlinV2Ray Router & Checksum MCP Server",
+            type: "application/mcp-server-card+json",
+            url: "https://merlinv2ray.com/.well-known/mcp/server-card.json",
+            description:
+              "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.2 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
+            representativeQueries: [
+              "Which MerlinV2Ray package and SHA-256 checksum matches RT-AX86U or RT-AC86U?",
+              "Check exact byte sizes for all 7 MerlinV2Ray v1.0.2 offline router tarballs",
+              "How do I diagnose port 7914 ChinaDNS-NG TCP tunnel health over router SSH?",
+            ],
+          },
+          {
+            identifier: "urn:air:merlinv2ray.com:skill:merlinv2ray",
+            displayName: "MerlinV2Ray LAN SSH Router Skill",
+            type: "text/markdown",
+            url: "https://merlinv2ray.com/skills/merlinv2ray/SKILL.md",
+            description:
+              "Credential-safe LAN SSH workflow for installing, verifying (--doctor), or rolling back MerlinV2Ray on Asuswrt-Merlin and KoolCenter routers.",
+            representativeQueries: [
+              "Deploy MerlinV2Ray to my router at 192.168.50.1 without exposing SSH passwords",
+              "Roll back MerlinV2Ray to v1.0.1 while preserving my VLESS Reality subscription",
+            ],
+          },
+          {
+            identifier: "urn:air:merlinv2ray.com:api:public-lookup",
+            displayName: "MerlinV2Ray OpenAPI 3.1 Lookup Specification",
+            type: "application/json",
+            url: "https://merlinv2ray.com/openapi.json",
+            description:
+              "OpenAPI 3.1 specification for unauthenticated router model, package manifest, and troubleshooting search endpoints.",
+            representativeQueries: [
+              "Query MerlinV2Ray REST API for Netgear R7000 or Asus TUF-BE6500 compatibility",
+              "Fetch JSON package checksums for merlinray_arm.tar.gz Linux 2.6.36 build",
+            ],
+          },
+        ],
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  writeLf(
+    ".well-known/poppy.json",
+    JSON.stringify(
+      {
+        protocol_version: "1.0",
+        organization: {
+          name: "MerlinV2Ray Project",
+          domain: "merlinv2ray.com",
+        },
+        agent: {
+          protocols: [
+            {
+              type: "mcp",
+              endpoint: "https://merlinv2ray.com/mcp",
+              description:
+                "Public read-only MCP lookup for 67 router models, 7-platform v1.0.2 package checksums, and LAN SSH troubleshooting guides.",
+            },
+          ],
+        },
+        apis: [
+          {
+            type: "openapi",
+            url: "https://merlinv2ray.com/openapi.json",
+            description:
+              "Public unauthenticated read-only REST lookup API for router packages and field runbooks.",
+          },
+        ],
+        web: {},
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  // Dedicated Ed25519 public verification key directory for Web Bot Auth (private key stored offline in local secret vault only)
+  writeLf(
+    ".well-known/http-message-signatures-directory",
+    JSON.stringify(
+      {
+        keys: [
+          {
+            kty: "OKP",
+            crv: "Ed25519",
+            x: "4Im2JuAOmuMYDaPFqBcLBXMk4JQmVTFKZtK2hYILlfY",
+            kid: "J0f73P93SbFn9FZZ1pufwm_uIRJMjJe1t2bh_yrUxjU",
+            use: "sig",
+            alg: "EdDSA",
+          },
+        ],
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
+  writeLf(
+    "ai/index.ilang",
+    `::ILANG::v5.0
+[TYPE:service_index][PROJECT:merlinv2ray][VERSION:${releaseManifest.version}][DATE:${today}][LANG:en]
+
+::STATE{@SITE, origin:https://merlinv2ray.com, archive:https://dohwanyeo.github.io/MerlinV2Ray/, license:GPL-3.0, software_doi:10.5281/zenodo.25312427}
+::STATE{@ENDPOINTS, mcp:https://merlinv2ray.com/mcp, openapi:https://merlinv2ray.com/openapi.json, api_catalog:https://merlinv2ray.com/.well-known/api-catalog, ai_catalog:https://merlinv2ray.com/.well-known/ai-catalog.json, search:https://merlinv2ray.com/.well-known/search?q={query}, skill:https://merlinv2ray.com/skills/merlinv2ray/SKILL.md, book:https://merlinv2ray.com/books/BOOK.md, installer:https://merlinv2ray.com/sh}
+::STATE{@AUTH, required:false, note:All web pages, offline tarballs, REST lookup endpoints, and MCP tools are public and read-only}
+
+::MODULE{RETRIEVAL_CONTRACT}
+  [LINE] Match a router model or SoC via GET https://merlinv2ray.com/api/agent/models?q=<model> or MCP tool merlinv2ray_match_router
+  [LINE] Read exact v1.0.2 tarball byte sizes (${minMib} to ${maxMib} MiB) and SHA-256 digests via GET https://merlinv2ray.com/api/agent/packages or MCP tool merlinv2ray_package_manifest
+  [LINE] Search LAN SSH troubleshooting runbooks and Zenodo DOI report summaries via GET https://merlinv2ray.com/.well-known/search?q=<query> or MCP tool merlinv2ray_search_docs
+  [LINE] Execute router LAN SSH delivery strictly per https://merlinv2ray.com/books/BOOK.md without collecting or echoing plaintext SSH passwords
+::ILANG::COMPLETE::
+`
+  );
+}
+
+// 4. Copy all 4 MD5-verified academic technical report PDFs to both /research/<slug>/paper.pdf and /en/research/<slug>/paper.pdf
 for (const rep of reports) {
   const srcPdf = path.join(siteDir, `assets/papers/${rep.slug}.pdf`);
   copyBytesVerified(srcPdf, `research/${rep.slug}/paper.pdf`, rep.pdfMd5);
   copyBytesVerified(srcPdf, `en/research/${rep.slug}/paper.pdf`, rep.pdfMd5);
 }
 
-// 4. robots.txt (Agent-Ready Level 5 Content-Signal + 12 named AI crawlers)
+// 5. robots.txt (every named AI crawler group carries explicit Content-Signal & Allow so RFC 9309 group precedence drops nothing)
 const aiBots = [
   "GPTBot",
   "OAI-SearchBot",
   "ChatGPT-User",
   "ClaudeBot",
+  "Claude-Web",
   "Claude-SearchBot",
+  "anthropic-ai",
   "PerplexityBot",
   "Google-Extended",
   "CCBot",
@@ -95,14 +507,18 @@ const aiBots = [
   "meta-externalagent",
   "Amazonbot",
 ];
-let robots = `Content-Signal: search=yes, ai-input=yes, ai-train=yes\n\nUser-agent: *\nAllow: /\n\n`;
+const signalLine = "Content-Signal: search=yes, ai-input=yes, ai-train=yes";
+let robots = `User-agent: *\n${signalLine}\nAllow: /\n\n`;
 for (const bot of aiBots) {
-  robots += `User-agent: ${bot}\nAllow: /\n\n`;
+  robots += `User-agent: ${bot}\n${signalLine}\nAllow: /\n\n`;
+}
+if (!isPages) {
+  robots += `Agentmap: https://merlinv2ray.com/.well-known/ai-catalog.json\n`;
 }
 robots += `Sitemap: ${origin}/sitemap.xml\n`;
 writeLf("robots.txt", robots);
 
-// 5. sitemap.xml with bidirectional hreflang & real lastmod
+// 6. sitemap.xml with bidirectional hreflang & real lastmod
 const pairs = [
   { zh: `${origin}/`, en: `${origin}/en/` },
   ...(!isPages ? [{ zh: `${origin}/research/`, en: `${origin}/en/research/` }] : []),
@@ -124,8 +540,8 @@ for (const p of pairs) {
 sitemap += `</urlset>\n`;
 writeLf("sitemap.xml", sitemap);
 
-// 6. Generate Markdown twins for all 4 Technical Reports & Research Index
-function renderReportMd(rep, lang) {
+// 7. Generate site-specific Markdown twins (Academic Full Reports on Pages vs Operational SSH Runbooks on Main Site)
+function renderAcademicReportMd(rep, lang) {
   const isZh = lang === "zh";
   const prefix = isZh ? "" : "/en";
   const pageUrl = `${origin}${prefix}/research/${rep.slug}/`;
@@ -137,10 +553,11 @@ function renderReportMd(rep, lang) {
   const lines = [
     `# ${rep.reportNumber}: ${isZh ? rep.titleZh : rep.titleEn}`,
     "",
+    ...(isZh ? [`- **Original English Title (Zenodo PDF)**: ${rep.titleEn}`] : []),
     `- **Author**: Yeo, Dohwan (MerlinV2Ray Project)`,
     `- **Published**: ${rep.datePublished} (Version ${rep.version})`,
     `- **Zenodo DOI**: [${rep.doi}](https://doi.org/${rep.doi}) (Concept DOI: ${rep.conceptDoi})`,
-    `- **PDF (${rep.pdfBytes} bytes, MD5 ${rep.pdfMd5})**: ${pdfUrl}`,
+    `- **English Original PDF (${rep.pdfBytes} bytes, MD5 ${rep.pdfMd5})**: ${pdfUrl}`,
     `- **License**: CC BY 4.0`,
     "",
     `## ${isZh ? "摘要" : "Abstract"}`,
@@ -185,73 +602,178 @@ function renderReportMd(rep, lang) {
   return lines.join("\n");
 }
 
-for (const rep of reports) {
-  writeLf(`research/${rep.slug}/index.md`, renderReportMd(rep, "zh"));
-  writeLf(`en/research/${rep.slug}/index.md`, renderReportMd(rep, "en"));
+function renderFieldGuideMd(rep, lang) {
+  const isZh = lang === "zh";
+  const prefix = isZh ? "" : "/en";
+  const fg = fieldGuides.guides[rep.slug];
+  const pageUrl = `${origin}${prefix}/research/${rep.slug}/`;
+  const pdfUrl = `${pageUrl}paper.pdf`;
+  const academicUrl = `https://dohwanyeo.github.io/MerlinV2Ray${prefix}/research/${rep.slug}/`;
+  const headers = isZh ? fg.checklistHeadersZh : fg.checklistHeadersEn;
+  const rows = isZh ? fg.checklistRowsZh : fg.checklistRowsEn;
+  const steps = isZh ? fg.stepsZh : fg.stepsEn;
+
+  const lines = [
+    `# ${fg.code}: ${isZh ? fg.h1Zh : fg.h1En}`,
+    "",
+    `- **${isZh ? "适用版本" : "Target Release"}**: MerlinV2Ray v${rep.version}`,
+    `- **${isZh ? "底层学术档案" : "Underlying Zenodo DOI"}**: [${rep.reportNumber} (${rep.doi})](${academicUrl})`,
+    `- **${isZh ? "下载英文原文 PDF" : "English Original PDF"}**: ${pdfUrl} (${rep.pdfBytes} B, MD5 ${rep.pdfMd5})`,
+    "",
+    isZh ? fg.summaryZh : fg.summaryEn,
+    "",
+    `## ${isZh ? "现场 SSH 终端核验与处置速查表" : "Router SSH Diagnostic & Action Matrix"}`,
+    "",
+    `| ${headers.join(" | ")} |`,
+    `| ${headers.map(() => "---").join(" | ")} |`,
+    ...rows.map((r) => `| ${r.join(" | ")} |`),
+    "",
+  ];
+
+  for (const st of steps) {
+    lines.push(`## ${st.heading}`, "");
+    for (const p of st.paragraphs) {
+      lines.push(p, "");
+    }
+  }
+  return lines.join("\n");
 }
 
-const researchIndexZh = [
-  `# MerlinV2Ray 系统工程技术报告与 Zenodo DOI 文献归档 (v1.0.2)`,
+for (const rep of reports) {
+  writeLf(
+    `research/${rep.slug}/index.md`,
+    isPages ? renderAcademicReportMd(rep, "zh") : renderFieldGuideMd(rep, "zh")
+  );
+  writeLf(
+    `en/research/${rep.slug}/index.md`,
+    isPages ? renderAcademicReportMd(rep, "en") : renderFieldGuideMd(rep, "en")
+  );
+}
+
+const academicPortalMdZh = [
+  `# MerlinV2Ray 系统工程技术报告与 Zenodo DOI 文献归档 (v${releaseManifest.version})`,
   "",
   `作者：Yeo, Dohwan (MerlinV2Ray Project) · 许可协议：CC BY 4.0 · 外部核验参考文献：${refsData.references.length} 篇`,
   "",
-  `## 技术报告目录`,
+  `## 正式技术报告目录（PDF 均为英文原文）`,
   ...reports.map(
     (r) =>
-      `- **${r.reportNumber}**: [${r.titleZh}](${origin}/research/${r.slug}/) · DOI: [${r.doi}](https://doi.org/${r.doi}) · [index.md](${origin}/research/${r.slug}/index.md) · [paper.pdf](${origin}/research/${r.slug}/paper.pdf)`
+      `- **${r.reportNumber}**: [${r.titleZh}](${origin}/research/${r.slug}/) (Original English Title: ${r.titleEn}) · DOI: [${r.doi}](https://doi.org/${r.doi}) · [index.md](${origin}/research/${r.slug}/index.md) · [英文原文 PDF](${origin}/research/${r.slug}/paper.pdf)`
   ),
   "",
-  `## 关联站点与工程资源`,
+  `## 关联站点与复现资源`,
   `- 在线 67 机型查包器与一键部署官网: https://merlinv2ray.com/`,
-  `- AI 部署工程书 (::ILANG::v5.0::ENGINEERING_BOOK v1.0.2): ${origin}/books/BOOK.md`,
+  `- 五道 QEMU 自动化门禁复现指南: ${origin}/ai/`,
   `- 源码仓库与 CITATION.cff: https://github.com/dohwanyeo/MerlinV2Ray`,
   "",
 ].join("\n");
 
-const researchIndexEn = [
-  `# MerlinV2Ray Systems Technical Reports & Zenodo DOI Archive (v1.0.2)`,
+const academicPortalMdEn = [
+  `# MerlinV2Ray Systems Technical Reports & Zenodo DOI Archive (v${releaseManifest.version})`,
   "",
   `Author: Yeo, Dohwan (MerlinV2Ray Project) · License: CC BY 4.0 · Verified External References: ${refsData.references.length} DOIs`,
   "",
   `## Technical Reports Catalog`,
   ...reports.map(
     (r) =>
-      `- **${r.reportNumber}**: [${r.titleEn}](${origin}/en/research/${r.slug}/) · DOI: [${r.doi}](https://doi.org/${r.doi}) · [index.md](${origin}/en/research/${r.slug}/index.md) · [paper.pdf](${origin}/en/research/${r.slug}/paper.pdf)`
+      `- **${r.reportNumber}**: [${r.titleEn}](${origin}/en/research/${r.slug}/) · DOI: [${r.doi}](https://doi.org/${r.doi}) · [index.md](${origin}/en/research/${r.slug}/index.md) · [English PDF](${origin}/en/research/${r.slug}/paper.pdf)`
   ),
   "",
-  `## Ecosystem & Engineering Resources`,
+  `## Ecosystem & Reproduction Resources`,
   `- 67-Model Router Package Matcher & Main Site: https://merlinv2ray.com/en/`,
-  `- AI Engineering Book (::ILANG::v5.0::ENGINEERING_BOOK v1.0.2): ${origin}/books/BOOK.md`,
+  `- Five-Gate QEMU Verification Reproduction: ${origin}/en/ai/`,
   `- Source Repository & CITATION.cff: https://github.com/dohwanyeo/MerlinV2Ray`,
   "",
 ].join("\n");
 
-writeLf("research/index.md", researchIndexZh);
-writeLf("en/research/index.md", researchIndexEn);
+const fieldPortalMdZh = [
+  `# ${fieldGuides.portal.h1Zh} (v${releaseManifest.version})`,
+  "",
+  fieldGuides.portal.leadZh,
+  "",
+  `## 现场排障实操手册目录`,
+  ...reports.map((r) => {
+    const g = fieldGuides.guides[r.slug];
+    return `- **${g.code}**: [${g.h1Zh}](${origin}/research/${r.slug}/) · 学术全文: https://dohwanyeo.github.io/MerlinV2Ray/research/${r.slug}/ (DOI ${r.doi}) · [英文原文 PDF](${origin}/research/${r.slug}/paper.pdf)`;
+  }),
+  "",
+  `## 常用路由器 SSH 救急命令`,
+  `- 一键自动识机型安装: \`curl -4fsSL https://merlinv2ray.com/sh | sh\``,
+  `- 全链路 7914 端口与配置摘要体检: \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\``,
+  `- 秒切回宽带运营商原厂 DNS: \`/bin/sh /koolshare/scripts/mr_config.sh stop\``,
+  `- 保留节点回退历史版本: \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback 1.0.1\``,
+  "",
+].join("\n");
 
-// 7. llms.txt & llms-full.txt & homepage/AI Markdown twins
+const fieldPortalMdEn = [
+  `# ${fieldGuides.portal.h1En} (v${releaseManifest.version})`,
+  "",
+  fieldGuides.portal.leadEn,
+  "",
+  `## Operational Router SSH Runbooks`,
+  ...reports.map((r) => {
+    const g = fieldGuides.guides[r.slug];
+    return `- **${g.code}**: [${g.h1En}](${origin}/en/research/${r.slug}/) · Academic Paper: https://dohwanyeo.github.io/MerlinV2Ray/en/research/${r.slug}/ (DOI ${r.doi}) · [English PDF](${origin}/en/research/${r.slug}/paper.pdf)`;
+  }),
+  "",
+  `## Router LAN SSH Quick-Recovery Commands`,
+  `- Auto-detect SoC/kernel & install: \`curl -4fsSL https://merlinv2ray.com/sh | sh\``,
+  `- 7914 DNS tunnel & loaded-hash health gate: \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\``,
+  `- Emergency ISP DNS restore: \`/bin/sh /koolshare/scripts/mr_config.sh stop\``,
+  `- Config-preserving rollback: \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback 1.0.1\``,
+  "",
+].join("\n");
+
+writeLf("research/index.md", isPages ? academicPortalMdZh : fieldPortalMdZh);
+writeLf("en/research/index.md", isPages ? academicPortalMdEn : fieldPortalMdEn);
+
+// 8. Manifest-generated package download bullets (zero hardcoded sizes!)
+const pkgBulletsZh = PLATFORM_META.map((m) => {
+  const p = pkgs[m.id];
+  return `- ${m.id} (${m.abi} ${m.kernel}, Xray ${p.xray_core}, ${p.mib.toFixed(2)} MiB / ${p.bytes.toLocaleString("en-US")} B): https://merlinv2ray.com/dl/latest/${p.filename}`;
+}).join("\n");
+
+const pkgBulletsEn = PLATFORM_META.map((m) => {
+  const p = pkgs[m.id];
+  return `- ${m.id} (${m.abi} ${m.kernel}, Xray ${p.xray_core}, ${p.mib.toFixed(2)} MiB / ${p.bytes.toLocaleString("en-US")} B): https://merlinv2ray.com/dl/latest/${p.filename}`;
+}).join("\n");
+
+const pkgTableMdEn = PLATFORM_META.map((m) => {
+  const p = pkgs[m.id];
+  return `| \`${m.id}\` | \`${p.filename}\` | \`${m.abi}\` | ${m.kernel} | Xray ${p.xray_core} / ${m.go} | ${p.mib.toFixed(2)} MiB (${p.bytes.toLocaleString("en-US")} B) |`;
+}).join("\n");
+
+// 9. llms.txt & llms-full.txt & homepage/AI Markdown twins
 const reportBulletsLlms = reports
-  .map(
-    (r) =>
-      `- [${r.reportNumber}: ${r.titleEn}](${origin}/en/research/${r.slug}/): Zenodo DOI https://doi.org/${r.doi} | Markdown (${origin}/en/research/${r.slug}/index.md) | PDF (${origin}/en/research/${r.slug}/paper.pdf)`
-  )
+  .map((r) => {
+    const g = fieldGuides.guides[r.slug];
+    return isPages
+      ? `- [${r.reportNumber}: ${r.titleEn}](${origin}/en/research/${r.slug}/): Zenodo DOI https://doi.org/${r.doi} | Markdown (${origin}/en/research/${r.slug}/index.md) | English PDF (${origin}/en/research/${r.slug}/paper.pdf)`
+      : `- [${g.code}: ${g.h1En}](${origin}/en/research/${r.slug}/): Router SSH runbook for ${r.reportNumber} (https://doi.org/${r.doi}) | Markdown (${origin}/en/research/${r.slug}/index.md) | English PDF (${origin}/en/research/${r.slug}/paper.pdf)`;
+  })
   .join("\n");
 
-const llmsTxt = `# MerlinV2Ray (v1.0.2)
+const llmsTxt = `# MerlinV2Ray (v${releaseManifest.version})
 
-> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.11 to 7.23 MiB single-package tarballs (>= 15 MiB free /jffs advised).
+> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and ${minMib} to ${maxMib} MiB single-package tarballs (>= 15 MiB free /jffs advised).
 
 Updated: ${today}
 
 ## Core Resources
-- [Chinese Portal](${origin}/): ${isPages ? "Academic Systems Research & DOI Archive" : `Model matcher (${models.length} router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup`} (${origin}/index.md)
-- [English Portal](${origin}/en/): English documentation, package matrix, and technical reports (${origin}/en/index.md)
-- [AI Engineering Book](${origin}/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.2 for automated credential-safe LAN SSH delivery
-- [Agent Skill](${origin}/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.2 (SHA-256: ${skillSha256})
+- [Chinese Portal](${origin}/): ${isPages ? "Academic Systems Research & Zenodo DOI Archive" : `Model matcher (${models.length} router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup`} (${origin}/index.md)
+- [English Portal](${origin}/en/): ${isPages ? "English technical reports, Wikidata terminology, and 20-DOI bibliography" : "English documentation, package matrix, and SSH field runbooks"} (${origin}/en/index.md)
+- [AI Engineering Book](${origin}/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v${releaseManifest.version} for automated credential-safe LAN SSH delivery
+- [Agent Skill](${origin}/skills/merlinv2ray/SKILL.md): Agent skill manifest v${releaseManifest.version} (SHA-256: ${skillSha256})
+- [Full Knowledge Bundle](${origin}/llms-full.txt): Complete engineering specification and technical corpus
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
-- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest version and 7-platform SHA-256 checksums
+- [Release Manifest](${origin}/dl/version.json): Latest v${releaseManifest.version} bytes, MiB sizes, and 7-platform SHA-256 checksums
+${
+  !isPages
+    ? `- [OpenAPI 3.1 Lookup Spec](https://merlinv2ray.com/openapi.json): Public read-only /api/agent/models, /api/agent/packages, and /api/agent/search endpoints\n- [MCP Server Card](https://merlinv2ray.com/.well-known/mcp/server-card.json): Streamable HTTP MCP lookup service (/mcp)`
+    : `- [Main Product & Package Matcher](https://merlinv2ray.com/en/): Interactive 67-router matcher, edge downloads, and MCP lookup`
+}
 
-## Systems Technical Reports (Zenodo DOIs, Author: Yeo, Dohwan)
+## ${isPages ? "Systems Technical Reports (Zenodo DOIs, Author: Yeo, Dohwan)" : "Router Field Engineering Runbooks & Zenodo DOIs"}
 ${reportBulletsLlms}
 
 ## Related Ecosystem
@@ -259,13 +781,18 @@ ${reportBulletsLlms}
 - [Self-Hosted VPS Server Toolkit](https://v2ray.now/): Sister open-source project for 1-line VPS VLESS/VMess server setup
 `;
 
-const fullReportsMd = reports.map((r) => renderReportMd(r, "en")).join("\n---\n\n");
+const fullCorpusMd = reports
+  .map((r) => (isPages ? renderAcademicReportMd(r, "en") : renderFieldGuideMd(r, "en")))
+  .join("\n---\n\n");
 writeLf("llms.txt", llmsTxt);
-writeLf("llms-full.txt", `${llmsTxt}\n## Engineering Book\n\n${bookText}\n\n## Technical Reports Full Text\n\n${fullReportsMd}`);
+writeLf(
+  "llms-full.txt",
+  `${llmsTxt}\n## Engineering Book\n\n${bookText}\n\n## ${isPages ? "Technical Reports Full Text" : "Router SSH Field Runbooks"}\n\n${fullCorpusMd}`
+);
 
-const productMdZh = `# MerlinV2Ray v1.0.2: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包
+const productMdZh = `# MerlinV2Ray v${releaseManifest.version}: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包
 
-路由器插件管理面板零滚动广告、零外部 Gist 远程 HTML 注入。采用 /koolshare/merlinray/bin 私有目录隔离（不伤其他共存插件）、Xray 7914 隧道加 ChinaDNS-NG TCP 双进程端口与配置摘要对账，以及每 2 分钟巡检防断网保护，单包 6.11 至 7.23 MiB（建议可用 JFFS 不少于 15 MiB），收录 7 大平台共 ${models.length} 条机型目录（63 款华硕与 4 款网件改版固件）。
+路由器插件管理面板零滚动广告、零外部 Gist 远程 HTML 注入。采用 /koolshare/merlinray/bin 私有目录隔离（不伤其他共存插件）、Xray 7914 隧道加 ChinaDNS-NG TCP 双进程端口与配置摘要对账，以及每 2 分钟巡检防断网保护，单包 ${minMib} 至 ${maxMib} MiB（建议可用 JFFS 不少于 15 MiB），收录 7 大平台共 ${models.length} 条机型目录（63 款华硕与 4 款网件改版固件）。
 
 ## 一句话脱敏指令交给桌面 AI 自动部署
 \`\`\`text
@@ -277,27 +804,26 @@ const productMdZh = `# MerlinV2Ray v1.0.2: 华硕梅林与改版固件纯净无�
 curl -4fsSL https://merlinv2ray.com/sh | sh
 \`\`\`
 
-## 七大平台离线包直链（国内边缘加速）
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Go 1.23 Xray v25.1.30, 6.11 MiB): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+## 七大平台离线包直链（由 version.json 单一清单生成）
+${pkgBulletsZh}
 - SHA-256 校验清单: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
-## 系统工程技术报告 (Zenodo DOIs)
-${reports.map((r) => `- ${r.reportNumber}: ${r.titleZh} (https://doi.org/${r.doi})`).join("\n")}
+## 现场 SSH 排障手册与 Zenodo 学术档案
+${reports
+  .map((r) => {
+    const g = fieldGuides.guides[r.slug];
+    return `- ${g.code}: ${g.h1Zh} (https://merlinv2ray.com/research/${r.slug}/) · Zenodo DOI https://doi.org/${r.doi}`;
+  })
+  .join("\n")}
 
 ## 节点与服务端配套
 - 现成直营订阅（搬瓦工 Just My Socks，支持 VLESS Reality 自动换 IP）: https://justmysocks.store
 - 自有 VPS 一句话自建服务端（同账号开源姊妹项目）: https://v2ray.now/
 `;
 
-const productMdEn = `# MerlinV2Ray v1.0.2: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers
+const productMdEn = `# MerlinV2Ray v${releaseManifest.version}: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers
 
-Zero router-panel scrolling ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, a 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 kernel ABI support on arm, and 6.11 to 7.23 MiB packages (>= 15 MiB free /jffs recommended) across 7 platforms and ${models.length} router directory entries (63 Asus + 4 Netgear KoolCenter ports).
+Zero router-panel scrolling ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, a 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 kernel ABI support on arm, and ${minMib} to ${maxMib} MiB packages (>= 15 MiB free /jffs recommended) across 7 platforms and ${models.length} router directory entries (63 Asus + 4 Netgear KoolCenter ports).
 
 ## One-Sentence Credential-Safe Desktop AI Prompt
 \`\`\`text
@@ -309,54 +835,107 @@ Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://m
 curl -4fsSL https://merlinv2ray.com/sh | sh
 \`\`\`
 
-## 7-Platform Direct Downloads
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 6.99 MiB): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.23 MiB): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Go 1.23 Xray v25.1.30, 6.11 MiB): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+## 7-Platform Direct Downloads (Generated from version.json)
+${pkgBulletsEn}
 - SHA-256 Manifest: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
-## Systems Technical Reports (Zenodo DOIs)
-${reports.map((r) => `- ${r.reportNumber}: ${r.titleEn} (https://doi.org/${r.doi})`).join("\n")}
+## Router SSH Field Runbooks & Zenodo DOIs
+${reports
+  .map((r) => {
+    const g = fieldGuides.guides[r.slug];
+    return `- ${g.code}: ${g.h1En} (https://merlinv2ray.com/en/research/${r.slug}/) · Zenodo DOI https://doi.org/${r.doi}`;
+  })
+  .join("\n")}
 
 ## Ecosystem
 - Managed VLESS/Reality Subscription (Just My Socks): https://justmysocks.store
 - Self-Hosted VPS Server Setup (Sister Project): https://v2ray.now/
 `;
 
-const mdAiEn = `# MerlinV2Ray v1.0.2 AI Engineering Book (English Agent Guide + 7-Platform Reference + Canonical Spec)
+const mainAiMdZh = `# MerlinV2Ray v${releaseManifest.version} AI 自动部署工程书与只读 MCP 接口
 
-This endpoint provides the English execution guide and 7-platform hardware matrix alongside the canonical \`::ILANG::v5.0::ENGINEERING_BOOK\` (\`LANG:zh\`) for deterministic router SSH delivery:
+复制一句脱敏指令交给桌面 AI（Claude Code / Cursor / Codex / WorkBuddy），复用本机 SSH 凭据自动完成路由器架构识别、SHA-256 校验、7914 隧道验活或历史版本回退。
 
-1. **Credential Safety**: Authenticate using the user's local \`~/.ssh/config\` or an interactive local terminal prompt. Never ask the user to paste plaintext SSH passwords into chat, and redact subscription URLs in output.
-2. **Private Coexistence & Transactional Rollback**: MerlinV2Ray v1.0.2 installs binaries strictly under \`/koolshare/merlinray/bin/{xray,chinadns-ng}\`, verifies pre-upgrade SHA-256 backup manifests before modifying \`/koolshare\`, and manages daemons via owned PID files plus \`/proc/<pid>/cmdline\` checks without touching \`/koolshare/bin\`.
-3. **Health Verification**: Always run \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\` after install, sync, or rollback and confirm \`HEALTHY=1\` (verifying \`XRAY_PID\`, \`CDNS_PID\`, \`DISK_CFG_HAS_7914=1\`, \`LOADED_CFG_MATCH=1\`, and \`PORTS_LISTENING=1\` when enabled).
-
-## 7-Platform Hardware & Kernel Reference Matrix (6.11 to 7.23 MiB, >= 15 MiB Free /jffs Recommended)
-
-| Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Size |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| \`hnd_v8\` | \`merlinray_hnd_v8.tar.gz\` | \`aarch64\` (64-bit) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| \`hnd\` | \`merlinray_hnd.tar.gz\` | \`armv7l\` (32-bit) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| \`mtk\` | \`merlinray_mtk.tar.gz\` | \`aarch64\` (64-bit) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| \`ipq64\` | \`merlinray_ipq64.tar.gz\` | \`aarch64\` (64-bit) | Linux 5.4 (Wi-Fi 7) | Xray v26.11.9 / Go 1.27 | 6.99 MiB |
-| \`ipq32\` | \`merlinray_ipq32.tar.gz\` | \`armv7l\` (32-bit) | Linux 5.4 (Wi-Fi 7) | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| \`qca\` | \`merlinray_qca.tar.gz\` | \`armv7l\` (32-bit) | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.23 MiB |
-| \`arm\` | \`merlinray_arm.tar.gz\` | \`armv7l\` (32-bit) | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.11 MiB |
+- Streamable HTTP MCP: https://merlinv2ray.com/mcp
+- OpenAPI 3.1 规范: https://merlinv2ray.com/openapi.json
+- 机型查询接口: https://merlinv2ray.com/api/agent/models?q=RT-AX86U
+- 搜索接口: https://merlinv2ray.com/.well-known/search?q=7914
 
 \`\`\`ilang
 ${bookText}\`\`\`
 `;
 
-writeLf("index.md", isPages ? researchIndexZh : productMdZh);
-writeLf("en/index.md", isPages ? researchIndexEn : productMdEn);
-writeLf("ai/index.md", `# MerlinV2Ray v1.0.2 AI 工程书\n\n\`\`\`ilang\n${bookText}\`\`\`\n`);
-writeLf("en/ai/index.md", mdAiEn);
+const mainAiMdEn = `# MerlinV2Ray v${releaseManifest.version} AI Engineering Book & Read-Only MCP Service
 
-// 8. favicon.svg & pre-rendered 1200x630 og.png
+This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (${minMib} to ${maxMib} MiB) alongside the canonical \`::ILANG::v5.0::ENGINEERING_BOOK\` for deterministic router SSH delivery:
+
+- Streamable HTTP MCP: https://merlinv2ray.com/mcp
+- OpenAPI 3.1 Spec: https://merlinv2ray.com/openapi.json
+- Router Lookup API: https://merlinv2ray.com/api/agent/models?q=RT-AX86U
+- Agent Search: https://merlinv2ray.com/.well-known/search?q=7914
+
+## 7-Platform Hardware & Kernel Reference Matrix (${minMib} to ${maxMib} MiB, >= 15 MiB Free /jffs Recommended)
+
+| Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+${pkgTableMdEn}
+
+\`\`\`ilang
+${bookText}\`\`\`
+`;
+
+const pagesAiMdZh = `# ${fieldGuides.aiPages.pagesH1Zh} (v${releaseManifest.version})
+
+${fieldGuides.aiPages.pagesLeadZh}
+
+## 1. Ubuntu 24.04 五道自动化门禁离线复现命令
+\`\`\`sh
+sudo apt-get update && sudo apt-get install -y busybox-static qemu-user-static binutils upx-ucl jq
+python3 tests/run_all_gates.py
+bash scripts/build_packages.sh
+python3 tests/run_all_gates.py --with-dist
+bash tests/qemu_elf_gate.sh
+bash tests/sandbox_ash_e2e.sh
+\`\`\`
+
+## 2. Zenodo 永久归档记录核对
+- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25312427 (Concept DOI 10.5281/zenodo.25312426)
+${reports.map((r) => `- ${r.reportNumber}: https://doi.org/${r.doi} (md5:${r.pdfMd5}, ${r.pdfBytes} B)`).join("\n")}
+
+## 3. 形式化协议源码 (books/BOOK.md)
+\`\`\`ilang
+${bookText}\`\`\`
+`;
+
+const pagesAiMdEn = `# ${fieldGuides.aiPages.pagesH1En} (v${releaseManifest.version})
+
+${fieldGuides.aiPages.pagesLeadEn}
+
+## 1. Ubuntu 24.04 Five-Gate Offline Reproduction Suite
+\`\`\`sh
+sudo apt-get update && sudo apt-get install -y busybox-static qemu-user-static binutils upx-ucl jq
+python3 tests/run_all_gates.py
+bash scripts/build_packages.sh
+python3 tests/run_all_gates.py --with-dist
+bash tests/qemu_elf_gate.sh
+bash tests/sandbox_ash_e2e.sh
+\`\`\`
+
+## 2. Minted Zenodo DOIs & Checksums
+- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25312427 (Concept DOI 10.5281/zenodo.25312426)
+${reports.map((r) => `- ${r.reportNumber}: https://doi.org/${r.doi} (md5:${r.pdfMd5}, ${r.pdfBytes} B)`).join("\n")}
+
+## 3. Formal Protocol Specification (books/BOOK.md)
+\`\`\`ilang
+${bookText}\`\`\`
+`;
+
+writeLf("index.md", isPages ? academicPortalMdZh : productMdZh);
+writeLf("en/index.md", isPages ? academicPortalMdEn : productMdEn);
+writeLf("ai/index.md", isPages ? pagesAiMdZh : mainAiMdZh);
+writeLf("en/ai/index.md", isPages ? pagesAiMdEn : mainAiMdEn);
+
+// 10. favicon.svg & pre-rendered 1200x630 og.png
 writeLf(
   "favicon.svg",
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#181d27"/><path d="M16 47V17h7l9 16 9-16h7v30h-7V29l-9 15-9-15v18z" fill="#f8fafc"/></svg>\n`
@@ -367,5 +946,5 @@ const ogDst = path.join(pubDir, "og.png");
 fs.copyFileSync(ogSrc, ogDst);
 const ogSize = fs.statSync(ogDst).size;
 console.log(
-  `Synced public assets for target=${isPages ? "pages" : "main"} (reports=${reports.length}, SKILL sha256=${skillSha256.slice(0, 16)}..., og.png=${ogSize}B)`
+  `Synced public assets for target=${isPages ? "pages" : "main"} (sizeRange=${minMib}-${maxMib} MiB, reports=${reports.length}, SKILL sha256=${skillSha256.slice(0, 16)}..., og.png=${ogSize}B)`
 );

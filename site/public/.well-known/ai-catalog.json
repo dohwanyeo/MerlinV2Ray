@@ -1,0 +1,44 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "MerlinV2Ray",
+    "identifier": "did:web:merlinv2ray.com",
+    "documentationUrl": "https://merlinv2ray.com/ai/"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:merlinv2ray.com:mcp:router-lookup",
+      "displayName": "MerlinV2Ray Router & Checksum MCP Server",
+      "type": "application/mcp-server-card+json",
+      "url": "https://merlinv2ray.com/.well-known/mcp/server-card.json",
+      "description": "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.2 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
+      "representativeQueries": [
+        "Which MerlinV2Ray package and SHA-256 checksum matches RT-AX86U or RT-AC86U?",
+        "Check exact byte sizes for all 7 MerlinV2Ray v1.0.2 offline router tarballs",
+        "How do I diagnose port 7914 ChinaDNS-NG TCP tunnel health over router SSH?"
+      ]
+    },
+    {
+      "identifier": "urn:air:merlinv2ray.com:skill:merlinv2ray",
+      "displayName": "MerlinV2Ray LAN SSH Router Skill",
+      "type": "text/markdown",
+      "url": "https://merlinv2ray.com/skills/merlinv2ray/SKILL.md",
+      "description": "Credential-safe LAN SSH workflow for installing, verifying (--doctor), or rolling back MerlinV2Ray on Asuswrt-Merlin and KoolCenter routers.",
+      "representativeQueries": [
+        "Deploy MerlinV2Ray to my router at 192.168.50.1 without exposing SSH passwords",
+        "Roll back MerlinV2Ray to v1.0.1 while preserving my VLESS Reality subscription"
+      ]
+    },
+    {
+      "identifier": "urn:air:merlinv2ray.com:api:public-lookup",
+      "displayName": "MerlinV2Ray OpenAPI 3.1 Lookup Specification",
+      "type": "application/json",
+      "url": "https://merlinv2ray.com/openapi.json",
+      "description": "OpenAPI 3.1 specification for unauthenticated router model, package manifest, and troubleshooting search endpoints.",
+      "representativeQueries": [
+        "Query MerlinV2Ray REST API for Netgear R7000 or Asus TUF-BE6500 compatibility",
+        "Fetch JSON package checksums for merlinray_arm.tar.gz Linux 2.6.36 build"
+      ]
+    }
+  ]
+}

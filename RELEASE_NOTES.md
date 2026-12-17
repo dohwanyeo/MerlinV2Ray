@@ -8,7 +8,7 @@
 2. **变更前 SHA-256 清单锁死备份与同分区原子暂存回滚**：`install.sh` 在停用旧进程或写入 `/koolshare` 前先对全部既有文件计算 SHA-256 写入 `manifest.tsv`（`BACKUP_VERIFIED=1`），备份异常直接无损中止；回滚时先在同分区 `.merlinray_restore.$$` 完成全量摘要复核再原子切换目录，无核验备份时严禁清理用户配置目录；`mr_sub.sh` 全部暂存改至 `/koolshare/merlinray` 同分区内并逐步校验落盘摘要。
 3. **数据面卸载与定时自愈解耦 + 每 2 分钟巡检防断网保护**：热重载失败时仅卸载 NAT 与 `no-resolv` 数据面，完整保留 `mr_sub_sync` 与新增的 `mr_watchdog`（每 2 分钟巡检）定时任务；启动后若任一守护进程意外崩溃，巡检单次自愈未过立即撤除 `no-resolv` 并重启 `dnsmasq` 恢复宽带直连 DNS，严格校验 `ipset`、`iptables` 与 `restart_dnsmasq` 返回码。
 4. **零跨插件干扰**：从运行中的 `v1.0.0` 在线升级时不再调用旧版 `mr_config.sh`，仅按 `/proc/<pid>/cmdline` 精准停用 `/koolshare/merlinray/` 专属进程，同机其他插件运行中的共享 `/koolshare/bin/xray` 进程与文件毫发无损；检测到第三方代理链占用 `PREROUTING` 时仅提示冲突而不跨插件调用第三方停机脚本。
-5. **QEMU 真回环与 11 项故障注入门禁 + 4 篇 Zenodo 永久 DOI 技术报告**：CI Gate 3 新增全部 7 个离线包在 QEMU 下的 `UDP :7913 -> TCP :7914` 真实域名解析闭环测试；Gate 4 直接拉取真实已发版 `v1.0.0`/`v1.0.1` 归档完成跨代升级与 11 项故障注入回归。
+5. **QEMU 真回环与 11 项故障注入门禁 + 4 篇 Zenodo 永久 DOI 技术报告**：CI Gate 3 新增全部 7 个离线包在 QEMU 下的 `UDP :7913 -> TCP :7914` 真实域名解析回环测试；Gate 4 直接拉取真实已发版 `v1.0.0`/`v1.0.1` 归档完成跨代升级与 11 项故障注入回归。
 
 ### 系统工程技术报告与软件归档（Zenodo 永久 DOI，CC BY 4.0 / GPL-3.0）
 
@@ -24,15 +24,15 @@
 curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
-### 7 大平台离线安装包（单包 `6.11 ~ 7.23 MiB`，建议可用 JFFS `>= 15 MiB`）
+### 7 大平台离线安装包（单包 `6.11 ~ 7.24 MiB`，建议可用 JFFS `>= 15 MiB`）
 
-- `merlinray_hnd_v8.tar.gz` (`6.99 MiB`) : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
-- `merlinray_hnd.tar.gz` (`7.23 MiB`) : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
-- `merlinray_mtk.tar.gz` (`6.99 MiB`) : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
-- `merlinray_ipq64.tar.gz` (`6.99 MiB`) : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
-- `merlinray_ipq32.tar.gz` (`7.23 MiB`) : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
-- `merlinray_qca.tar.gz` (`7.23 MiB`) : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
-- `merlinray_arm.tar.gz` (`6.11 MiB`) : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
+- `merlinray_hnd_v8.tar.gz` (`7.24 MiB`, `7,586,554 B`) : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
+- `merlinray_hnd.tar.gz` (`7.13 MiB`, `7,478,385 B`) : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
+- `merlinray_mtk.tar.gz` (`7.24 MiB`, `7,586,544 B`) : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
+- `merlinray_ipq64.tar.gz` (`7.24 MiB`, `7,586,554 B`) : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
+- `merlinray_ipq32.tar.gz` (`7.13 MiB`, `7,478,384 B`) : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
+- `merlinray_qca.tar.gz` (`7.13 MiB`, `7,478,382 B`) : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
+- `merlinray_arm.tar.gz` (`6.11 MiB`, `6,409,264 B`) : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
 
 - 官方网站与 67 条机型查包器：<https://merlinv2ray.com/>
 - 学术技术报告与 DOI 归档门户：<https://dohwanyeo.github.io/MerlinV2Ray/>

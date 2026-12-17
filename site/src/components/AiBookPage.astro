@@ -5,6 +5,8 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Wrapper from "@/components/fundations/containers/Wrapper.astro";
 import SectionTitle from "@/components/global/SectionTitle.astro";
 import { COPY } from "@/data/copy";
+import { RESEARCH_REPORTS } from "@/data/research";
+import fieldGuidesData from "../../../data/field_guides.json";
 
 interface Props {
   lang: "zh" | "en";
@@ -17,6 +19,19 @@ const siteOrigin = isPages ? "https://dohwanyeo.github.io/MerlinV2Ray" : "https:
 const basePath = isPages ? "/MerlinV2Ray" : "";
 
 const bookContent = fs.readFileSync(path.resolve(process.cwd(), "../books/BOOK.md"), "utf-8");
+const aiPages = fieldGuidesData.aiPages;
+
+const pageTitle = isPages
+  ? lang === "zh"
+    ? aiPages.pagesTitleZh
+    : aiPages.pagesTitleEn
+  : t.aiMetaTitle;
+
+const pageDesc = isPages
+  ? lang === "zh"
+    ? aiPages.pagesDescZh
+    : aiPages.pagesDescEn
+  : t.aiMetaDesc;
 
 const jsonLd = [
   {
@@ -26,13 +41,13 @@ const jsonLd = [
       {
         "@type": "ListItem",
         position: 1,
-        name: "MerlinV2Ray",
+        name: isPages ? "MerlinV2Ray Research" : "MerlinV2Ray",
         item: `${siteOrigin}${lang === "zh" ? "/" : "/en/"}`,
       },
       {
         "@type": "ListItem",
         position: 2,
-        name: t.navAi,
+        name: isPages ? (lang === "zh" ? "门禁复现" : "Reproduce") : t.navAi,
         item: `${siteOrigin}${lang === "zh" ? "/ai/" : "/en/ai/"}`,
       },
     ],
@@ -40,52 +55,142 @@ const jsonLd = [
   {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: t.aiMetaTitle,
-    description: t.aiMetaDesc,
+    name: pageTitle,
+    description: pageDesc,
     url: `${siteOrigin}${lang === "zh" ? "/ai/" : "/en/ai/"}`,
   },
 ];
 ---
-<BaseLayout lang={lang} title={t.aiMetaTitle} description={t.aiMetaDesc} pathSuffix="ai/" jsonLd={jsonLd}>
-  <section class="py-16 lg:py-24">
-    <Wrapper>
-      <SectionTitle
-        tag="h1"
-        eyebrow="::ILANG::v5.0::ENGINEERING_BOOK · AGENT-NATIVE ROUTER DELIVERY"
-        title={lang === "zh" ? "一句话交给桌面 AI，自动连路由器 SSH 装妥。" : "One prompt to your desktop AI. Automated LAN SSH delivery."}
-      />
-      <p class="mt-4 max-w-3xl text-base text-muted-foreground">
-        {lang === "zh"
-          ? "你只需要选择意图（仅安装纯净插件、导入订阅启动透明代理、回退指定历史版本、或彻底卸载还原），机型架构识别、内核校验、SHA-256 验签与软件中心注册全部由工程书锁死自动完成。"
-          : "You choose only the intent (install clean plugin, import subscription, roll back version, or uninstall). SoC detection, kernel gate checks, SHA-256 verification, and SoftCenter registration are deterministically executed."}
-      </p>
+<BaseLayout lang={lang} title={pageTitle} description={pageDesc} pathSuffix="ai/" jsonLd={jsonLd}>
+  {isPages ? (
+    <section class="py-16 lg:py-24">
+      <Wrapper>
+        <SectionTitle
+          tag="h1"
+          eyebrow="REPRODUCIBLE VERIFICATION HARNESS · ZENODO ARTIFACT CHECKSUMS"
+          title={lang === "zh" ? aiPages.pagesH1Zh : aiPages.pagesH1En}
+        />
+        <p class="mt-4 max-w-3xl text-base text-muted-foreground">
+          {lang === "zh" ? aiPages.pagesLeadZh : aiPages.pagesLeadEn}
+        </p>
 
-      <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
-          <p class="font-mono text-xs font-semibold text-accent">01 / INSTALL LATEST</p>
-          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh</code></pre>
+        <!-- 5-Gate Ubuntu Reproduction Commands -->
+        <div class="mt-8 rounded-xl border-2 border-foreground bg-surface p-5 sm:p-6">
+          <h2 class="text-lg font-bold text-foreground">
+            {lang === "zh" ? "1. Ubuntu 24.04 五道自动化门禁离线复现命令" : "1. Ubuntu 24.04 Five-Gate Offline Reproduction Suite"}
+          </h2>
+          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-4 font-mono text-xs leading-relaxed text-background"><code>sudo apt-get update &amp;&amp; sudo apt-get install -y busybox-static qemu-user-static binutils upx-ucl jq
+python3 tests/run_all_gates.py
+bash scripts/build_packages.sh
+python3 tests/run_all_gates.py --with-dist
+bash tests/qemu_elf_gate.sh
+bash tests/sandbox_ash_e2e.sh</code></pre>
         </div>
-        <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
-          <p class="font-mono text-xs font-semibold text-accent">02 / INSTALL + SUBSCRIPTION</p>
-          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://..." --mode gfw</code></pre>
-        </div>
-        <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
-          <p class="font-mono text-xs font-semibold text-accent">03 / SAFE ROLLBACK</p>
-          <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.1"</code></pre>
-        </div>
-      </div>
 
-      <div class="mt-10 min-w-0 rounded-xl border-2 border-foreground bg-surface p-4 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-muted pb-4">
-          <span class="font-mono text-xs font-semibold text-foreground sm:text-sm">books/BOOK.md (::ILANG::v5.0::ENGINEERING_BOOK)</span>
-          <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
-            <a href={`${basePath}/books/BOOK.md`} class="text-accent underline underline-offset-4">Raw BOOK.md</a>
-            <a href={`${basePath}/skills/merlinv2ray/SKILL.md`} class="text-muted-foreground underline underline-offset-4 hover:text-foreground">SKILL.md</a>
-            <a href={`${basePath}/.well-known/agent-skills/index.json`} class="text-muted-foreground underline underline-offset-4 hover:text-foreground">index.json</a>
+        <!-- 5 Zenodo DOIs Checksum Audit Table -->
+        <div class="mt-8 rounded-xl border border-muted bg-surface p-5 sm:p-6">
+          <h2 class="text-lg font-bold text-foreground">
+            {lang === "zh" ? "2. Zenodo 永久归档记录与 PDF 原字节摘要核对表" : "2. Minted Zenodo DOIs & Verifiable Artifact Checksums"}
+          </h2>
+          <div class="mt-4 max-w-full overflow-x-auto">
+            <table class="w-full min-w-[520px] border-collapse text-left text-xs sm:text-sm">
+              <thead class="border-b border-muted bg-background font-mono text-xs text-muted-foreground">
+                <tr>
+                  <th class="px-4 py-3">{lang === "zh" ? "档案标识" : "Artifact"}</th>
+                  <th class="px-4 py-3">Zenodo DOI</th>
+                  <th class="px-4 py-3">Concept DOI</th>
+                  <th class="px-4 py-3">{lang === "zh" ? "公开文件 MD5 / 版本" : "File MD5 / Version"}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-muted font-mono text-xs">
+                <tr>
+                  <td class="px-4 py-3 font-semibold text-foreground">Software v1.0.2</td>
+                  <td class="px-4 py-3"><a href="https://doi.org/10.5281/zenodo.25312427" target="_blank" rel="noopener noreferrer" class="text-accent underline">10.5281/zenodo.25312427</a></td>
+                  <td class="px-4 py-3 text-muted-foreground">10.5281/zenodo.25312426</td>
+                  <td class="px-4 py-3 text-muted-foreground">Tag v1.0.2 (20 Cites edges)</td>
+                </tr>
+                {RESEARCH_REPORTS.map((r) => (
+                  <tr>
+                    <td class="px-4 py-3 font-semibold text-foreground">{r.reportNumber}</td>
+                    <td class="px-4 py-3"><a href={r.doiUrl} target="_blank" rel="noopener noreferrer" class="text-accent underline">{r.doi}</a></td>
+                    <td class="px-4 py-3 text-muted-foreground">{r.conceptDoi}</td>
+                    <td class="px-4 py-3 text-muted-foreground">md5:{r.pdfMd5} ({r.pdfBytes} B)</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-        <pre class="mt-4 max-h-[540px] overflow-auto rounded-lg bg-foreground p-4 font-mono text-xs leading-relaxed text-background sm:p-5"><code>{bookContent}</code></pre>
-      </div>
-    </Wrapper>
-  </section>
+
+        <!-- Canonical Protocol Source -->
+        <div class="mt-10 min-w-0 rounded-xl border border-muted bg-surface p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-muted pb-4">
+            <h2 class="font-mono text-xs font-semibold text-foreground sm:text-sm">
+              3. books/BOOK.md (::ILANG::v5.0::ENGINEERING_BOOK)
+            </h2>
+            <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
+              <a href={`${basePath}/books/BOOK.md`} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-4">Raw BOOK.md</a>
+              <a href={`${basePath}/skills/merlinv2ray/SKILL.md`} target="_blank" rel="noopener noreferrer" class="text-muted-foreground underline underline-offset-4 hover:text-foreground">SKILL.md</a>
+            </div>
+          </div>
+          <pre class="mt-4 max-h-[460px] overflow-auto rounded-lg bg-foreground p-4 font-mono text-xs leading-relaxed text-background sm:p-5"><code>{bookContent}</code></pre>
+        </div>
+      </Wrapper>
+    </section>
+  ) : (
+    <section class="py-16 lg:py-24">
+      <Wrapper>
+        <SectionTitle
+          tag="h1"
+          eyebrow="::ILANG::v5.0::ENGINEERING_BOOK · AGENT-NATIVE ROUTER DELIVERY"
+          title={lang === "zh" ? "一句话交给桌面 AI，自动连路由器 SSH 装妥。" : "One prompt to your desktop AI. Automated LAN SSH delivery."}
+        />
+        <p class="mt-4 max-w-3xl text-base text-muted-foreground">
+          {lang === "zh"
+            ? "你只需要选择意图（仅安装纯净插件、导入订阅启动透明代理、回退指定历史版本、或彻底卸载还原），机型架构识别、内核校验、SHA-256 验签与软件中心注册全部由工程书锁死自动完成。"
+            : "You choose only the intent (install clean plugin, import subscription, roll back version, or uninstall). SoC detection, kernel gate checks, SHA-256 verification, and SoftCenter registration are deterministically executed."}
+        </p>
+
+        <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
+            <p class="font-mono text-xs font-semibold text-accent">01 / INSTALL LATEST</p>
+            <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh</code></pre>
+          </div>
+          <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
+            <p class="font-mono text-xs font-semibold text-accent">02 / INSTALL + SUBSCRIPTION</p>
+            <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://..." --mode gfw</code></pre>
+          </div>
+          <div class="min-w-0 rounded-xl border border-muted bg-surface p-5">
+            <p class="font-mono text-xs font-semibold text-accent">03 / SAFE ROLLBACK</p>
+            <pre class="mt-3 overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-xs text-background"><code>curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.1"</code></pre>
+          </div>
+        </div>
+
+        <!-- Agent Discovery & MCP Endpoints Table -->
+        <div class="mt-8 rounded-xl border border-muted bg-surface p-5 sm:p-6">
+          <h2 class="text-base font-bold text-foreground">
+            {lang === "zh" ? "只读 Agent 检索接口与 MCP 服务入口（免登录公开访问）" : "Public Read-Only Agent Lookup APIs & Streamable HTTP MCP"}
+          </h2>
+          <div class="mt-3 grid grid-cols-1 gap-2 font-mono text-xs text-muted-foreground sm:grid-cols-2">
+            <div>MCP Server: <a href="/mcp" target="_blank" rel="noopener noreferrer" class="text-accent underline">https://merlinv2ray.com/mcp</a></div>
+            <div>OpenAPI 3.1: <a href="/openapi.json" target="_blank" rel="noopener noreferrer" class="text-accent underline">/openapi.json</a></div>
+            <div>Router Lookup: <a href="/api/agent/models?q=AX86U" target="_blank" rel="noopener noreferrer" class="text-accent underline">/api/agent/models?q=AX86U</a></div>
+            <div>Agent Search: <a href="/.well-known/search?q=7914" target="_blank" rel="noopener noreferrer" class="text-accent underline">/.well-known/search?q=7914</a></div>
+          </div>
+        </div>
+
+        <div class="mt-10 min-w-0 rounded-xl border-2 border-foreground bg-surface p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-muted pb-4">
+            <span class="font-mono text-xs font-semibold text-foreground sm:text-sm">books/BOOK.md (::ILANG::v5.0::ENGINEERING_BOOK)</span>
+            <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
+              <a href={`${basePath}/books/BOOK.md`} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-4">Raw BOOK.md</a>
+              <a href={`${basePath}/skills/merlinv2ray/SKILL.md`} target="_blank" rel="noopener noreferrer" class="text-muted-foreground underline underline-offset-4 hover:text-foreground">SKILL.md</a>
+              <a href={`${basePath}/.well-known/agent-skills/index.json`} target="_blank" rel="noopener noreferrer" class="text-muted-foreground underline underline-offset-4 hover:text-foreground">index.json</a>
+            </div>
+          </div>
+          <pre class="mt-4 max-h-[540px] overflow-auto rounded-lg bg-foreground p-4 font-mono text-xs leading-relaxed text-background sm:p-5"><code>{bookContent}</code></pre>
+        </div>
+      </Wrapper>
+    </section>
+  )}
 </BaseLayout>

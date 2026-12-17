@@ -1,0 +1,24 @@
+{
+  "protocol_version": "1.0",
+  "organization": {
+    "name": "MerlinV2Ray Project",
+    "domain": "merlinv2ray.com"
+  },
+  "agent": {
+    "protocols": [
+      {
+        "type": "mcp",
+        "endpoint": "https://merlinv2ray.com/mcp",
+        "description": "Public read-only MCP lookup for 67 router models, 7-platform v1.0.2 package checksums, and LAN SSH troubleshooting guides."
+      }
+    ]
+  },
+  "apis": [
+    {
+      "type": "openapi",
+      "url": "https://merlinv2ray.com/openapi.json",
+      "description": "Public unauthenticated read-only REST lookup API for router packages and field runbooks."
+    }
+  ],
+  "web": {}
+}

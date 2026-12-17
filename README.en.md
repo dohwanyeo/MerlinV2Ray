@@ -39,7 +39,7 @@
 
 Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
 
-**MerlinV2Ray (`v1.0.2`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.11 ~ 7.23 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
+**MerlinV2Ray (`v1.0.2`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.11 ~ 7.24 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
 
 ---
 
@@ -69,7 +69,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 > [!IMPORTANT]
 > **Two Router Prerequisites Before Installing**:
-> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.11 ~ 7.23 MiB` tarball plus backup snapshot headroom).
+> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.11 ~ 7.24 MiB` tarball plus backup snapshot headroom).
 > 2. For 1-line SSH or desktop AI installation, set **Administration -> System -> Enable SSH** to **`LAN Only`**. Prefer WebUI upload? Download your matching `.tar.gz` below and upload it directly in **Software Center -> Offline Install**.
 
 ---

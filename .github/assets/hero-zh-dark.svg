@@ -120,7 +120,7 @@
     <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.8" font-weight="500">
       <text x="20" y="64" fill="#79C0FF">$ curl -4fsSL https://merlinv2ray.com/sh | sh</text>
       <text x="20" y="92" fill="#3FB950">[OK]</text><text x="60" y="92" fill="#E6EDF3">Model GT-AX6000 (aarch64 / 4.19) -&gt; hnd_v8</text>
-      <text x="20" y="116" fill="#3FB950">[OK]</text><text x="60" y="116" fill="#E6EDF3">Verified SHA-256 (7.23 MiB, Xray v26.11.9)</text>
+      <text x="20" y="116" fill="#3FB950">[OK]</text><text x="60" y="116" fill="#E6EDF3">Verified SHA-256 (7.24 MiB, Xray v26.11.9)</text>
       <text x="20" y="140" fill="#3FB950">[OK]</text><text x="60" y="140" fill="#E6EDF3">Private /koolshare/merlinray/bin isolated</text>
       <text x="20" y="164" fill="#3FB950">[OK]</text><text x="60" y="164" fill="#E6EDF3">DNS tunnel 127.0.0.1:7914 &lt;- ChinaDNS-NG TCP</text>
       <text x="20" y="188" fill="#3FB950">[OK]</text><text x="60" y="188" fill="#E6EDF3">Dual-PID gate passed -&gt; dnsmasq &amp; ipset armed</text>

@@ -1,0 +1,25 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://merlinv2ray.com/api/",
+      "service-desc": [
+        {
+          "href": "https://merlinv2ray.com/openapi.json",
+          "type": "application/json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://merlinv2ray.com/llms.txt",
+          "type": "text/plain"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://merlinv2ray.com/api/health",
+          "type": "application/json"
+        }
+      ]
+    }
+  ]
+}

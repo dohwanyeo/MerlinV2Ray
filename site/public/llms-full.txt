@@ -1,22 +1,25 @@
 # MerlinV2Ray (v1.0.2)
 
-> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.11 to 7.23 MiB single-package tarballs (>= 15 MiB free /jffs advised).
+> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.11 to 7.24 MiB single-package tarballs (>= 15 MiB free /jffs advised).
 
 Updated: 2026-12-16
 
 ## Core Resources
 - [Chinese Portal](https://merlinv2ray.com/): Model matcher (67 router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup (https://merlinv2ray.com/index.md)
-- [English Portal](https://merlinv2ray.com/en/): English documentation, package matrix, and technical reports (https://merlinv2ray.com/en/index.md)
+- [English Portal](https://merlinv2ray.com/en/): English documentation, package matrix, and SSH field runbooks (https://merlinv2ray.com/en/index.md)
 - [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.2 for automated credential-safe LAN SSH delivery
-- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.2 (SHA-256: 0f10d19e15ad3c9245f31385385013909ceff5bda1156ebd805c792f40c80aee)
+- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.2 (SHA-256: 70e82991b817a1c25cc686c191b4acc3e9c8e9328f89e4c13fb383a0a4a92afc)
+- [Full Knowledge Bundle](https://merlinv2ray.com/llms-full.txt): Complete engineering specification and technical corpus
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
-- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest version and 7-platform SHA-256 checksums
+- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest v1.0.2 bytes, MiB sizes, and 7-platform SHA-256 checksums
+- [OpenAPI 3.1 Lookup Spec](https://merlinv2ray.com/openapi.json): Public read-only /api/agent/models, /api/agent/packages, and /api/agent/search endpoints
+- [MCP Server Card](https://merlinv2ray.com/.well-known/mcp/server-card.json): Streamable HTTP MCP lookup service (/mcp)
 
-## Systems Technical Reports (Zenodo DOIs, Author: Yeo, Dohwan)
-- [TR-2026-01: Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways](https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/): Zenodo DOI https://doi.org/10.5281/zenodo.25311961 | Markdown (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/index.md) | PDF (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf)
-- [TR-2026-02: Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models](https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/): Zenodo DOI https://doi.org/10.5281/zenodo.25311963 | Markdown (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/index.md) | PDF (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf)
-- [TR-2026-03: Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage](https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/): Zenodo DOI https://doi.org/10.5281/zenodo.25311966 | Markdown (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/index.md) | PDF (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf)
-- [TR-2026-04: VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways](https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/): Zenodo DOI https://doi.org/10.5281/zenodo.25311968 | Markdown (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/index.md) | PDF (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf)
+## Router Field Engineering Runbooks & Zenodo DOIs
+- [FG-2026-01: Field Runbook: Diagnosing Split-Horizon 7913/7914 Router DNS & Fail-Open Recovery](https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/): Router SSH runbook for TR-2026-01 (https://doi.org/10.5281/zenodo.25311961) | Markdown (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/index.md) | English PDF (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf)
+- [FG-2026-02: Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models](https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/): Router SSH runbook for TR-2026-02 (https://doi.org/10.5281/zenodo.25311963) | Markdown (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/index.md) | English PDF (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf)
+- [FG-2026-03: Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback](https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/): Router SSH runbook for TR-2026-03 (https://doi.org/10.5281/zenodo.25311966) | Markdown (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/index.md) | English PDF (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf)
+- [FG-2026-04: Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes](https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/): Router SSH runbook for TR-2026-04 (https://doi.org/10.5281/zenodo.25311968) | Markdown (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/index.md) | English PDF (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf)
 
 ## Related Ecosystem
 - [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
@@ -81,249 +84,126 @@ Updated: 2026-12-16
 ::ILANG::v5.0::ENGINEERING_BOOK
 
 
-## Technical Reports Full Text
+## Router SSH Field Runbooks
 
-# TR-2026-01: Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways
+# FG-2026-01: Field Runbook: Diagnosing Split-Horizon 7913/7914 Router DNS & Fail-Open Recovery
 
-- **Author**: Yeo, Dohwan (MerlinV2Ray Project)
-- **Published**: 2026-12-16 (Version 1.0.2)
-- **Zenodo DOI**: [10.5281/zenodo.25311961](https://doi.org/10.5281/zenodo.25311961) (Concept DOI: 10.5281/zenodo.25311960)
-- **PDF (17044 bytes, MD5 4ffb0fdc23640fc7214a9daf41ea43df)**: https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf
-- **License**: CC BY 4.0
+- **Target Release**: MerlinV2Ray v1.0.2
+- **Underlying Zenodo DOI**: [TR-2026-01 (10.5281/zenodo.25311961)](https://dohwanyeo.github.io/MerlinV2Ray/en/research/split-horizon-dns-tcp-tunnel/)
+- **English Original PDF**: https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/paper.pdf (17044 B, MD5 4ffb0fdc23640fc7214a9daf41ea43df)
 
-## Abstract
+When LAN devices experience poisoned overseas DNS answers or timeout after a firmware/plugin update, run the three deterministic SSH checks below to verify the local UDP 7913 to TCP 7914 DNS tunnel and automatic fail-open recovery.
 
-Consumer Linux gateways running transparent TCP redirection frequently suffer from forged UDP DNS replies and silent resolution blackholes when upstream DNS daemons exit or configuration schemas drift across firmware upgrades. This technical note specifies and evaluates the split-horizon DNS architecture implemented in MerlinV2Ray v1.0.2 for Asuswrt-Merlin and KoolCenter routers. Because ChinaDNS-NG v2023.10.28 rejects SOCKS5 upstream URIs in its address parser, MerlinV2Ray binds ChinaDNS-NG on 127.0.0.1:7913 (UDP) and forwards trusted queries over TCP (RFC 7766) to a local Xray dokodemo-door listener on 127.0.0.1:7914, which multiplexes DNS frames through the active encrypted outbound tunnel. To prevent upgrade-induced blackholes where legacy configurations lack port 7914 or dnsmasq retains no-resolv after a daemon crash, v1.0.2 introduces automatic schema migration, SHA-256 loaded-configuration reconciliation (mr_loaded_cfg_hash), and a two-minute cron watchdog that tears down no-resolv upon persistent failure to preserve direct LAN resolution.
+## Router SSH Diagnostic & Action Matrix
 
-**Keywords**: Split-Horizon DNS, DNS over TCP, RFC 7766, ChinaDNS-NG, Xray-core, Asuswrt-Merlin, Fail-Open Watchdog, Embedded Linux Gateway
-
-## 1. Problem Statement and Residential Gateway DNS Failure Modes
-
-Empirical censorship measurements show that unencrypted UDP DNS queries traversing residential ISPs are subject to in-path packet injection returning forged A and AAAA records within milliseconds (Jones et al., 2016; Al-Dujaily & Al-Musawi, 2026). On embedded home routers with 256 to 1024 MiB RAM, running full HTTPS recursive resolvers often introduces excessive memory pressure or TLS bootstrap circularity.
-
-A second, purely engineering failure class arises inside router proxy plugins themselves. First, passing an unsupported socks5:// URI to ChinaDNS-NG causes immediate exit-code-1 termination; if the control script ignores this exit and still writes no-resolv into dnsmasq, the entire LAN loses DNS resolution. Second, when upgrading from an earlier release whose xray.json lacked the local 127.0.0.1:7914 DNS tunnel inbound, preserving the old configuration leaves ChinaDNS-NG forwarding queries into a closed TCP socket while naive PID liveness checks falsely report a healthy system.
-
-## 2. Loopback TCP Tunnel Contract and Schema Reconciliation Invariants
-
-MerlinV2Ray v1.0.2 enforces four invariants before activating dnsmasq redirection. Invariant I1 (Schema Completeness): mr_verify_xray_schema validates that /koolshare/merlinray/xray.json defines tproxy-redir (port 3333), local-socks (port 23456), dns-tunnel (127.0.0.1:7914), and an explicit field routing rule binding inboundTag dns-tunnel to outboundTag proxy. Legacy v1.0.0 configurations containing only standard tags are automatically rebuilt from nodes.tsv during installation and before process launch; unrecognized hand-edited tags are preserved in xray.json.pre_v102.bak and startup aborts safely.
-
-Invariant I2 (Socket Readiness): When running ELF binaries, start_processes polls /proc/net/tcp and /proc/net/udp (with netstat fallback) to confirm TCP LISTEN state (0x0A) on ports 3333, 23456, and 7914 alongside UDP socket binding on port 7913 prior to touching dnsmasq.
-
-Invariant I3 (Loaded Hash Parity): Upon verified startup, the SHA-256 digest of xray.json is persisted in DBus key mr_loaded_cfg_hash and cleared on teardown. Subscription sync (mr_sub.sh) triggers a hot reload whenever mr_applied_hash differs from nodes.tsv OR mr_loaded_cfg_hash differs from the disk xray.json digest, eliminating stale-daemon drift even when the subscription payload itself is unchanged.
-
-Invariant I4 (Fail-Open Maintenance Separation): Data-plane teardown (flushing MERLINRAY NAT rules and removing dnsmasq no-resolv) is decoupled from maintenance cron registration. If a hot reload fails or a daemon crashes post-start, the two-minute watchdog (mr_config.sh watchdog) strips no-resolv and restarts dnsmasq to restore ISP DNS while retaining mr_sub_sync and mr_watchdog schedules for unattended self-healing.
-
-## 3. Verification Scope and Explicit Non-Claims
-
-What is verified: In CI Gate 3, all seven packaged architectures (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64) execute their real packaged ChinaDNS-NG and Xray ELF binaries under QEMU user-mode emulation against a local TCP/UDP DNS harness, resolving A queries sent to UDP 127.0.0.1:7913 across TCP 127.0.0.1:7914 to deterministic test record 192.0.2.111. In CI Gate 4, real published v1.0.0 and v1.0.1 release archives undergo live migration, delayed daemon crash, and cron recovery tests under BusyBox ash.
-
-What is not claimed: User-mode QEMU tests do not exercise proprietary Broadcom Runner/FlowCache, Qualcomm NSS, or MediaTek HWNAT kernel hardware offload paths, nor do they measure live cross-border ISP latency.
-
-## Table 1. Three-Mode DNS Delegation and Failure-Recovery Behavior in MerlinV2Ray v1.0.2
-
-| Mode | dnsmasq Policy | ChinaDNS-NG Policy (:7913) | Trusted Path (:7914) | Crash Fail-Safe |
-| --- | --- | --- | --- | --- |
-| gfw | Domain server=/.../127.0.0.1#7913 + ipset | -g gfwlist.txt -d chn -N | TCP -> Xray -> 8.8.8.8:53 | Non-listed domains stay on WAN DNS |
-| chn | no-resolv + server=127.0.0.1#7913 | -4 mr_chnroute -g gfwlist.txt -N | TCP -> Xray -> 8.8.8.8:53 | Watchdog strips no-resolv in <=2m |
-| global | no-resolv + server=127.0.0.1#7913 | -g gfwlist.txt -d gfw -N | TCP -> Xray -> 8.8.8.8:53 | Watchdog strips no-resolv in <=2m |
-
-## Defined Terms & Wikidata Grounding
-
-- **MR-TERM-DNS-TUNNEL (Local UDP-to-TCP Split-Horizon DNS Tunnel)** [Q8767](https://www.wikidata.org/entity/Q8767): A two-stage router loopback pipeline where dnsmasq delegates queries to ChinaDNS-NG on UDP 127.0.0.1:7913 and trusted queries traverse TCP 127.0.0.1:7914 into Xray dokodemo-door outbound routing.
-- **MR-TERM-NAT-REDIRECT (IPSet-Gated Transparent NAT TCP Redirection)** [Q11182](https://www.wikidata.org/entity/Q11182): Netfilter PREROUTING packet redirection steering non-whitelisted TCP destination addresses matched by mr_gfwlist or mr_chnroute sets into local port 3333.
-
-## Verified References
-
-1. Mockapetris, P.V. (1987). **Domain names - implementation and specification**. *RFC Editor*. https://doi.org/10.17487/RFC1035
-2. Dickinson, J., Dickinson, S., Bellis, R., Mankin, A., Wessels, D. (2016). **DNS Transport over TCP - Implementation Requirements**. *RFC Editor*. https://doi.org/10.17487/RFC7766
-3. Hu, Z., Zhu, L., Heidemann, J., Mankin, A., Wessels, D., Hoffman, P. (2016). **Specification for DNS over Transport Layer Security (TLS)**. *RFC Editor*. https://doi.org/10.17487/RFC7858
-4. Hoffman, P., McManus, P. (2018). **DNS Queries over HTTPS (DoH)**. *RFC Editor*. https://doi.org/10.17487/RFC8484
-5. Leech, M., Ganis, M., Lee, Y., Kuris, R., Koblas, D., Jones, L. (1996). **SOCKS Protocol Version 5**. *RFC Editor*. https://doi.org/10.17487/RFC1928
-6. Srisuresh, P., Egevang, K. (2001). **Traditional IP Network Address Translator (Traditional NAT)**. *RFC Editor*. https://doi.org/10.17487/RFC3022
-7. Jones, Ben, Feamster, Nick, Paxson, Vern, Weaver, Nicholas, Allman, Mark (2016). **Detecting DNS Root Manipulation**. *Lecture Notes in Computer Science*. https://doi.org/10.1007/978-3-319-30505-9_21
-8. Al-Dujaily, Ameer, Al-Musawi, Bahaa (2026). **Measuring network-level internet censorship: DNS and IP-based filtering across Iraqi residential ISPs**. *Computers & Security*. https://doi.org/10.1016/j.cose.2026.104956
-9. Sundaresan, Srikanth, de Donato, Walter, Feamster, Nick, Teixeira, Renata, Crawford, Sam, Pescapè, Antonio (2012). **Measuring home broadband performance**. *Communications of the ACM*. https://doi.org/10.1145/2366316.2366337
-10. Frolov, Sergey, Wustrow, Eric (2019). **The use of TLS in Censorship Circumvention**. *Proceedings 2019 Network and Distributed System Security Symposium*. https://doi.org/10.14722/ndss.2019.23511
-
----
-
-# TR-2026-02: Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models
-
-- **Author**: Yeo, Dohwan (MerlinV2Ray Project)
-- **Published**: 2026-12-16 (Version 1.0.2)
-- **Zenodo DOI**: [10.5281/zenodo.25311963](https://doi.org/10.5281/zenodo.25311963) (Concept DOI: 10.5281/zenodo.25311962)
-- **PDF (15542 bytes, MD5 66f973c9518dc11a77149882e252c904)**: https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf
-- **License**: CC BY 4.0
-
-## Abstract
-
-Router firmware distributions derived from Asuswrt-Merlin and KoolCenter span nearly fifteen years of Linux kernel and CPU userspace ABI evolution, ranging from Broadcom BCM4708/4709 boards stuck on Linux 2.6.36.4 (ARMv7) to MediaTek Filogic and Qualcomm IPQ5322 Wi-Fi 7 routers running Linux 5.4 (AArch64 and 32-bit ARMv7). Shipping a single Go runtime binary across these generations fails because Go 1.24+ removed compatibility with Linux 2.6.36 syscalls and VDSO structures, triggering immediate kernel-too-old aborts on RT-AC68U and RT-AC88U class devices. This report documents MerlinV2Ray's seven-package hardware matrix covering 67 cataloged entries (63 native ASUS models and 4 Netgear KoolCenter firmware ports), pairing Go 1.23 Xray-core v25.1.30 for arm with Go 1.27 Xray-core v26.11.9 for Linux 4.1 through 5.4 targets while maintaining 6.11 to 7.23 MiB offline tarball budgets.
-
-**Keywords**: Linux Kernel ABI, ARMv7, AArch64, Go Runtime Compatibility, Asuswrt-Merlin, KoolCenter, ELF Verification, FAIR Hardware Catalog
-
-## 1. Kernel Generation Boundaries and the Go 1.23 / Linux 2.6.36 Cliff
-
-First-generation ARMv7 Asuswrt-Merlin routers (BCM4708 and BCM4709, including RT-AC68U, RT-AC66U B1, RT-AC88U, RT-AC3100, RT-AC5300, and documented KoolCenter Netgear ports R6300V2, R6400, R7000, and R8000) remain anchored on Broadcom SDK6 with Linux kernel 2.6.36.4. Starting with Go 1.24, the standard Go runtime requires Linux kernel >= 3.2 (and >= 3.17 for unfallback getrandom assumptions), causing modern Xray builds to abort during runtime initialization before main() executes.
-
-Rather than abandoning legacy hardware or downgrading modern Wi-Fi 6/7 routers, MerlinV2Ray splits compilation deterministically in CI: arm packages compile Xray-core v25.1.30 under Go 1.23 (retaining full VLESS-XTLS-Reality, VMess, and Shadowsocks support on Linux 2.6.36), while hnd, hnd_v8, qca, mtk, ipq32, and ipq64 compile Xray-core v26.11.9 under Go 1.27.
-
-## 2. Userspace Bit-Width Disambiguation and SoftCenter Gate Contract
-
-Model names alone are insufficient when firmware variants run 32-bit userspace atop a 64-bit SoC. On Broadcom HND (RT-AC86U uses 32-bit armv7l userspace despite an ARMv8 CPU, whereas GT-AC5300, RT-AX88U, and GT-AX6000 run full 64-bit aarch64) and Qualcomm Wi-Fi 7 (TUF-BE3600 and RT-BE58U use 32-bit ipq32soft userspace on IPQ5018/5322, whereas RT-BE88U and GT-BE98 use 64-bit HND/IPQ64), installing a 64-bit ELF binary on 32-bit userspace fails with Exec format error.
-
-MerlinV2Ray combines two independent safeguards: (1) data/models.json catalogs all 67 entries following FAIR provenance principles (Wilkinson et al., 2016) with explicit firmwareVendor, soc, kernel, arch, and UI skin fields; and (2) both sh/install.sh and plugin/merlinray/install.sh query /koolshare/bin/sc-endpoint platform alongside uname -m and uname -r at runtime, rejecting mismatched tarballs prior to modifying /koolshare.
-
-## 3. JFFS Storage Budget, UPX Integrity, and Scope Limitations
-
-Legacy routers frequently expose only 16 to 32 MiB of free /jffs flash. Through dead-symbol stripping (-s -w) and verified UPX compression (tested via upx -t and full upx -d decompression followed by QEMU execution in CI Gate 3), all seven offline packages remain between 6.11 and 7.23 MiB. Because transactional upgrades temporarily stage a verified backup snapshot before replacing binaries, we recommend at least 15 MiB of free /jffs space (and install.sh dynamically computes effective reclaimable space from /koolshare/merlinray/bin before proceeding).
-
-Scope note: Official upstream Asuswrt-Merlin and stock ASUS firmware do not bundle KoolCenter skipd/softcenter; users on stock Merlin must either have the KoolCenter software center environment present (/koolshare and /usr/bin/skipd) or flash the corresponding KoolCenter Merlin-based build.
-
-## Table 1. Seven-Platform ELF ABI, Kernel Floor, Toolchain Pinning, and Archive Size Matrix
-
-| Package | ELF Machine | Kernel Floor | Xray / Go Runtime | .valid Tags | Archive Size |
-| --- | --- | --- | --- | --- | --- |
-| arm | ARM (32-bit EABI5) | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | arm384 arm | 6.11 MiB |
-| hnd | ARM (32-bit EABI5) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | hnd hnd_v7 | 7.23 MiB |
-| hnd_v8 | AArch64 (64-bit) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | hnd hnd_v8 | 6.99 MiB |
-| qca | ARM (32-bit EABI5) | Linux 4.4 | Xray v26.11.9 / Go 1.27 | qca | 7.23 MiB |
-| mtk | AArch64 (64-bit) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | mtk | 6.99 MiB |
-| ipq32 | ARM (32-bit EABI5) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | ipq32 | 7.23 MiB |
-| ipq64 | AArch64 (64-bit) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | ipq64 | 6.99 MiB |
-
-## Defined Terms & Wikidata Grounding
-
-- **MR-TERM-ELF-GATE (Split-Toolchain Kernel-Bounded ELF Packaging)** [Q1343830](https://www.wikidata.org/entity/Q1343830): Compiling arm (Linux 2.6.36) executables with Go 1.23 while compiling Linux >= 4.1 armv7l and aarch64 targets with Go 1.27, validated via readelf headers and QEMU syscall execution.
-- **MR-TERM-LINUX-USERSPACE (Asymmetric 64-Bit Kernel / 32-Bit Userspace Firmware Split)** [Q388](https://www.wikidata.org/entity/Q388): Hardware platforms such as Broadcom BCM4906/4908 and Qualcomm IPQ5018 where 64-bit ARMv8 Cortex-A53 cores execute either 32-bit armv7l userspace (hnd, ipq32) or 64-bit aarch64 userspace (hnd_v8, ipq64).
-
-## Verified References
-
-1. Wilkinson, Mark D., Dumontier, Michel, Aalbersberg, IJsbrand Jan, Appleton, Gabrielle, Axton, Myles, Baak, Arie (2016). **The FAIR Guiding Principles for scientific data management and stewardship**. *Scientific Data*. https://doi.org/10.1038/sdata.2016.18
-2. Lamb, Chris, Zacchiroli, Stefano (2022). **Reproducible Builds: Increasing the Integrity of Software Supply Chains**. *IEEE Software*. https://doi.org/10.1109/MS.2021.3073045
-3. Lu, Shuaibing, Pang, Jianmin, Pan, Yaomin, Tan, Jie, Dai, Tao (2015). **A MPI-Friendly Efficient Static Binary Translator Based on QEMU**. *2015 International Conference on Computer Science and Mechanical Automation (CSMA)*. https://doi.org/10.1109/csma.2015.14
-4. Eastlake, D., Hansen, T. (2011). **US Secure Hash Algorithms (SHA and SHA-based HMAC and HKDF)**. *RFC Editor*. https://doi.org/10.17487/RFC6234
-5. Rescorla, E. (2018). **The Transport Layer Security (TLS) Protocol Version 1.3**. *RFC Editor*. https://doi.org/10.17487/RFC8446
-6. Wilson, Greg, Bryan, Jennifer, Cranston, Karen, Kitzes, Justin, Nederbragt, Lex, Teal, Tracy K. (2017). **Good enough practices in scientific computing**. *PLOS Computational Biology*. https://doi.org/10.1371/journal.pcbi.1005510
-7. Sandve, Geir Kjetil, Nekrutenko, Anton, Taylor, James, Hovig, Eivind (2013). **Ten Simple Rules for Reproducible Computational Research**. *PLoS Computational Biology*. https://doi.org/10.1371/journal.pcbi.1003285
-8. Boettiger, Carl (2015). **An introduction to Docker for reproducible research**. *ACM SIGOPS Operating Systems Review*. https://doi.org/10.1145/2723872.2723882
-
----
-
-# TR-2026-03: Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage
-
-- **Author**: Yeo, Dohwan (MerlinV2Ray Project)
-- **Published**: 2026-12-16 (Version 1.0.2)
-- **Zenodo DOI**: [10.5281/zenodo.25311966](https://doi.org/10.5281/zenodo.25311966) (Concept DOI: 10.5281/zenodo.25311965)
-- **PDF (14478 bytes, MD5 7ae5b3454b0e074adaf8abdf934e132b)**: https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf
-- **License**: CC BY 4.0
-
-## Abstract
-
-Embedded router plugins written in POSIX shell commonly violate two foundational systems principles: they overwrite shared executables in /koolshare/bin (and terminate processes via global killall), and they perform non-atomic file replacements across tmpfs (/tmp) and flash (/jffs) without checking copy or rename exit codes. During an independent fault-injection audit of v1.0.1, simulating a backup copy failure followed by an installation failure revealed a severe state-machine flaw where the rollback handler fell into its fresh-install cleanup branch and deleted /koolshare/merlinray. This report formalizes the v1.0.2 transactional storage and process-isolation design, combining pre-mutation SHA-256 manifest verification, same-filesystem staging renames, /proc/<pid>/cmdline ownership checks, and non-destructive conflict detection.
-
-**Keywords**: Transactional Recovery, JFFS2 Flash Storage, Atomic Rename, Namespace Isolation, BusyBox Ash, Fault Injection, Rollback Safety
-
-## 1. Write-Ahead Snapshot Verification and Three-Branch Rollback
-
-Classical transaction recovery (Haerder & Reuter, 1983) requires undo logs to be durably written and verified before any in-place pages are mutated. Applying this principle to BusyBox ash on router flash, install.sh in v1.0.2 enumerates every existing file under /koolshare/merlinray plus owned scripts and UI assets, copies each file into BACKUP_DIR, verifies source-to-backup SHA-256 equality, and records the digest in manifest.tsv BEFORE stopping running daemons or modifying /koolshare.
-
-If any backup step fails, abort_pre_mutation terminates immediately with zero changes to running processes or flash files. Once mutation begins, rollback_and_fail strictly partitions recovery into three branches: (A) fresh installation (HAD_PREV_INSTALL=0), where partial files are removed; (B) verified upgrade (HAD_PREV_INSTALL=1 and BACKUP_VERIFIED=1), where backup contents are first staged into /koolshare/.merlinray_restore.$$ on the same filesystem and verified against manifest.tsv prior to atomic directory replacement; and (C) unverified state, where destructive rm -rf is strictly forbidden and emergency snapshots are retained.
-
-## 2. Same-Filesystem Subscription Commits and Least-Common-Mechanism Isolation
-
-Following Saltzer and Schroeder's least-common-mechanism principle (1975), MerlinV2Ray places all executables under /koolshare/merlinray/bin/{xray,chinadns-ng} and tracks processes via PID files cross-checked against /proc/<pid>/cmdline. Even when migrating from legacy v1.0.0 (which lacked PID files and placed binaries in /koolshare/bin), v1.0.2 never invokes the legacy v1.0.0 mr_config.sh stop script; instead, pause_previous_merlinray_daemons scans /proc/<pid>/cmdline strictly for /koolshare/merlinray/ paths, leaving foreign /koolshare/bin/xray daemons untouched.
-
-Similarly, mr_sub.sh stages candidate .nodes.tsv.new.$$ and .xray.json.new.$$ inside /koolshare/merlinray rather than /tmp, ensuring mv executes an intra-filesystem rename(2) and verifying post-commit SHA-256 digests before updating DBus metadata.
-
-## 3. Verification Scope and Non-Claims
-
-All eleven fault-injection scenarios in Table 1 are executed automatically on every commit in CI Gate 4 inside an isolated Linux mount namespace under BusyBox ash, downloading the exact SHA-256-verified v1.0.0 and v1.0.1 release tarballs from GitHub Releases.
-
-Non-claim: While intra-directory rename(2) is atomic at the Linux VFS layer, abrupt physical power loss during raw NAND/NOR JFFS2 garbage-collection erase blocks remains governed by the underlying kernel MTD driver.
-
-## Table 1. Fault-Injection Matrix and Verified Transactional Outcomes in MerlinV2Ray v1.0.2
-
-| Injected Fault | Trigger Stage | v1.0.2 Invariant Enforced | Verified Post-Fault State |
+| Field Check | Router SSH Command | Healthy Output | Symptom & Immediate Fix |
 | --- | --- | --- | --- |
-| Backup cp failure | Pre-install backup | Abort while BACKUP_VERIFIED=0 | Exit 1; old daemons & nodes.tsv untouched |
-| Binary fail on upgrade | Post-copy start | Staged restore from verified manifest | Exit 1; prior version & daemons restored |
-| Partial mv fail in sync | Subscription commit | Same-FS staging + SHA-256 commit check | Exit 1; prior nodes.tsv, xray.json & DBus kept |
-| Reload fail on IP change | Hot reload | Decouple dataplane teardown from cron | Exit 1; no-resolv cleared; cron heals next tick |
-| Foreign /koolshare/bin/xray | v1.0.0 -> v1.0.2 | /proc/<pid>/cmdline path ownership | Foreign PID alive; shared binaries byte-intact |
+| 1. One-Line Health Gate | curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor | DISK_CFG_HAS_7914=1, LOADED_CFG_MATCH=1, PORTS_LISTENING=1, HEALTHY=1 | If HAS_7914=0, run /bin/sh /koolshare/scripts/mr_sub.sh sync to rebuild config |
+| 2. Kernel Socket Table | grep -E ':0D05|:1EEF|:5BA0' /proc/net/tcp | State column 0A (LISTEN) for ports 3333 (0D05), 7914 (1EEF), and 23456 (5BA0) | Missing 1EEF indicates stale config; run mr_config.sh restart |
+| 3. Local DNS Query Test | nslookup example.com 127.0.0.1 | Returns valid A/AAAA records without timeout | If upstream node is dead, run mr_config.sh stop to restore ISP DNS immediately |
+| 4. Watchdog Cron Check | cru l | grep -E 'mr_watchdog|mr_sub_sync' | Shows */2 * * * * mr_watchdog and scheduled mr_sub_sync | Re-run mr_config.sh start to re-register cron self-healing hooks |
 
-## Defined Terms & Wikidata Grounding
+## Step 1: Catching Stale-Daemon Drift Beyond Naive PID Checks
 
-- **MR-TERM-TX-ROLLBACK (Pre-Mutation Manifest-Verified Staged Rollback)** [Q620558](https://www.wikidata.org/entity/Q620558): A three-branch installer transaction that hashes every existing file into manifest.tsv before pausing daemons, stages rollback directories on the target filesystem, and forbids rm -rf on unverified backups.
-- **MR-TERM-IPTABLES-ISOLATION (Non-Destructive Netfilter Chain Coexistence)** [Q284612](https://www.wikidata.org/entity/Q284612): Isolating all transparent proxy rules inside a dedicated MERLINRAY NAT chain and refusing startup when foreign chains occupy PREROUTING without invoking third-party stop scripts.
+Checking only whether an xray PID exists misses the classic failure where a long-running process still holds an older configuration lacking the local 127.0.0.1:7914 DNS inbound. MerlinV2Ray v1.0.2 records the SHA-256 hash of /koolshare/merlinray/xray.json into skipd key mr_loaded_cfg_hash on every verified launch.
 
-## Verified References
+Running the --doctor command cross-checks disk schema completeness, loaded-hash parity, and hexadecimal socket states in /proc/net/tcp and /proc/net/udp before reporting HEALTHY=1.
 
-1. Haerder, Theo, Reuter, Andreas (1983). **Principles of transaction-oriented database recovery**. *ACM Computing Surveys*. https://doi.org/10.1145/289.291
-2. Saltzer, J.H., Schroeder, M.D. (1975). **The protection of information in computer systems**. *Proceedings of the IEEE*. https://doi.org/10.1109/PROC.1975.9939
-3. Eastlake, D., Hansen, T. (2011). **US Secure Hash Algorithms (SHA and SHA-based HMAC and HKDF)**. *RFC Editor*. https://doi.org/10.17487/RFC6234
-4. Lamb, Chris, Zacchiroli, Stefano (2022). **Reproducible Builds: Increasing the Integrity of Software Supply Chains**. *IEEE Software*. https://doi.org/10.1109/MS.2021.3073045
-5. Wilson, Greg, Bryan, Jennifer, Cranston, Karen, Kitzes, Justin, Nederbragt, Lex, Teal, Tracy K. (2017). **Good enough practices in scientific computing**. *PLOS Computational Biology*. https://doi.org/10.1371/journal.pcbi.1005510
-6. Sandve, Geir Kjetil, Nekrutenko, Anton, Taylor, James, Hovig, Eivind (2013). **Ten Simple Rules for Reproducible Computational Research**. *PLoS Computational Biology*. https://doi.org/10.1371/journal.pcbi.1003285
-7. Boettiger, Carl (2015). **An introduction to Docker for reproducible research**. *ACM SIGOPS Operating Systems Review*. https://doi.org/10.1145/2723872.2723882
-8. Sundaresan, Srikanth, de Donato, Walter, Feamster, Nick, Teixeira, Renata, Crawford, Sam, Pescapè, Antonio (2012). **Measuring home broadband performance**. *Communications of the ACM*. https://doi.org/10.1145/2366316.2366337
+## Step 2: How the 2-Minute Fail-Open Watchdog Protects Household LAN DNS
+
+A home gateway must never leave family devices offline when an overseas proxy node drops. Whenever mr_watchdog detects a dead owned PID or missing listening socket on its two-minute schedule, it attempts one preflight-validated restart.
+
+If that restart fails, data-plane teardown removes /jffs/configs/dnsmasq.d/merlinray.conf (stripping no-resolv) and restarts dnsmasq to restore normal ISP resolution while keeping mr_sub_sync active for unattended recovery.
 
 ---
 
-# TR-2026-04: VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways
+# FG-2026-02: Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models
 
-- **Author**: Yeo, Dohwan (MerlinV2Ray Project)
-- **Published**: 2026-12-16 (Version 1.0.2)
-- **Zenodo DOI**: [10.5281/zenodo.25311968](https://doi.org/10.5281/zenodo.25311968) (Concept DOI: 10.5281/zenodo.25311967)
-- **PDF (14247 bytes, MD5 061c2fd73b2abc77a4b8f3de19c238cb)**: https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf
-- **License**: CC BY 4.0
+- **Target Release**: MerlinV2Ray v1.0.2
+- **Underlying Zenodo DOI**: [TR-2026-02 (10.5281/zenodo.25311963)](https://dohwanyeo.github.io/MerlinV2Ray/en/research/kernel-abi-hardware-compatibility-matrix/)
+- **English Original PDF**: https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf (15542 B, MD5 66f973c9518dc11a77149882e252c904)
 
-## Abstract
+Routers sharing a 64-bit ARMv8 SoC often run 32-bit userspace depending on the firmware SDK (for example RT-AC86U uses hnd 32-bit while GT-AX6000 uses hnd_v8 64-bit), and Linux 2.6.36 boards require the Go 1.23 arm build. Verify your exact target in seconds below.
 
-Modern active probing and passive TLS fingerprinting distinguish naive proxy handshakes from standard browser traffic by inspecting ClientHello cipher suites, extension ordering, and ALPN negotiation (Frolov & Wustrow, 2019). While Xray-core implements VLESS-XTLS-Reality with uTLS browser mimicry, consumer router plugins often fail to parse Reality URI parameters (pbk, sid, spx, fp, flow) cleanly in minimal BusyBox environments or ship hidden telemetry and commercial ad injections inside router admin panels. This report details MerlinV2Ray's zero-dependency POSIX awk multi-protocol parser (supporting VLESS Reality/TLS, VMess WS/gRPC/TLS, and Shadowsocks Base64 subscriptions) and evaluates a five-gate pre-release CI pipeline combining static contract checks, QEMU cross-architecture execution, BusyBox ash fault injection, and structural DOM/telemetry audits.
+## Router SSH Diagnostic & Action Matrix
 
-**Keywords**: TLS 1.3, VLESS Reality, uTLS Fingerprinting, QEMU User-Mode, Reproducible CI Gates, Zero Telemetry, POSIX Awk Parser
-
-## 1. Zero-Dependency POSIX Awk Multi-Protocol URI Translation
-
-Router userlands strip Python, Perl, Node.js, and jq to conserve flash, offering only BusyBox ash, sed, and awk. MerlinV2Ray implements a self-contained RFC 3986 percent-decoder, URL-safe Base64 normalizer, and JSON string escaper in POSIX awk inside mr_sub.sh. It translates vless:// URIs (mapping security=reality, pbk, sid, spx, fp=chrome, flow=xtls-rprx-vision, and transport settings for tcp, ws, grpc, xhttp/splithttp, and httpupgrade), Base64-encoded vmess:// JSON objects, and both SIP002 and legacy Base64 ss:// URIs into tab-separated records (nodes.tsv).
-
-Every candidate configuration generated from nodes.tsv must pass xray run -test -c and mr_verify_xray_schema before replacing the active xray.json, ensuring malformed subscription entries or truncated Reality public keys cannot corrupt a working gateway.
-
-## 2. Five-Gate Software Verification Without Physical Router Testbeds
-
-Testing router firmware plugins solely by manual inspection risks shipping subtle regressions across CPU architectures or upgrade paths. By combining reproducible container environments (Boettiger, 2015; Lamb & Zacchiroli, 2022) with QEMU user-mode syscall translation, MerlinV2Ray executes five deterministic verification gates on every push and tagged release (summarized in Table 1).
-
-Crucially, Gate 5 also enforces zero remote telemetry inside Module_merlinray.asp: every <script> block is scanned to guarantee zero external http:// or https:// calls, eliminating the remote Gist ad-injection vector prevalent in legacy router proxy packages.
-
-## 3. Verification Scope and Non-Claims
-
-What is verified: Deterministic parsing of VLESS-Reality, VMess-WS-TLS, and Shadowsocks URIs validated by real ARM/AArch64 Xray binaries; live loopback UDP-to-TCP DNS forwarding; historical v1.0.0 and v1.0.1 migration safety; and zero external JavaScript network requests in the router admin panel.
-
-What is not claimed: Client-side uTLS fingerprint mimicry reduces passive ClientHello distinguishability (Frolov & Wustrow, 2019) but does not guarantee immunity against volumetric traffic-analysis classifiers or IP-level endpoint blocking.
-
-## Table 1. Five-Gate Pre-Release CI Verification Architecture for MerlinV2Ray v1.0.2
-
-| Gate | Execution Layer | Target Artifacts | Hard Failure Condition |
+| Archive Filename | Userspace ABI & Kernel | v1.0.2 Size (Exact Bytes) | Representative Models |
 | --- | --- | --- | --- |
-| Gate 1 | Python Static + Tarball Inspector | 7 .tar.gz archives, install.sh, .valid | CRLF bytes, size >=10 MiB, bad .valid tag, missing sentinel |
-| Gate 2 | AST / Token Symmetry Checker | mr_config.sh, install.sh, uninstall.sh | Asymmetric NAT/ipset/cron hooks, killall, /koolshare/bin touch |
-| Gate 3 | QEMU User-Static + Python DNS | Packaged ARM & AArch64 xray + chinadns-ng | ABI mismatch, Go kernel mismatch, failed 7913->7914 DNS query |
-| Gate 4 | Linux unshare + BusyBox ash | Real v1.0.0/v1.0.1 tarballs -> v1.0.2 | Any of 11 fault injections or migrations leaving bad state |
-| Gate 5 | DOM / XML / Hygiene Auditor | Module_merlinray.asp, SVGs, docs, site | External JS URLs, secrets, malformed SVG, forbidden punctuation |
+| merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.24 MiB (7,586,554 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-BE88U, GT-BE98 |
+| merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.13 MiB (7,478,385 B) | RT-AC86U, TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-BE58U |
+| merlinray_mtk.tar.gz | aarch64 (64-bit) · Linux 5.4 | 7.24 MiB (7,586,544 B) | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 |
+| merlinray_ipq64.tar.gz | aarch64 (64-bit) · Linux 5.4 Wi-Fi 7 | 7.24 MiB (7,586,554 B) | TUF-BE6500 |
+| merlinray_ipq32.tar.gz | armv7l (32-bit) · Linux 5.4 Wi-Fi 7 | 7.13 MiB (7,478,384 B) | ZenWiFi BD4 |
+| merlinray_qca.tar.gz | armv7l (32-bit) · Linux 4.4 | 7.13 MiB (7,478,382 B) | RT-AX89X |
+| merlinray_arm.tar.gz | armv7l (32-bit) · Linux 2.6.36 (Go 1.23) | 6.11 MiB (6,409,264 B) | RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000 |
 
-## Defined Terms & Wikidata Grounding
+## Step 1: Three-Command Router SSH Hardware & Userspace Check
 
-- **MR-TERM-UTLS-REALITY (uTLS Browser-Mimicked VLESS-Reality Outbound)** [Q206494](https://www.wikidata.org/entity/Q206494): A TLS 1.3 transport configuration using Chrome uTLS ClientHello fingerprinting, Curve25519 public-key authentication (pbk/sid), and xtls-rprx-vision flow control without exposing a static server certificate.
-- **MR-TERM-QEMU-GATE (Cross-Architecture QEMU User-Mode Binary & Loopback Gate)** [Q624699](https://www.wikidata.org/entity/Q624699): Pre-release CI verification executing packaged ARMv7 and AArch64 ELF binaries via qemu-arm-static and qemu-aarch64-static across real Xray protocol tests and live UDP-to-TCP DNS queries.
+Run uname -m && uname -r && nvram get productid over router SSH. An aarch64 output maps to 64-bit tarballs (hnd_v8, mtk, ipq64); armv7l with kernel 2.6.36.4 maps exclusively to merlinray_arm.tar.gz; armv7l with kernel 4.1 or 4.19 maps to merlinray_hnd.tar.gz.
 
-## Verified References
+Alternatively, run curl -4fsSL https://merlinv2ray.com/sh | sh to let the installer query sc-endpoint, uname, and version.json SHA-256 digests automatically.
 
-1. Frolov, Sergey, Wustrow, Eric (2019). **The use of TLS in Censorship Circumvention**. *Proceedings 2019 Network and Distributed System Security Symposium*. https://doi.org/10.14722/ndss.2019.23511
-2. Rescorla, E. (2018). **The Transport Layer Security (TLS) Protocol Version 1.3**. *RFC Editor*. https://doi.org/10.17487/RFC8446
-3. Srisuresh, P., Egevang, K. (2001). **Traditional IP Network Address Translator (Traditional NAT)**. *RFC Editor*. https://doi.org/10.17487/RFC3022
-4. Leech, M., Ganis, M., Lee, Y., Kuris, R., Koblas, D., Jones, L. (1996). **SOCKS Protocol Version 5**. *RFC Editor*. https://doi.org/10.17487/RFC1928
-5. Dickinson, J., Dickinson, S., Bellis, R., Mankin, A., Wessels, D. (2016). **DNS Transport over TCP - Implementation Requirements**. *RFC Editor*. https://doi.org/10.17487/RFC7766
-6. Lu, Shuaibing, Pang, Jianmin, Pan, Yaomin, Tan, Jie, Dai, Tao (2015). **A MPI-Friendly Efficient Static Binary Translator Based on QEMU**. *2015 International Conference on Computer Science and Mechanical Automation (CSMA)*. https://doi.org/10.1109/csma.2015.14
-7. Boettiger, Carl (2015). **An introduction to Docker for reproducible research**. *ACM SIGOPS Operating Systems Review*. https://doi.org/10.1145/2723872.2723882
-8. Lamb, Chris, Zacchiroli, Stefano (2022). **Reproducible Builds: Increasing the Integrity of Software Supply Chains**. *IEEE Software*. https://doi.org/10.1109/MS.2021.3073045
-9. Wilkinson, Mark D., Dumontier, Michel, Aalbersberg, IJsbrand Jan, Appleton, Gabrielle, Axton, Myles, Baak, Arie (2016). **The FAIR Guiding Principles for scientific data management and stewardship**. *Scientific Data*. https://doi.org/10.1038/sdata.2016.18
+## Step 2: Avoiding the RT-AC86U 32-Bit Userspace & RT-AC68U Kernel Traps
+
+RT-AC86U ships a 64-bit BCM4906 CPU paired with a 32-bit armv7l userspace firmware build, so manual WebUI uploads must use merlinray_hnd.tar.gz (7.13 MiB). Uploading a 64-bit archive is safely blocked before touching /koolshare.
+
+Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.11 MiB, Go 1.23 Xray v25.1.30).
+
+---
+
+# FG-2026-03: Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback
+
+- **Target Release**: MerlinV2Ray v1.0.2
+- **Underlying Zenodo DOI**: [TR-2026-03 (10.5281/zenodo.25311966)](https://dohwanyeo.github.io/MerlinV2Ray/en/research/transactional-jffs-upgrade-isolation/)
+- **English Original PDF**: https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf (14478 B, MD5 7ae5b3454b0e074adaf8abdf934e132b)
+
+Older routers often expose only 32 to 64 MiB of /jffs flash. Because MerlinV2Ray v1.0.2 creates a SHA-256 verified backup snapshot prior to mutating files, confirming 15 MiB of effective headroom guarantees clean rollback even on interrupted writes.
+
+## Router SSH Diagnostic & Action Matrix
+
+| Operation | Router SSH Command | Pass Criterion | Operational Note |
+| --- | --- | --- | --- |
+| Check JFFS Headroom | df -Pk /jffs && du -sk /koolshare/merlinray/bin 2>/dev/null | Free KB + reclaimable merlinray/bin >= 15360 KB (15 MiB) | Remove unused bulky SoftCenter plugins first if /jffs is full |
+| Verify Binary Isolation | ls -la /koolshare/merlinray/bin /koolshare/bin/xray 2>/dev/null | MerlinV2Ray binaries stay inside /koolshare/merlinray/bin only | Lifecycle checks /proc/<pid>/cmdline; zero killall usage |
+| Config-Safe Rollback | curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback 1.0.1 | Prints HEALTHY=1 while preserving nodes.tsv and settings | Fetches immutable tagged release archive with SHA-256 check |
+| Clean Uninstall | curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --uninstall | Flushes MERLINRAY chains, restores ISP DNS, leaves peers intact | Symmetric teardown verified by CI Gate 2 & Gate 4 |
+
+## Step 1: Reclaiming JFFS Space Safely Before Installation
+
+If /jffs shows less than 15 MiB free, run du -sh /jffs/* /koolshare/* | sort -h over SSH. Stale rotated syslog files or leftover .tar.gz archives from older manual uploads are the most common culprits.
+
+You do not need to uninstall an existing MerlinV2Ray release before upgrading: install.sh automatically accounts for reclaimable /koolshare/merlinray/bin blocks and stages a SHA-256 manifest.tsv backup before mutating any file.
+
+## Step 2: Auditing Zero-Interference Coexistence on Multi-Plugin Routers
+
+On routers running other utilities that place binaries in /koolshare/bin, inspect ps w | grep xray before and after restarting MerlinV2Ray. Because process control matches /proc/<pid>/cmdline strictly against /koolshare/merlinray/bin/, foreign PIDs and shared binaries remain completely untouched.
+
+---
+
+# FG-2026-04: Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes
+
+- **Target Release**: MerlinV2Ray v1.0.2
+- **Underlying Zenodo DOI**: [TR-2026-04 (10.5281/zenodo.25311968)](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/)
+- **English Original PDF**: https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf (14247 B, MD5 061c2fd73b2abc77a4b8f3de19c238cb)
+
+MerlinV2Ray parses Base64 subscriptions and vless://, vmess://, and ss:// URIs with a zero-dependency POSIX awk pipeline and validates every candidate config via xray run -test before atomic commit, keeping your live tunnel intact if an upstream feed returns malformed data.
+
+## Router SSH Diagnostic & Action Matrix
+
+| Routing Mode | CLI Flag | Traffic & DNS Behavior | Recommended Household Scenario |
+| --- | --- | --- | --- |
+| GFWList On-Demand | --mode gfw | Only domains matching gfwlist resolve via 7914 TCP tunnel and enter ipset proxy | Best default for home LANs: domestic apps stay 100% direct at full ISP speed |
+| Mainland Bypass | --mode chn | All non-RFC1918 TCP traffic outside chnroute mainland CIDR blocks routes via Xray | Ideal for developers and teams accessing thousands of long-tail global domains |
+| Global Proxy | --mode global | All LAN TCP and DNS (except private subnets and proxy server IP) route through Xray | Short-term testing or region-locked media verification |
+
+## Step 1: Onboarding Managed Base64 Feeds or Self-Hosted VLESS Reality URIs
+
+Paste either a standard Base64 subscription URL (such as Just My Socks VLESS Reality feeds with automatic IP rotation) or single vless://, vmess://, and ss:// URIs generated by v2ray.now into the MerlinV2Ray panel, or pass --sub over SSH.
+
+The built-in awk parser maps security=reality, pbk, sid, sni, flow, and uTLS fp parameters (defaulting cleanly to chrome) without manual JSON editing.
+
+## Step 2: Inspecting Atomic Preflight & Dual-Path Connectivity Probes
+
+Whenever a subscription feed returns truncated data or an invalid public key, /koolshare/merlinray/bin/xray run -test -c rejects the staged .xray_new.$$.json candidate on the same filesystem and leaves your active tunnel running.
+
+Run /bin/sh /koolshare/scripts/mr_status.sh probe check_net over SSH at any time to verify owned daemon PIDs alongside live domestic-direct and proxied HTTP 204 connectivity.
