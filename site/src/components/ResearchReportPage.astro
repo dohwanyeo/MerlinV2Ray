@@ -27,21 +27,56 @@ const archiveIndexUrl = isPages
   : `${siteOrigin}${langPrefix}/research/`;
 const archiveIndexHref = isPages ? `${langPrefix}/` : `${langPrefix}/research/`;
 
-const pageTitle =
-  lang === "zh"
-    ? `${report.reportNumber}: ${report.titleZh} | MerlinV2Ray 技术报告`
-    : `${report.reportNumber}: ${report.titleEn} | MerlinV2Ray Technical Report`;
-const pageDesc =
-  lang === "zh"
-    ? report.abstractZh.slice(0, 155)
-    : report.abstractEn.slice(0, 155);
+const SEO_REPORT_META: Record<
+  string,
+  { titleZh: string; titleEn: string; descZh: string; descEn: string }
+> = {
+  "split-horizon-dns-tcp-tunnel": {
+    titleZh: "TR-2026-01: 嵌入式网关分域防污染 DNS 与本地 TCP 隧道架构 | MerlinV2Ray",
+    titleEn: "TR-2026-01: Split-Horizon Router DNS over TCP Tunnel | MerlinV2Ray",
+    descZh: "解析 MerlinV2Ray v1.0.2 在华硕梅林网关上基于 UDP 7913 转 TCP 7914 代理隧道的分域防污染 DNS 架构、配置摘要对账与 2 分钟巡检回退机制。",
+    descEn: "Split-horizon anti-poisoning DNS architecture over UDP 7913 to TCP 7914 Xray tunnels on Asuswrt-Merlin routers with hash parity and fail-open watchdog.",
+  },
+  "kernel-abi-hardware-compatibility-matrix": {
+    titleZh: "TR-2026-02: 67 款梅林路由器跨代内核与 ELF ABI 兼容矩阵 | MerlinV2Ray",
+    titleEn: "TR-2026-02: 67-Router Linux Kernel & ELF ABI Matrix | MerlinV2Ray",
+    descZh: "建立覆盖 7 大架构、67 款华硕梅林与改版固件路由器的跨代内核兼容矩阵，解析 Linux 2.6.36 Go 1.23 与 Linux 5.4 Go 1.27 双工具链封装边界。",
+    descEn: "Multi-architecture ELF ABI and Linux 2.6.36 to 5.4 kernel compatibility matrix across 7 packages and 67 Asuswrt-Merlin and KoolCenter router models.",
+  },
+  "transactional-jffs-upgrade-isolation": {
+    titleZh: "TR-2026-03: 路由器 JFFS2 闪存事务升级、私有隔离与安全回滚 | MerlinV2Ray",
+    titleEn: "TR-2026-03: Transactional JFFS2 Upgrade & Isolation | MerlinV2Ray",
+    descZh: "形式化定义梅林路由器 JFFS2 闪存上的预写式 SHA-256 清单核验、同分区原子暂存回滚与 /koolshare/merlinray/bin 私有命名空间共存隔离机制。",
+    descEn: "Transactional JFFS2 router upgrades with pre-mutation SHA-256 manifest checks, same-filesystem staged rollback, and private binary/PID isolation.",
+  },
+  "reality-tls-transparent-gateway-verification": {
+    titleZh: "TR-2026-04: 透明网关 VLESS Reality 指纹伪装与五道门禁验证 | MerlinV2Ray",
+    titleEn: "TR-2026-04: VLESS Reality & 5-Gate QEMU Verification | MerlinV2Ray",
+    descZh: "拆解零依赖纯 POSIX awk 多协议订阅解析器、VLESS-XTLS-Reality uTLS 客户端握手映射，以及无物理真机下的五道 QEMU/BusyBox 自动化门禁。",
+    descEn: "Zero-dependency POSIX awk VLESS-Reality parser and five-gate pre-release CI verification using QEMU user-mode DNS loopbacks and BusyBox fault injection.",
+  },
+};
+
+const seoEntry = SEO_REPORT_META[report.slug];
+const pageTitle = seoEntry
+  ? lang === "zh"
+    ? seoEntry.titleZh
+    : seoEntry.titleEn
+  : lang === "zh"
+    ? `${report.reportNumber}: ${report.titleZh}`
+    : `${report.reportNumber}: ${report.titleEn}`;
+const pageDesc = seoEntry
+  ? lang === "zh"
+    ? seoEntry.descZh
+    : seoEntry.descEn
+  : (lang === "zh" ? report.abstractZh : report.abstractEn).slice(0, 150);
 
 const citedRefs = getCitedReferences(report);
 const apaText = formatApaCitation(report);
 const bibtexText = formatBibtexCitation(report);
 
 const scholarMeta = {
-  title: report.titleEn,
+  title: lang === "zh" ? report.titleZh : report.titleEn,
   reportNumber: report.reportNumber,
   doi: report.doi,
   pdfUrl,
@@ -90,9 +125,11 @@ const jsonLdBlocks = [
       {
         "@type": "Person",
         name: "Yeo, Dohwan",
+        url: "https://github.com/dohwanyeo",
         affiliation: {
           "@type": "Organization",
           name: "MerlinV2Ray Project",
+          url: "https://merlinv2ray.com/",
         },
       },
     ],

@@ -15,6 +15,7 @@ interface Props {
   title: string;
   description: string;
   pathSuffix?: string;
+  canonicalPathSuffix?: string;
   noindex?: boolean;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   jsonLdBlocks?: Record<string, unknown>[];
@@ -26,6 +27,7 @@ const {
   title,
   description,
   pathSuffix = "",
+  canonicalPathSuffix,
   noindex = false,
   jsonLd,
   jsonLdBlocks,
@@ -37,9 +39,11 @@ const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
 const siteOrigin = isPages ? "https://dohwanyeo.github.io" : "https://merlinv2ray.com";
 const basePath = isPages ? "/MerlinV2Ray" : "";
 
-const zhUrl = `${siteOrigin}${basePath}/${pathSuffix}`;
-const enUrl = `${siteOrigin}${basePath}/en/${pathSuffix}`;
+const effPath = canonicalPathSuffix !== undefined ? canonicalPathSuffix : pathSuffix;
+const zhUrl = `${siteOrigin}${basePath}/${effPath}`;
+const enUrl = `${siteOrigin}${basePath}/en/${effPath}`;
 const canonicalUrl = lang === "zh" ? zhUrl : enUrl;
+const selfUrl = lang === "zh" ? `${siteOrigin}${basePath}/${pathSuffix}` : `${siteOrigin}${basePath}/en/${pathSuffix}`;
 const ogImage = `${siteOrigin}${basePath}/og.png`;
 
 const homeHref = lang === "zh" ? `${basePath}/` : `${basePath}/en/`;
@@ -64,7 +68,7 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="x-default" href={zhUrl} />
     <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
-    <link rel="alternate" type="text/markdown" href={`${canonicalUrl}index.md`} />
+    <link rel="alternate" type="text/markdown" href={`${selfUrl}index.md`} />
 
     {scholarMeta && (
       <>
@@ -89,6 +93,7 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content={lang === "zh" ? "zh_CN" : "en_US"} />
+    <meta property="og:locale:alternate" content={lang === "zh" ? "en_US" : "zh_CN"} />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />

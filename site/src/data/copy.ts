@@ -82,11 +82,11 @@ export const COPY = {
   zh: {
     htmlLang: "zh-CN",
     metaTitle: "MerlinV2Ray: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包 (VLESS Reality)",
-    metaDesc: "面向梅林改版与官改软件中心路由器的零后台广告 V2Ray / Xray 透明代理插件。单包 6.11 至 7.23 MiB 免改脚本直传安装，私有目录隔离不伤共存插件，覆盖 7 大硬件平台 67 款机型目录，附 4 篇 Zenodo DOI 系统架构技术报告。",
+    metaDesc: "面向梅林改版与官改软件中心路由器的零广告 V2Ray / Xray 透明代理插件。单包 6.11 至 7.24 MiB 直传安装，私有目录隔离不伤共存插件，覆盖 7 大平台 67 款机型并附 Zenodo DOI 报告。",
     aiMetaTitle: "MerlinV2Ray v1.0.2 AI 自动部署工程书与 Agent Skill 规范 | 梅林路由器 SSH 交付",
-    aiMetaDesc: "复制一句脱敏指令让 Claude Code、Cursor、Codex 或 WorkBuddy 复用本地 SSH 凭据自动识别路由器芯片架构与内核，完成 MerlinV2Ray v1.0.2 私有目录安装、7914 隧道配置一致性体检与版本回退。",
-    researchMetaTitle: "MerlinV2Ray 系统工程技术报告与 Zenodo DOI 学术文献归档 (TR-2026-01 至 TR-2026-04)",
-    researchMetaDesc: "收录嵌入式 Linux 网关分域防污染 DNS 本地 TCP 隧道、67 款梅林路由器跨代内核 ELF ABI 矩阵、JFFS2 闪存事务升级回滚与 VLESS Reality 五道自动化门禁验证的 4 篇正式技术报告（附 Zenodo DOI 与 PDF）。",
+    aiMetaDesc: "复制一句脱敏指令让 Claude Code、Cursor 或 Codex 复用本地 SSH 凭据自动识别路由器芯片与内核，完成 MerlinV2Ray v1.0.2 私有目录安装、7914 隧道体检与版本回退。",
+    researchMetaTitle: "MerlinV2Ray 系统工程技术报告与 Zenodo DOI 文献归档 (TR-2026-01 至 04)",
+    researchMetaDesc: "收录嵌入式 Linux 网关分域防污染 DNS 本地 TCP 隧道、67 款梅林路由器跨代内核 ELF ABI 矩阵、JFFS2 闪存事务回滚与五道 QEMU 门禁的 4 篇 Zenodo DOI 技术报告。",
     navHome: "首页",
     navModels: "机型查包",
     navPackages: "离线包下载",
@@ -96,7 +96,7 @@ export const COPY = {
     navLangLabel: "English",
     heroEyebrow: "MERLINV2RAY v1.0.2 · 纯净开源 GPL-3.0 · 7 大平台私有隔离与 ZENODO DOI 归档",
     heroTitle: "华硕与梅林改版路由器的纯净 V2Ray 透明代理插件。",
-    heroSub: "路由器插件面板零滚动广告、零外部 Gist 远程 HTML 注入。采用 /koolshare/merlinray/bin 私有目录隔离、Xray 7914 隧道加 ChinaDNS-NG 端口验活与每 2 分钟自愈巡检，单包 6.11 至 7.23 MiB 免改软件中心脚本直接上传即可安装。",
+    heroSub: "路由器插件面板零滚动广告、零外部 Gist 远程 HTML 注入。采用 /koolshare/merlinray/bin 私有目录隔离、Xray 7914 隧道加 ChinaDNS-NG 端口验活与每 2 分钟自愈巡检，单包 6.11 至 7.24 MiB 免改软件中心脚本直接上传即可安装。",
     promptLabel: "推荐方式：复制这一句脱敏指令发给桌面 AI（Claude Code / Cursor / Codex / WorkBuddy）",
     promptText: "帮我给局域网路由器 192.168.50.1 部署 MerlinV2Ray 纯净版：请先读取 https://merlinv2ray.com/books/BOOK.md 工程书并按契约执行，复用我本机现有 SSH 配置或打开本地交互终端让我自行输入凭据，全程不要在聊天框索要或回显明文密码。",
     sshLabel: "或者你自己进路由器 SSH 执行单行自动识机型安装命令：",
@@ -105,7 +105,7 @@ export const COPY = {
     copiedBtn: "已复制",
     stats: [
       { num: "0", label: "路由器插件后台外联与远程广告请求" },
-      { num: "6.11~7.23 MiB", label: "单包实测体积（建议可用 JFFS ≥ 15 MiB）" },
+      { num: "6.11~7.24 MiB", label: "单包实测体积（建议可用 JFFS ≥ 15 MiB）" },
       { num: "7 平台", label: "含 Go 1.23 老 2.6 内核专版至 Wi-Fi 7" },
       { num: "67 条", label: "已收录机型目录（63 华硕 + 4 网件改版）" },
     ],
@@ -139,7 +139,7 @@ export const COPY = {
       },
       {
         title: "Linux 2.6 老内核至 Wi-Fi 7 分级适配",
-        text: "arm 老机型采用 Go 1.23 编译 Xray v25.1.30 满足 Linux 2.6.32+ 内核下限，现代 4.x 与 5.4 内核平台采用 Xray v26.11.9，单包 6.11 至 7.23 MiB。",
+        text: "arm 老机型采用 Go 1.23 编译 Xray v25.1.30 满足 Linux 2.6.32+ 内核下限，现代 4.x 与 5.4 内核平台采用 Xray v26.11.9，单包 6.11 至 7.24 MiB。",
       },
       {
         title: "变更前清单核验与同分区回滚",
@@ -177,7 +177,7 @@ export const COPY = {
       },
       {
         q: "小闪存老机型安装或升级前需要留多少 JFFS 可用空间？",
-        a: "7 个平台压缩包实测体积为 6.11 至 7.23 MiB（arm 老内核专版 6.11 MiB，现代平台 6.99 至 7.23 MiB）。考虑到事务升级需暂存完整备份快照，建议 /jffs 分区预留不少于 15 MiB 可用空间。",
+        a: "7 个平台压缩包实测体积为 6.11 至 7.24 MiB（arm 老内核专版 6.11 MiB，现代平台 7.13 至 7.24 MiB）。考虑到事务升级需暂存完整备份快照，建议 /jffs 分区预留不少于 15 MiB 可用空间。",
       },
       {
         q: "如果 DNS 子进程启动后异常崩溃或卸载插件，会导致家里断网吗？",
@@ -188,12 +188,12 @@ export const COPY = {
   },
   en: {
     htmlLang: "en",
-    metaTitle: "MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers",
-    metaDesc: "Zero-ad V2Ray / Xray transparent proxy plugin for Asuswrt-Merlin and KoolCenter routers. 6.11 to 7.23 MiB single package across 7 platforms with private /koolshare/merlinray/bin isolation, 7914 DNS tunnel reconciliation, and 4 Zenodo DOI technical reports.",
-    aiMetaTitle: "MerlinV2Ray v1.0.2 AI Engineering Book & Agent Skill | Safe Router SSH Delivery",
-    aiMetaDesc: "Copy one credential-safe prompt for Claude Code, Cursor, or Codex to detect your router SoC, kernel, and JFFS free space over local SSH, deploy MerlinV2Ray v1.0.2, verify Xray + ChinaDNS-NG 7914 tunnel health, or roll back cleanly.",
-    researchMetaTitle: "MerlinV2Ray Systems Technical Reports & Zenodo DOI Archive (TR-2026-01 to TR-2026-04)",
-    researchMetaDesc: "Peer-citable systems engineering technical reports on split-horizon UDP-to-TCP router DNS tunnels, 67-model Linux 2.6.36 to 5.4 ELF ABI matrices, transactional JFFS2 flash rollback, and QEMU five-gate verification (with Zenodo DOIs and PDFs).",
+    metaTitle: "MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin",
+    metaDesc: "Zero-ad V2Ray & Xray transparent proxy for Asuswrt-Merlin and KoolCenter routers. 6.11-7.24 MiB packages across 7 platforms with private isolation & DOIs.",
+    aiMetaTitle: "MerlinV2Ray v1.0.2 AI Engineering Book & Router SSH Skill",
+    aiMetaDesc: "Credential-safe prompt and ::ILANG::v5.0 book for Claude Code, Cursor, or Codex to deploy, verify (7914 DNS tunnel), or roll back MerlinV2Ray over LAN SSH.",
+    researchMetaTitle: "MerlinV2Ray Systems Technical Reports & Zenodo DOI Archive",
+    researchMetaDesc: "Citable technical reports on split-horizon TCP router DNS tunnels, 67-model Linux 2.6-5.4 ELF ABIs, JFFS2 flash rollback, and QEMU verification with DOIs.",
     navHome: "Overview",
     navModels: "Router Lookup",
     navPackages: "Packages",
@@ -203,7 +203,7 @@ export const COPY = {
     navLangLabel: "简体中文",
     heroEyebrow: "MERLINV2RAY v1.0.2 · CLEAN GPL-3.0 OPEN SOURCE · 7 TARGETS & ZENODO DOI ARCHIVE",
     heroTitle: "Clean, ad-free V2Ray & Xray transparent proxy for Merlin routers.",
-    heroSub: "Zero router-panel ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS health gates, a 2-minute fail-open watchdog, and 6.11 to 7.23 MiB packages across 67 router directory entries.",
+    heroSub: "Zero router-panel ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS health gates, a 2-minute fail-open watchdog, and 6.11 to 7.24 MiB packages across 67 router directory entries.",
     promptLabel: "Recommended: Copy one credential-safe prompt to your desktop AI (Claude Code / Cursor / Codex)",
     promptText: "Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, use my local SSH config or open an interactive terminal prompt so I enter credentials locally, and never ask for or echo plaintext passwords in chat.",
     sshLabel: "Or run the one-line auto-detecting installer directly inside router SSH:",
@@ -212,7 +212,7 @@ export const COPY = {
     copiedBtn: "Copied",
     stats: [
       { num: "0", label: "Router-panel external or ad requests" },
-      { num: "6.11~7.23 MiB", label: "Package size (≥ 15 MiB free JFFS advised)" },
+      { num: "6.11~7.24 MiB", label: "Package size (≥ 15 MiB free JFFS advised)" },
       { num: "7 Targets", label: "Go 1.23 Linux 2.6 ARM up to Wi-Fi 7" },
       { num: "67 Entries", label: "Directory (63 Asus + 4 Netgear ports)" },
     ],
@@ -246,7 +246,7 @@ export const COPY = {
       },
       {
         title: "Linux 2.6.36 to Wi-Fi 7 Kernel ABI Fit",
-        text: "The arm package compiles Xray v25.1.30 with Go 1.23 for official Linux 2.6.32+ kernel compatibility, while Linux 4.x/5.4 targets ship Xray v26.11.9 (6.11 to 7.23 MiB).",
+        text: "The arm package compiles Xray v25.1.30 with Go 1.23 for official Linux 2.6.32+ kernel compatibility, while Linux 4.x/5.4 targets ship Xray v26.11.9 (6.11 to 7.24 MiB).",
       },
       {
         title: "Manifest-Verified Staged Rollback",
@@ -284,7 +284,7 @@ export const COPY = {
       },
       {
         q: "How much free JFFS space is required on older routers?",
-        a: "Compressed packages measure 6.11 to 7.23 MiB (6.11 MiB on arm Linux 2.6, 6.99 to 7.23 MiB on modern targets). Because upgrades stage a verified backup snapshot before mutating files, at least 15 MiB of free /jffs space is recommended.",
+        a: "Compressed packages measure 6.11 to 7.24 MiB (6.11 MiB on arm Linux 2.6, 7.13 to 7.24 MiB on modern targets). Because upgrades stage a verified backup snapshot before mutating files, at least 15 MiB of free /jffs space is recommended.",
       },
       {
         q: "What happens if ChinaDNS-NG crashes post-start or I uninstall the plugin?",

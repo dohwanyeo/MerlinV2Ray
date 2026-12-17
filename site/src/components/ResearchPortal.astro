@@ -13,10 +13,11 @@ import {
 interface Props {
   lang: "zh" | "en";
   pathSuffix?: string;
+  canonicalPathSuffix?: string;
   noindex?: boolean;
 }
 
-const { lang, pathSuffix = "", noindex = false } = Astro.props;
+const { lang, pathSuffix = "", canonicalPathSuffix, noindex = false } = Astro.props;
 const t = COPY[lang];
 const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
 const siteOrigin = isPages ? "https://dohwanyeo.github.io" : "https://merlinv2ray.com";
@@ -48,6 +49,7 @@ const jsonLdBlocks = [
       author: {
         "@type": "Person",
         name: "Yeo, Dohwan",
+        url: "https://github.com/dohwanyeo",
       },
     })),
   },
@@ -58,6 +60,7 @@ const jsonLdBlocks = [
   title={t.researchMetaTitle}
   description={t.researchMetaDesc}
   pathSuffix={pathSuffix}
+  canonicalPathSuffix={canonicalPathSuffix}
   noindex={noindex}
   jsonLdBlocks={jsonLdBlocks}
 >
