@@ -11,13 +11,13 @@ This endpoint provides the English execution guide, public read-only MCP/OpenAPI
 
 | Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,587,515 B) |
-| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,825 B) |
-| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,587,508 B) |
-| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,587,508 B) |
-| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,824 B) |
-| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,478,827 B) |
-| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.11 MiB (6,407,251 B) |
+| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,589,706 B) |
+| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,480,928 B) |
+| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,589,661 B) |
+| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.24 MiB (7,589,664 B) |
+| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,480,932 B) |
+| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.13 MiB (7,480,928 B) |
+| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.11 MiB (6,411,961 B) |
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK

@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## All 7 Hardware Packages (Direct Download from version.json)
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,587,515 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.13 MiB / 7,478,825 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,587,508 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,587,508 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.13 MiB / 7,478,824 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.13 MiB / 7,478,827 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.11 MiB / 6,407,251 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,589,706 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.13 MiB / 7,480,928 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,589,661 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,589,664 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.13 MiB / 7,480,932 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.13 MiB / 7,480,928 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.11 MiB / 6,411,961 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 Checksums: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## Why Router Owners Switch to MerlinV2Ray
