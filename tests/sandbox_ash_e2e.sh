@@ -688,6 +688,9 @@ BB_BIN="$(command -v busybox)"
 for app in sh ash awk sed grep tr df dd od head printf cat cut uname timeout true netstat sha256sum nslookup; do
 	ln -sfn "$BB_BIN" "$NOPY_BIN/$app"
 done
+if command -v qemu-aarch64-static >/dev/null 2>&1; then
+	ln -sfn "$(command -v qemu-aarch64-static)" "$NOPY_BIN/qemu-aarch64-static"
+fi
 cat > "$NOPY_BIN/curl" <<'MOCURL'
 #!/bin/sh
 exit 0
