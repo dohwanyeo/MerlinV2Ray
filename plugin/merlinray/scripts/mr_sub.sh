@@ -540,8 +540,21 @@ refresh_nodes_from_sources() {
 	mr_set mr_active_name "$BUILT_NODE_NAME"
 	echo_date "成功解析并通过配置预检：共 ${count} 个节点，当前节点 #${BUILT_NODE_ID} [${BUILT_NODE_NAME}] (${BUILT_NODE_HOST})。"
 
-	if [ "$(mr_get mr_enable)" = "1" ] && [ "$applied_hash" != "$new_hash" ]; then
-		echo_date "检测到订阅节点或上游 IP 更新，正在热重载透明代理..."
+	need_reload="0"
+	if [ "$(mr_get mr_enable)" = "1" ]; then
+		if [ "$applied_hash" != "$new_hash" ]; then
+			need_reload="1"
+		else
+			x_up=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+			c_up=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
+			if [ -z "$x_up" ] || [ -z "$c_up" ]; then
+				need_reload="1"
+			fi
+		fi
+	fi
+
+	if [ "$need_reload" = "1" ]; then
+		echo_date "检测到订阅节点变更或运行态待恢复，正在热重载透明代理..."
 		if ! /bin/sh /koolshare/scripts/mr_config.sh reload; then
 			echo_date "热重载未通过，已回滚候选节点表与配置，保留旧状态供下次重试！"
 			if [ "$had_prev_tsv" = "1" ]; then mv -f "$prev_tsv" "$MR_NODES_TSV"; else rm -f "$MR_NODES_TSV"; fi

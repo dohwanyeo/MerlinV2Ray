@@ -29,6 +29,7 @@ trap 'sudo rm -rf "${SANDBOX}"' EXIT
 
 sudo unshare -m bash -s -- "${ROOT_DIR}" "${SANDBOX}" <<'EOS'
 set -euo pipefail
+trap 'echo "[FAIL] Gate 4.2 failed at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
 ROOT_DIR="$1"
 SANDBOX="$2"
 
@@ -267,32 +268,40 @@ rm -f "${SANDBOX}/state/fail_cdns"
 [ "$(dbus get mr_enable)" = "0" ]
 [ ! -f /jffs/configs/dnsmasq.d/merlinray.conf ]
 STATUS_FAIL="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
-echo "$STATUS_FAIL" | grep -q '"running":false'
+grep -q '"running":false' <<<"$STATUS_FAIL"
+echo "  -> [PASS] Fault Injection C (P0-1): DNS failure blocked no-resolv and rolled back start."
 
 # 7) Normal start across all 3 modes (validating real QEMU chinadns-ng flags in gfw, chn, global!)
 for m in gfw global chn; do
 	dbus set mr_mode="$m"
 	/bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
 	STATUS_OK="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
-	echo "$STATUS_OK" | grep -q '"running":true'
+	grep -q '"running":true' <<<"$STATUS_OK"
 done
+echo "  -> [PASS] Happy-path 3-mode start (gfw/global/chn) verified with real QEMU chinadns-ng flags."
 
-# 8) Fault Injection F (P0-2b): upgrade v1.0.0 -> v1.0.1 where restart fails MUST exit non-zero & roll back to v1.0.0!
+# 8) Fault Injection F (P0-2b): upgrade v1.0.0 -> v1.0.1 where new binary fails MUST exit non-zero & roll back to healthy v1.0.0!
 prepare_stage_pkg
-touch "${SANDBOX}/state/fail_cdns"
+printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
+chmod 0755 /tmp/merlinray/bin/chinadns-ng
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
-	echo "[FAIL] P0-2b: upgrade returned 0 despite post-upgrade start failure!" >&2
+	echo "[FAIL] P0-2b: upgrade returned 0 despite broken v1.0.1 binary!" >&2
 	exit 1
 fi
-rm -f "${SANDBOX}/state/fail_cdns"
 [ "$(dbus get mr_version)" = "1.0.0" ]
+[ "$(dbus get mr_enable)" = "1" ]
+STATUS_RB="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"running":true' <<<"$STATUS_RB"
+echo "  -> [PASS] Fault Injection F (P0-2b): Failed v1.0.1 upgrade automatically rolled back to running v1.0.0."
 
 # Now perform clean upgrade v1.0.0 -> v1.0.1 while running!
 prepare_stage_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 [ "$(dbus get mr_version)" = "1.0.1" ]
 [ "$(dbus get mr_enable)" = "1" ]
-echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"running":true'
+STATUS_UPG="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"running":true' <<<"$STATUS_UPG"
+echo "  -> [PASS] Clean live upgrade v1.0.0 -> v1.0.1 preserved running state."
 
 # 9) Fault Injection E (P1-1b): reload failure on rotated subscription MUST return 1 AND retry reload on 2nd identical sync!
 VLESS_ROTATED='vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.99:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
@@ -304,17 +313,21 @@ if /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null 2>&1; then
 fi
 [ "$(dbus get mr_active_host)" = "198.51.100.22" ]
 [ "$(dbus get mr_enable)" = "1" ]
-echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"degraded":true'
+STATUS_DEG="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"degraded":true' <<<"$STATUS_DEG"
 rm -f "${SANDBOX}/state/fail_cdns"
 # Second sync with IDENTICAL subscription file (without touching mr_enable!) MUST retry reload and self-heal!
 /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
 [ "$(dbus get mr_active_host)" = "203.0.113.99" ]
-echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"running":true'
+STATUS_HEAL="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"running":true' <<<"$STATUS_HEAL"
+echo "  -> [PASS] Fault Injection E (P1-1b): Retryable reload self-healed on 2nd identical subscription sync."
 
 # 10) Verify sh/install.sh --doctor reports HEALTHY=1 with both PIDs
 DOC_OUT="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
-echo "$DOC_OUT" | grep -q "HEALTHY=1"
-echo "$DOC_OUT" | grep -q "INSTALLED_VERSION=1.0.1"
+grep -q "HEALTHY=1" <<<"$DOC_OUT"
+grep -q "INSTALLED_VERSION=1.0.1" <<<"$DOC_OUT"
+echo "  -> [PASS] sh/install.sh --doctor verified dual-PID health."
 
 # 11) Uninstall zero-residue + foreign /koolshare/bin coexistence preservation!
 /bin/sh /koolshare/scripts/uninstall_merlinray.sh >/dev/null
@@ -327,6 +340,7 @@ echo "$DOC_OUT" | grep -q "INSTALLED_VERSION=1.0.1"
 [ -z "$(dbus get softcenter_module_merlinray_install)" ]
 [ "$(sha256sum /koolshare/bin/xray | awk '{print $1}')" = "$ORIG_FOREIGN_XRAY_SHA" ]
 [ "$(sha256sum /koolshare/bin/chinadns-ng | awk '{print $1}')" = "$ORIG_FOREIGN_CDNS_SHA" ]
+echo "  -> [PASS] Fault Injection B (P0-3) & Clean Uninstall: /koolshare/bin foreign binaries 100% preserved."
 
 [ "$CLEAN_SKIPD" = "1" ] && rm -f /usr/bin/skipd
 EOS
