@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 342" width="100%" height="100%" role="img" aria-label="三重隔离与防断网门禁：不加一行远程广告、不伤同机插件、不留半残假绿">
+  <rect width="1280" height="342" rx="16" fill="#0B0F17"/>
+  <rect x="1" y="1" width="1278" height="340" rx="15" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <text x="40" y="30" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" letter-spacing="0.6">§01 // ISOLATED ROUTER PROXY ARCHITECTURE</text>
+  <text x="40" y="53" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="800">三重隔离与防断网门禁：不加一行远程广告、不伤同机插件、不留半残假绿</text>
+  <line x1="40" y1="66" x2="1240" y2="66" stroke="#1E293B" stroke-width="1"/>
+
+  <g transform="translate(40, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#2D131D" stroke="#881337" stroke-width="1"/>
+    <text x="30" y="35" fill="#FB7185" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 01 · 面板纯净与私有二进制隔离</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">零外部外联 · 共存插件零冲突</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">旧版第三方插件隐患</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">后台拉远程 Gist 广告且覆盖 /koolshare/bin</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">MerlinV2Ray v1.0.1 隔离实现</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">/koolshare/merlinray/bin + 私有 PID 校验</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#2D131D"/>
+    <text x="30" y="211" fill="#FB7185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">0 远程 HTML 注入 · 0 killall 误杀 · 卸载零残留</text>
+  </g>
+  <g transform="translate(448, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#13233F" stroke="#1E3A8A" stroke-width="1"/>
+    <text x="30" y="35" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 02 · 加密 DNS 隧道与双进程门禁</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">双核心同时存活才接管局域网 DNS</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">防污染加密查询链路</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">dnsmasq -> ChinaDNS-NG (:7913) -> Xray (:7914)</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">防断网原子启动门控</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">双 PID 非僵尸验活通过才写 dnsmasq 规则</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#13233F"/>
+    <text x="30" y="211" fill="#60A5FA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">任一进程退出立即回滚原厂直连 DNS · 绝不假绿</text>
+  </g>
+  <g transform="translate(856, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#0B2922" stroke="#065F46" stroke-width="1"/>
+    <text x="30" y="35" fill="#34D399" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 03 · 老内核分级编译与事务回滚</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">从 AC68U 2.6 老核到 Wi-Fi 7 全覆盖</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">内核 ABI 精准分层构建</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">arm 走 Go 1.23 (2.6.32+) · 现代核走 v26.11.9</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">订阅预检与升级事务保护</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">/tmp xray -test 预检 + 升级失败自动回退旧版</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#0B2922"/>
+    <text x="30" y="211" fill="#34D399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">7 包 42 次真 QEMU 实跑通过 · 离线上传一次过</text>
+  </g>
+</svg>

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 404" width="100%" height="100%" role="img" aria-label="MerlinV2Ray Clean Zero-Ad Transparent Proxy Architecture for Asuswrt-Merlin">
+  <defs>
+    <pattern id="grid-en-dark" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1E293B" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="404" rx="16" fill="#0B0F17"/>
+  <rect width="1280" height="404" rx="16" fill="url(#grid-en-dark)" opacity="0.45"/>
+  <rect x="1" y="1" width="1278" height="402" rx="15" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <rect x="2" y="2" width="1276" height="38" rx="14" fill="#131924" opacity="0.92"/>
+  <line x1="2" y1="40" x2="1278" y2="40" stroke="#1E293B" stroke-width="1"/>
+  <line x1="24" y1="40" x2="24" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="40" y1="40" x2="40" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="56" y1="40" x2="56" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="72" y1="40" x2="72" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="88" y1="40" x2="88" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="104" y1="40" x2="104" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="120" y1="40" x2="120" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="136" y1="40" x2="136" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="152" y1="40" x2="152" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="168" y1="40" x2="168" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="184" y1="40" x2="184" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="200" y1="40" x2="200" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="216" y1="40" x2="216" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="232" y1="40" x2="232" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="248" y1="40" x2="248" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="264" y1="40" x2="264" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="280" y1="40" x2="280" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="296" y1="40" x2="296" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="312" y1="40" x2="312" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="328" y1="40" x2="328" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="344" y1="40" x2="344" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="360" y1="40" x2="360" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="376" y1="40" x2="376" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="392" y1="40" x2="392" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="408" y1="40" x2="408" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="424" y1="40" x2="424" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="440" y1="40" x2="440" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="456" y1="40" x2="456" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="472" y1="40" x2="472" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="488" y1="40" x2="488" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="504" y1="40" x2="504" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="520" y1="40" x2="520" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="536" y1="40" x2="536" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="552" y1="40" x2="552" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="568" y1="40" x2="568" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="584" y1="40" x2="584" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="600" y1="40" x2="600" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="616" y1="40" x2="616" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="632" y1="40" x2="632" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="648" y1="40" x2="648" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="664" y1="40" x2="664" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="680" y1="40" x2="680" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="696" y1="40" x2="696" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="712" y1="40" x2="712" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="728" y1="40" x2="728" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="744" y1="40" x2="744" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="760" y1="40" x2="760" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="776" y1="40" x2="776" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="792" y1="40" x2="792" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="808" y1="40" x2="808" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="824" y1="40" x2="824" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="840" y1="40" x2="840" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="856" y1="40" x2="856" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="872" y1="40" x2="872" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="888" y1="40" x2="888" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="904" y1="40" x2="904" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="920" y1="40" x2="920" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="936" y1="40" x2="936" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="952" y1="40" x2="952" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="968" y1="40" x2="968" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="984" y1="40" x2="984" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1000" y1="40" x2="1000" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1016" y1="40" x2="1016" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1032" y1="40" x2="1032" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1048" y1="40" x2="1048" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="1064" y1="40" x2="1064" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1080" y1="40" x2="1080" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1096" y1="40" x2="1096" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1112" y1="40" x2="1112" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1128" y1="40" x2="1128" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1144" y1="40" x2="1144" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1160" y1="40" x2="1160" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1176" y1="40" x2="1176" y2="49" stroke="#334155" stroke-width="1"/>
+  <line x1="1192" y1="40" x2="1192" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1208" y1="40" x2="1208" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1224" y1="40" x2="1224" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1240" y1="40" x2="1240" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <line x1="1256" y1="40" x2="1256" y2="44" stroke="#1E293B" stroke-width="1"/>
+  <text x="48" y="25" fill="#8B98AD" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="600" letter-spacing="0.7">SPEC // MERLINRAY V1.0.1 · XRAY VLESS REALITY + CHINADNS-NG TCP</text>
+  <text x="1232" y="25" text-anchor="end" fill="#8B98AD" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="600" letter-spacing="0.5">ASUSWRT-MERLIN &amp; KOOLCENTER · 7 PLATFORMS · LINUX 2.6 TO 5.4</text>
+
+  <path d="M 26 66 L 26 56 L 36 56 M 1244 56 L 1254 56 L 1254 66 M 26 374 L 26 384 L 36 384 M 1244 384 L 1254 384 L 1254 374" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <rect x="48" y="72" width="398" height="30" rx="15" fill="#13233F" stroke="#1E3A8A" stroke-width="1"/>
+  <circle cx="65" cy="87" r="4.5" fill="#34D399"/>
+  <text x="79" y="92" fill="#60A5FA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12.5" font-weight="700" letter-spacing="0.3">Zero Panel Ads · Private Binary Isolation for Safe Coexistence</text>
+
+  <text x="48" y="162" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="45" font-weight="800" letter-spacing="-1.0">MerlinV2Ray</text>
+  <text x="336" y="158" fill="#60A5FA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="22" font-weight="700">Clean Router Xray Plugin</text>
+
+  <text x="48" y="206" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="500">Isolated in /koolshare/merlinray/bin · Zero /koolshare/bin clobber or killall</text>
+  <text x="48" y="234" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="500">Loopback Xray DNS tunnel + ChinaDNS-NG liveness gate · Auto direct-DNS rollback</text>
+
+  <line x1="48" y1="262" x2="690" y2="262" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+
+  <rect x="48" y="286" width="156" height="74" rx="10" fill="#131924" stroke="#1E293B" stroke-width="1"/><text x="62" y="320" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="800">0 Panel Ads</text><text x="62" y="344" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="500">No remote Gist HTML</text><rect x="210" y="286" width="156" height="74" rx="10" fill="#131924" stroke="#1E293B" stroke-width="1"/><text x="224" y="320" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="800">7 Platforms</text><text x="224" y="344" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="500">67 models + Linux 2.6</text><rect x="372" y="286" width="156" height="74" rx="10" fill="#131924" stroke="#1E293B" stroke-width="1"/><text x="386" y="320" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="800">Private Bin</text><text x="386" y="344" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="500">Zero plugin conflict</text><rect x="534" y="286" width="156" height="74" rx="10" fill="#131924" stroke="#1E293B" stroke-width="1"/><text x="548" y="320" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="800">Dual Gate</text><text x="548" y="344" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="500">Transactional rollback</text>
+
+  <g transform="translate(724, 68)">
+    <rect x="0" y="0" width="508" height="292" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+    <rect x="1" y="1" width="506" height="36" rx="11" fill="#161B22"/>
+    <line x1="1" y1="37" x2="507" y2="37" stroke="#30363D" stroke-width="1"/>
+    <circle cx="20" cy="19" r="5.5" fill="#FF5F56"/>
+    <circle cx="38" cy="19" r="5.5" fill="#FFBD2E"/>
+    <circle cx="56" cy="19" r="5.5" fill="#27C93F"/>
+    <text x="76" y="23" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="600">admin@ASUS-Merlin:/tmp/home/root (v1.0.1 SSH)</text>
+
+    <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.8" font-weight="500">
+      <text x="20" y="64" fill="#79C0FF">$ curl -4fsSL https://merlinv2ray.com/sh | sh</text>
+      <text x="20" y="92" fill="#3FB950">[OK]</text><text x="60" y="92" fill="#E6EDF3">Model GT-AX6000 (aarch64 / 4.19) -&gt; hnd_v8</text>
+      <text x="20" y="116" fill="#3FB950">[OK]</text><text x="60" y="116" fill="#E6EDF3">Verified SHA-256 (7.23 MiB, Xray v26.11.9)</text>
+      <text x="20" y="140" fill="#3FB950">[OK]</text><text x="60" y="140" fill="#E6EDF3">Private /koolshare/merlinray/bin isolated</text>
+      <text x="20" y="164" fill="#3FB950">[OK]</text><text x="60" y="164" fill="#E6EDF3">DNS tunnel 127.0.0.1:7914 &lt;- ChinaDNS-NG TCP</text>
+      <text x="20" y="188" fill="#3FB950">[OK]</text><text x="60" y="188" fill="#E6EDF3">Dual-PID gate passed -&gt; dnsmasq &amp; ipset armed</text>
+      <text x="20" y="212" fill="#3FB950">[OK]</text><text x="60" y="212" fill="#E6EDF3">Doctor: HEALTHY=1 (0 shared /koolshare/bin hit)</text>
+    </g>
+
+    <rect x="20" y="234" width="468" height="38" rx="8" fill="#0B2E23" stroke="#10B981" stroke-width="1"/>
+    <circle cx="38" cy="253" r="4.5" fill="#34D399"/>
+    <text x="54" y="258" fill="#A7F3D0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700">v1.0.1 Dual-Daemon Healthy · Coexisting Plugins Safe</text>
+  </g>
+</svg>

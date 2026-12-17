@@ -123,6 +123,7 @@ def gate5_zero_ad_secret_deai() -> None:
     banned_tokens = (
         "hq450", "fancyss", "sslinks", "nexitally", "nxboom", "nf.video",
         "123s.co", "36d.biz", "fanqiang.guide", "jasperyubo", "ilang.cn",
+        "伴生", "companion site", "companion-pages", "companion ",
     )
     secret_re = re.compile(r"(ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")
     skip_dirs = {".git", "node_modules", "dist", ".build-work", ".astro"}
@@ -142,8 +143,8 @@ def gate5_zero_ad_secret_deai() -> None:
         if secret_re.search(txt):
             fail(f"Potential secret/key material detected in {p.relative_to(ROOT)}")
 
-        # DeAI & punctuation hard check on all user-facing docs, web pages, and panel (including BOOK.md!)
-        if p.suffix.lower() in {".md", ".astro", ".asp", ".html"}:
+        # DeAI & punctuation hard check on all user-facing docs, web pages, SVGs, and panel (including BOOK.md!)
+        if p.suffix.lower() in {".md", ".astro", ".asp", ".html", ".svg"}:
             for bad_char in ("\u2014", "\u2013", "\u300c", "\u300d"):
                 if bad_char in txt:
                     fail(f"Forbidden punctuation {bad_char!r} found in {p.relative_to(ROOT)}")

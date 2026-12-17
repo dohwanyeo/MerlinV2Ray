@@ -1,23 +1,50 @@
-# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.1)
+<div align="center">
 
-![MerlinV2Ray Clean Router Architecture](https://merlinv2ray.com/og.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-en-light.svg">
+  <img alt="MerlinV2Ray Clean Zero-Ad Transparent Proxy Architecture for Asuswrt-Merlin" src=".github/assets/hero-en-light.svg" width="100%">
+</picture>
 
-[![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=flat-square&color=181d27)](https://github.com/dohwanyeo/MerlinV2Ray/releases)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square)](LICENSE)
-[![Platforms](https://img.shields.io/badge/Platforms-7%20Router%20Targets-059669?style=flat-square)](https://merlinv2ray.com/en/#packages)
-[![Zero Ads](https://img.shields.io/badge/Router%20Panel-Zero%20Remote%20Ads-181d27?style=flat-square)](https://merlinv2ray.com/en/)
+<br>
 
-**[简体中文文档](README.md)** | **English** | **[Official Website & Router Matcher (merlinv2ray.com)](https://merlinv2ray.com/en/)** | **[GitHub Pages Spec Mirror](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
+[![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/en/)
+[![Protocol Spec](https://img.shields.io/badge/CLI%20%26%20SPEC-GITHUB.IO-3546DF?style=for-the-badge&logo=readthedocs&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/en/)
+[![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
+[![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205--GATE&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
+[![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-7-platform-direct-offline-packages)
+[![Private Bin](https://img.shields.io/badge/ISOLATION-PRIVATE%20BIN-047857?style=for-the-badge&logo=gnu-bash&logoColor=white)](#02-three-guard-isolation--anti-blackhole-architecture)
+[![Zero Ads](https://img.shields.io/badge/PANEL-ZERO%20REMOTE%20ADS-0F172A?style=for-the-badge)](#02-three-guard-isolation--anti-blackhole-architecture)
+[![License: GPL-3.0](https://img.shields.io/badge/LICENSE-GPL--3.0-334155?style=for-the-badge)](LICENSE)
 
-**MerlinV2Ray (`v1.0.1`)** is a clean, zero-ad V2Ray and Xray transparent proxy plugin built for Asuswrt-Merlin and KoolCenter modified router firmware (with `/koolshare` Software Center).
+<p>
+  <a href="README.md"><strong>简体中文文档</strong></a> · <strong>English</strong> · <a href="https://merlinv2ray.com/en/"><strong>🌐 Official Website &amp; 67-Model Matcher (merlinv2ray.com) ↗</strong></a> · <a href="https://dohwanyeo.github.io/MerlinV2Ray/en/"><strong>📐 Protocol Spec &amp; CLI Technical Whitepaper ↗</strong></a>
+</p>
 
-Each platform archive measures **5.5 to 7.3 MiB** (`>= 10 MiB` free `/jffs` space recommended), isolates all binaries inside `/koolshare/merlinray/bin/` so coexisting plugins in `/koolshare/bin/` are never overwritten, validates both `Xray` and `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) before modifying `dnsmasq`, and maps **67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** across 7 hardware targets.
+<p>
+  <a href="#one-sentence-credential-safe-ai-deployment">⚡ 1-Sentence AI Setup</a> ·
+  <a href="#00-quick-0-to-3-step-checklist">🧭 0-to-3 Checklist</a> ·
+  <a href="#01-7-platform-direct-offline-packages">📦 7-Platform Packages</a> ·
+  <a href="#02-three-guard-isolation--anti-blackhole-architecture">🛡️ Isolation Architecture</a> ·
+  <a href="#03-subscriptions--self-hosted-vps-server">🌐 Subscriptions &amp; VPS</a> ·
+  <a href="#04-cli-operations--troubleshooting-faq">❓ FAQ</a>
+</p>
+
+</div>
 
 ---
 
-## One-Sentence Credential-Safe AI Deployment (Recommended)
+# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.1)
 
-Copy and paste one sentence into **Claude Code, Cursor, Codex, or Windsurf** on your computer:
+Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
+
+**MerlinV2Ray (`v1.0.1`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, an encrypted loopback Xray DNS tunnel paired with `ChinaDNS-NG` dual-daemon liveness checks, and compact `5.5 ~ 7.3 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`).
+
+---
+
+## One-Sentence Credential-Safe AI Deployment
+
+No need to look up your router SoC architecture or paste SSH passwords into an AI chat window. Copy and send this single prompt to **Claude Code, Cursor, Codex, or Windsurf** on your computer:
 
 ```text
 Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, use my local SSH config or open an interactive terminal prompt so I enter credentials locally, and never ask for or echo plaintext passwords in chat.
@@ -35,18 +62,34 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://your-subscripti
 # 3. Config-preserving rollback to an immutable historical version
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.0"
 
-# 4. Verify dual-daemon (Xray + ChinaDNS-NG) health (HEALTHY=1)
+# 4. Run deterministic dual-daemon (Xray + ChinaDNS-NG) health diagnostics (HEALTHY=1)
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 ```
 
+> [!IMPORTANT]
+> **Two Router Prerequisites Before Installing**:
+> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`10 MiB`** free `/jffs` space.
+> 2. For 1-line SSH or desktop AI installation, set **Administration -> System -> Enable SSH** to **`LAN Only`**. Prefer WebUI upload? Download your matching `.tar.gz` below and upload it directly in **Software Center -> Offline Install**.
+
 ---
 
-## 7-Platform Direct Offline Packages (Aligned with `data/models.json`)
+## 00. Quick 0-to-3 Step Checklist
 
-All packages use the clean `merlinray` module prefix and never tamper with Software Center scripts, passing direct WebUI upload under **Software Center -> Offline Install** without keyword-filter errors.
+| Step | What You Do | What MerlinV2Ray Executes Under the Hood |
+| :---: | :--- | :--- |
+| **Step 0** | Confirm Software Center is active on your router and optionally set `SSH` to `LAN Only` | Keeps all management traffic strictly inside your local LAN |
+| **Step 1** | Run the 1-sentence AI prompt / SSH one-liner, or upload `.tar.gz` in **Offline Install** | Verifies SoC, kernel ABI, and free JFFS space; installs binaries privately into `/koolshare/merlinray/bin/` |
+| **Step 2** | Open **MerlinV2Ray** in Software Center and paste your Base64 subscription (or `vless://`, `vmess://`, `ss://` links) | Generates candidate config in `/tmp` and passes `xray run -test` preflight before replacing `nodes.tsv` |
+| **Step 3** | Choose routing mode (`GFWList`, `Mainland Bypass`, or `Global`) and click **Save & Start** | Verifies both `Xray` and `ChinaDNS-NG` owned PIDs are alive before switching `dnsmasq` and `iptables` |
+
+---
+
+## 01. 7-Platform Direct Offline Packages
+
+All packages use the clean `merlinray` module prefix and never tamper with Software Center system scripts, passing direct WebUI upload under **Software Center -> Offline Install** on the first try without keyword-block errors.
 
 | Platform | ABI, Kernel & Core Build | Directory Models (`data/models.json`) | Direct Edge Download |
-| --- | --- | --- | --- |
+| :--- | :--- | :--- | :--- |
 | `hnd_v8` | `aarch64` · Linux `4.1 / 4.19` · Xray `v26.11.9` | RT-AX86U, RT-AX86U PRO, RT-AX88U, RT-AX88U PRO, GT-AX6000, GT-AX11000, GT-AX11000 PRO, RT-BE86U, RT-BE88U, RT-BE96U, GT-BE98, GT-BE98 PRO, RT-AC86U, GT-AC2900, RT-AX68U | [merlinray_hnd_v8.tar.gz](https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz) |
 | `hnd` | `armv7l` · Linux `4.1 / 4.19` · Xray `v26.11.9` | TUF-AX3000, TUF-AX3000 V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-AX56U V2, RT-AX57, ZenWiFi XT8, TUF-BE3600, RT-BE58U | [merlinray_hnd.tar.gz](https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz) |
 | `mtk` | `aarch64` · Linux `5.4` · Xray `v26.11.9` | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 (ROG 魔盒), GS-BE7200X | [merlinray_mtk.tar.gz](https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz) |
@@ -55,24 +98,80 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 | `qca` | `armv7l` · Linux `4.4` · Xray `v26.11.9` | RT-AX89X | [merlinray_qca.tar.gz](https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz) |
 | `arm` | `armv7l` · Linux `2.6.36` · Go 1.23 Xray `v25.1.30` | RT-AC68U, RT-AC66U B1, RT-AC88U, RT-AC3100, RT-AC5300, R6300V2 | [merlinray_arm.tar.gz](https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz) |
 
-* Interactive 67-entry lookup: <https://merlinv2ray.com/en/#models>
-* Checksums & release manifest: [`sha256sum.txt`](https://merlinv2ray.com/dl/latest/sha256sum.txt) · [`version.json`](https://merlinv2ray.com/dl/version.json)
+* **Interactive 67-Entry Router Model Matcher**: <https://merlinv2ray.com/en/#models>
+* **Checksums & Immutable Release Manifest**: [`sha256sum.txt`](https://merlinv2ray.com/dl/latest/sha256sum.txt) · [`md5sum.txt`](https://merlinv2ray.com/dl/latest/md5sum.txt) · [`version.json`](https://merlinv2ray.com/dl/version.json)
 
 ---
 
-## What Changed in v1.0.1
+## 02. Three-Guard Isolation & Anti-Blackhole Architecture
 
-1. **Private Binary & Owned-PID Isolation**: Binaries run from `/koolshare/merlinray/bin/` with `/proc/<pid>/cmdline` verification instead of `/koolshare/bin/` or `killall`, preserving third-party plugins cleanly.
-2. **Loopback Xray DNS Tunnel + ChinaDNS-NG Liveness Gate**: `chinadns-ng` connects via `-t tcp://127.0.0.1#7914` to Xray's `dokodemo-door` DNS tunnel; `dnsmasq` updates only after both daemons pass startup liveness checks.
-3. **Transactional Install, Atomic Subscription Preflight & Retryable Reload**: Failed copies or failed post-upgrade restarts roll back automatically and return non-zero; candidate nodes validate in `/tmp` first, and failed reloads retain retry eligibility on identical subscriptions.
-4. **Go 1.23 Kernel ABI Build for Legacy Linux 2.6.36 (`arm`)**: `merlinray_arm.tar.gz` compiles `Xray v25.1.30` under Go 1.23 (`Linux 2.6.32+` supported), while Linux 4.x/5.4 targets ship `Xray v26.11.9`.
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/arch-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/arch-en-light.svg">
+  <img alt="MerlinV2Ray Three-Guard Isolation & Dual-Daemon DNS Gate Architecture" src=".github/assets/arch-en-light.svg" width="100%">
+</picture>
+</div>
+
+<br>
+
+| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.1 Clean Isolation |
+| :--- | :--- | :--- |
+| **Admin UI Integrity** | Loads remote Gist scripts and unescaped HTML banners inside authenticated router admin pages | `Module_merlinray.asp` makes **0 external HTTP requests, shows 0 ad banners, and sends 0 telemetry** (enforced by CI Gate 5) |
+| **Plugin Coexistence** | Overwrites `/koolshare/bin/xray` and calls `killall`, breaking other installed router tools | Isolates binaries inside `/koolshare/merlinray/bin/` and manages daemons strictly via owned PID files + `/proc/<pid>/cmdline` |
+| **Anti-Blackhole DNS Gate** | Writes `no-resolv` into `dnsmasq` without checking whether DNS split-routing actually started | Routes `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) through Xray's loopback DNS tunnel; touches `dnsmasq` **only after both PIDs pass liveness checks** |
+| **Legacy Linux 2.6.36 ABI** | Ships Go 1.24+ binaries (requiring Linux `>= 3.2`) that crash on `RT-AC68U` 384/386 routers | Compiles `merlinray_arm.tar.gz` with **Go 1.23 (`Xray v25.1.30`, Linux `2.6.32+`)** and modern 4.x/5.4 targets with **`Xray v26.11.9`** |
+| **Transactional Upgrades** | Overwrites live node tables before validation and leaves broken half-upgraded installs behind | Preflights subscriptions in `/tmp` via `xray run -test` and automatically rolls back to the backed-up prior version if post-upgrade startup fails |
 
 ---
 
-## Companion Subscription & Self-Hosted Server
+## 03. Subscriptions & Self-Hosted VPS Server
 
-* **Managed VLESS Reality Subscription**: **[Just My Socks](https://justmysocks.store)** (IT7 / BandwagonHost CN2 GIA / Hong Kong CMI service with free automatic IP replacement and Base64 VLESS Reality subscriptions).
-* **Self-Hosted VPS Server**: **[v2ray.now](https://v2ray.now/)** (sister open-source project [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray) for 1-prompt TLS-camouflaged VPS server deployment).
+MerlinV2Ray is a clean router-side client and works with any standard `VLESS Reality`, `VMess`, or `Shadowsocks` subscription or your own VPS:
+
+* **Managed VLESS Reality Subscription**: **[Just My Socks](https://justmysocks.store)** (IT7 / BandwagonHost official CN2 GIA & Hong Kong CMI service with free automatic IP replacement and standard Base64 `VLESS Reality` subscriptions).
+* **Self-Hosted VPS Server Toolkit**: **[v2ray.now](https://v2ray.now/)** (sister open-source project [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray) for 1-line TLS-camouflaged server setup and 10-second Cloudflare `cf` CLI rescue).
+
+### Protocol Specification & Technical Whitepaper (`dohwanyeo.github.io/MerlinV2Ray`)
+
+* **[MerlinV2Ray 7-Platform Hardware Matrix, Checksums & Architecture Overview](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
+* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md`)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+
+---
+
+## 04. CLI Operations & Troubleshooting FAQ
+
+| Router SSH Command | Description |
+| :--- | :--- |
+| `curl -4fsSL https://merlinv2ray.com/sh \| sh -s -- --doctor` | Prints detected platform, free JFFS KB, private binary check, `XRAY_PID`, `CDNS_PID`, config preflight, and `HEALTHY=1` |
+| `/bin/sh /koolshare/scripts/mr_status.sh probe check_net` | Returns live dual-PID JSON telemetry plus domestic and proxied outbound HTTP 204 checks |
+| `/bin/sh /koolshare/scripts/mr_sub.sh sync` | Fetches subscription, validates candidate config via `/tmp` `xray run -test`, and reloads atomically |
+| `/bin/sh /koolshare/scripts/mr_config.sh stop` | Flushes `MERLINRAY` NAT chain, stops owned daemons, and restores ISP direct DNS |
+| `curl -4fsSL https://merlinv2ray.com/sh \| sh -s -- --rollback 1.0.0` | Rolls back binaries to an immutable historical version while keeping node configurations intact |
+
+<details>
+<summary><strong>1. Why does MerlinV2Ray pass Software Center Offline Install without "illegal keyword" errors?</strong></summary>
+<br>
+
+KoolCenter's `ks_tar_install.sh` blocks specific legacy package names. MerlinV2Ray uses the clean `merlinray_<platform>.tar.gz` module identifier and standard Software Center lifecycle hooks without modifying firmware installer scripts.
+
+</details>
+
+<details>
+<summary><strong>2. Does `merlinray_arm.tar.gz` really work on legacy Linux 2.6.36 routers like RT-AC68U and RT-AC88U?</strong></summary>
+<br>
+
+Yes. Because Go 1.24+ dropped Linux 2.6 kernel compatibility, our CI pipeline builds `merlinray_arm.tar.gz` specifically with **Go 1.23 and `XTLS/Xray-core v25.1.30`** (supporting Linux `2.6.32+` with full `VLESS Reality`, `VMess`, and `Shadowsocks` support) and tests every packaged ELF binary under `qemu-arm-static`.
+
+</details>
+
+<details>
+<summary><strong>3. Will installing or uninstalling MerlinV2Ray break other plugins on my router?</strong></summary>
+<br>
+
+No. All binaries live inside `/koolshare/merlinray/bin/`, zero files in `/koolshare/bin/` are touched, and zero `killall` calls exist anywhere in the codebase.
+
+</details>
 
 ---
 

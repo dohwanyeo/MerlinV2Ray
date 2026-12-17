@@ -65,7 +65,7 @@ jobs:
             --title "MerlinV2Ray ${TAG}: 7-Platform Clean V2Ray & Xray Router Plugin" \
             --notes-file RELEASE_NOTES.md
 
-  deploy-companion-pages:
+  deploy-spec-pages:
     needs: verify-and-build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build Astro companion site for GitHub Pages (/MerlinV2Ray/)
+      - name: Build Astro technical specification site for GitHub Pages (/MerlinV2Ray/)
         working-directory: site
         env:
           PUBLIC_SITE_TARGET: pages

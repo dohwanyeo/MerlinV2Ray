@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 342" width="100%" height="100%" role="img" aria-label="Three Isolation & Anti-Blackhole Guards: Zero Ads, Safe Coexistence, Atomic DNS">
+  <rect width="1280" height="342" rx="16" fill="#0B0F17"/>
+  <rect x="1" y="1" width="1278" height="340" rx="15" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <text x="40" y="30" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" letter-spacing="0.6">§01 // ISOLATED ROUTER PROXY ARCHITECTURE</text>
+  <text x="40" y="53" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="18" font-weight="800">Three Isolation & Anti-Blackhole Guards: Zero Ads, Safe Coexistence, Atomic DNS</text>
+  <line x1="40" y1="66" x2="1240" y2="66" stroke="#1E293B" stroke-width="1"/>
+
+  <g transform="translate(40, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#2D131D" stroke="#881337" stroke-width="1"/>
+    <text x="30" y="35" fill="#FB7185" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 01 · ZERO ADS & PRIVATE BINARIES</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">Zero Remote Gist · Zero Plugin Clash</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">Legacy Router Plugin Hazard</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">Fetches remote Gist HTML & clobbers /koolshare/bin</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">MerlinV2Ray v1.0.1 Isolation</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">/koolshare/merlinray/bin + /proc cmdline PID</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#2D131D"/>
+    <text x="30" y="211" fill="#FB7185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">0 remote ad scripts · 0 killall · clean uninstall</text>
+  </g>
+  <g transform="translate(448, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#13233F" stroke="#1E3A8A" stroke-width="1"/>
+    <text x="30" y="35" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 02 · TCP DNS TUNNEL & DUAL GATE</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">Both Daemons Alive Before DNS Switch</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">Encrypted Anti-Poisoning Path</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">dnsmasq -> ChinaDNS-NG (:7913) -> Xray (:7914)</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">Anti-Blackhole Startup Gate</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">Verifies both owned PIDs before writing dnsmasq</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#13233F"/>
+    <text x="30" y="211" fill="#60A5FA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">Auto-restores ISP direct DNS on any daemon exit</text>
+  </g>
+  <g transform="translate(856, 80)">
+    <rect x="0" y="0" width="384" height="236" rx="12" fill="#131924" stroke="#334155" stroke-width="1"/>
+    <path d="M 8 15 L 8 8 L 15 8 M 369 8 L 376 8 L 376 15 M 8 221 L 8 228 L 15 228 M 369 228 L 376 228 L 376 221" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+    <rect x="18" y="18" width="348" height="26" rx="6" fill="#0B2922" stroke="#065F46" stroke-width="1"/>
+    <text x="30" y="35" fill="#34D399" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="700">GUARD 03 · KERNEL ABI & ATOMIC ROLLBACK</text>
+
+    <text x="18" y="72" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="16.5" font-weight="800">Linux 2.6.36 Legacy to Wi-Fi 7 Routers</text>
+
+    <rect x="18" y="88" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="104" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">Kernel-Matched Xray Compilation</text>
+    <text x="28" y="123" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="600">Go 1.23 v25.1.30 (2.6.36) + Go 1.27 v26.11.9</text>
+
+    <rect x="18" y="140" width="348" height="44" rx="7" fill="#1A2232" stroke="#1E293B" stroke-width="1"/>
+    <text x="28" y="156" fill="#8B98AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700">Preflight & Transactional Upgrade</text>
+    <text x="28" y="175" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700">/tmp xray -test gate + automatic backup rollback</text>
+
+    <rect x="18" y="194" width="348" height="26" rx="6" fill="#0B2922"/>
+    <text x="30" y="211" fill="#34D399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif" font-size="11.8" font-weight="700">42 live QEMU binary runs · 0 keyword-block errors</text>
+  </g>
+</svg>

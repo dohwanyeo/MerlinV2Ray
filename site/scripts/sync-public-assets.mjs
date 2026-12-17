@@ -200,54 +200,9 @@ writeLf(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#181d27"/><path d="M16 47V17h7l9 16 9-16h7v30h-7V29l-9 15-9-15v18z" fill="#f8fafc"/></svg>\n`
 );
 
-// Generate crisp 1200x630 PNG social preview card
-const W = 1200, H = 630;
-const raw = Buffer.alloc((W * 3 + 1) * H);
-for (let y = 0; y < H; y++) {
-  const rowOff = y * (W * 3 + 1);
-  raw[rowOff] = 0;
-  for (let x = 0; x < W; x++) {
-    const p = rowOff + 1 + x * 3;
-    // Swiss light architectural card (#f7f8fa) with dark framing border & accent bar
-    let r = 247, g = 248, b = 250;
-    if (x < 24 || x >= W - 24 || y < 24 || y >= H - 24) {
-      r = 24; g = 29; b = 39;
-    } else if (y >= 84 && y <= 92 && x >= 80 && x <= 1120) {
-      r = 37; g = 99; b = 235;
-    } else if (x >= 80 && x <= 230 && y >= 150 && y <= 300) {
-      // Bold geometric M emblem block
-      r = 24; g = 29; b = 39;
-      const lx = x - 80, ly = y - 150;
-      const inM =
-        (lx >= 28 && lx <= 46 && ly >= 30 && ly <= 120) ||
-        (lx >= 104 && lx <= 122 && ly >= 30 && ly <= 120) ||
-        (ly >= 30 && ly <= 95 && Math.abs((lx - 37) - (ly - 30) * 0.58) < 9 && lx <= 75) ||
-        (ly >= 30 && ly <= 95 && Math.abs((113 - lx) - (ly - 30) * 0.58) < 9 && lx >= 75);
-      if (inM) { r = 248; g = 250; b = 252; }
-    } else if (y >= 510 && y <= 548 && x >= 80 && x <= 1120 && ((Math.floor(x / 160)) % 2 === 0)) {
-      r = 232; g = 236; b = 244;
-    }
-    raw[p] = r; raw[p + 1] = g; raw[p + 2] = b;
-  }
-}
-function pngChunk(type, buf) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(buf.length, 0);
-  const t = Buffer.from(type, "ascii");
-  const crcBuf = Buffer.concat([t, buf]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(zlib.crc32(crcBuf) >>> 0, 0);
-  return Buffer.concat([len, t, buf, crc]);
-}
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(W, 0);
-ihdr.writeUInt32BE(H, 4);
-ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-const ogPng = Buffer.concat([
-  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-  pngChunk("IHDR", ihdr),
-  pngChunk("IDAT", zlib.deflateSync(raw, { level: 6 })),
-  pngChunk("IEND", Buffer.alloc(0)),
-]);
-fs.writeFileSync(path.join(pubDir, "og.png"), ogPng);
-console.log(`Synced public assets for target=${isPages ? "pages" : "main"} (SKILL sha256=${skillSha256.slice(0, 16)}..., og.png=${ogPng.length}B)`);
+// Copy pre-rendered flagship 1200x630 social preview card (site/assets/og.png -> site/public/og.png)
+const ogSrc = path.join(siteDir, "assets/og.png");
+const ogDst = path.join(pubDir, "og.png");
+fs.copyFileSync(ogSrc, ogDst);
+const ogSize = fs.statSync(ogDst).size;
+console.log(`Synced public assets for target=${isPages ? "pages" : "main"} (SKILL sha256=${skillSha256.slice(0, 16)}..., og.png=${ogSize}B)`);
