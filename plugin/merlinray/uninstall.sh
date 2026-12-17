@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray clean uninstaller: restores original router network and removes all plugin files
+# MerlinV2Ray clean uninstaller: restores original router network and removes only MerlinV2Ray-owned files
 
 [ -f /koolshare/scripts/base.sh ] && . /koolshare/scripts/base.sh
 
@@ -13,14 +13,8 @@ if [ -x /koolshare/scripts/mr_config.sh ]; then
 	/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || true
 fi
 
-if [ -f /koolshare/merlinray/.owned_xray ]; then
-	rm -f /koolshare/bin/xray
-fi
-if [ -f /koolshare/merlinray/.owned_cdns ]; then
-	rm -f /koolshare/bin/chinadns-ng
-fi
-
 rm -rf /koolshare/merlinray
+rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \
       /koolshare/scripts/mr_config.sh \
@@ -46,6 +40,6 @@ dbus remove softcenter_module_merlinray_md5 >/dev/null 2>&1
 
 rm -f /koolshare/scripts/uninstall_merlinray.sh >/dev/null 2>&1
 
-echo_date "MerlinV2Ray 已彻底卸载，路由器已恢复原厂转发与 DNS 状态。"
+echo_date "MerlinV2Ray 已彻底卸载，其他插件共享程序未受影响，路由器已恢复原厂转发与 DNS 状态。"
 echo "XU6J03M6"
 exit 0

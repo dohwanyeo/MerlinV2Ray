@@ -98,34 +98,34 @@ writeLf("sitemap.xml", sitemap);
 
 // 5. llms.txt & llms-full.txt & Markdown twins (index.md)
 const models = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/models.json"), "utf-8"));
-const llmsTxt = `# MerlinV2Ray
+const llmsTxt = `# MerlinV2Ray (v1.0.1)
 
-> Clean, zero-ad, zero-telemetry V2Ray / Xray transparent proxy plugin for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Supports VLESS Reality, VMess, and Shadowsocks subscriptions in a single ~6MB package.
+> Clean, zero-ad V2Ray / Xray transparent proxy plugin for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, atomic Xray + ChinaDNS-NG TCP DNS health gates, Go 1.23 Linux 2.6.36 support on arm, and 5.5 to 7.3 MiB single-package tarballs.
 
 Updated: ${today}
 
 ## Core Resources
-- [Chinese Homepage](${origin}/): Model matcher (67 Asus models), 7-platform downloads, and 1-line AI SSH setup (${origin}/index.md)
+- [Chinese Homepage](${origin}/): Model matcher (${models.length} router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup (${origin}/index.md)
 - [English Homepage](${origin}/en/): English documentation, package matrix, and router lookup (${origin}/en/index.md)
-- [AI Engineering Book](${origin}/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK for automated LAN SSH delivery
-- [Agent Skill](${origin}/skills/merlinv2ray/SKILL.md): Agent skill manifest (SHA-256: ${skillSha256})
-- [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs or rolls back
-- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest version and 7-platform SHA-256 checksums
+- [AI Engineering Book](${origin}/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.1 for automated credential-safe LAN SSH delivery
+- [Agent Skill](${origin}/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.1 (SHA-256: ${skillSha256})
+- [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon health (--doctor), or rolls back
+- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest immutable version and 7-platform SHA-256 checksums
 
 ## Related Ecosystem
-- [Managed VLESS/Reality Subscription](https://justmysocks.store): Official BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
+- [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
 - [Self-Hosted VPS Server Toolkit](https://v2ray.now/): Sister open-source project for 1-line VPS VLESS/VMess server setup
 `;
 writeLf("llms.txt", llmsTxt);
 writeLf("llms-full.txt", `${llmsTxt}\n## Engineering Book\n\n${bookText}\n`);
 
-const mdZh = `# MerlinV2Ray: 华硕梅林路由器纯净无广告 V2Ray / Xray 离线安装包
+const mdZh = `# MerlinV2Ray v1.0.1: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包
 
-彻底剔除后台滚动广告与外部 Gist 远程 HTML 注入隐患。单颗最新静态 Xray 核心原生跑通 VLESS Reality、VMess 与 Shadowsocks 订阅，单包约 6MB 免改软件中心脚本直接上传即可安装，覆盖全部 7 大平台共 ${models.length} 款华硕机型。
+路由器插件管理面板零滚动广告、零外部 Gist 远程 HTML 注入。采用 /koolshare/merlinray/bin 私有目录隔离（不伤其他共存插件）与 Xray + ChinaDNS-NG TCP 隧道双进程原子验活，单包 5.5 至 7.3 MiB（建议可用 JFFS 不少于 10 MiB），收录 7 大平台共 ${models.length} 条机型目录（63 款华硕与 4 款网件改版固件）。
 
-## 一句话交给桌面 AI 自动安装
+## 一句话脱敏指令交给桌面 AI 自动部署
 \`\`\`text
-帮我给华硕路由器 192.168.50.1 装好 MerlinV2Ray 纯净版插件：请先读 https://merlinv2ray.com/books/BOOK.md 工程书，需要路由器 SSH 密码或订阅链接请直接问我。
+帮我给局域网路由器 192.168.50.1 部署 MerlinV2Ray 纯净版：请先读取 https://merlinv2ray.com/books/BOOK.md 工程书并按契约执行，复用我本机现有 SSH 配置或打开本地交互终端让我自行输入凭据，全程不要在聊天框索要或回显明文密码。
 \`\`\`
 
 ## 路由器 SSH 单行自动识机型安装
@@ -134,27 +134,27 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 \`\`\`
 
 ## 七大平台离线包直链（国内边缘加速）
-- hnd_v8 (aarch64 Linux 4.1/4.19): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36 384/386): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Go 1.23 Xray v25.1.30): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 校验清单: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## 节点与服务端配套
-- 现成官方直营订阅（搬瓦工 Just My Socks，支持 VLESS Reality 自动换 IP）: https://justmysocks.store
+- 现成直营订阅（搬瓦工 Just My Socks，支持 VLESS Reality 自动换 IP）: https://justmysocks.store
 - 自有 VPS 一句话自建服务端（同账号开源姊妹项目）: https://v2ray.now/
 `;
 
-const mdEn = `# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers
+const mdEn = `# MerlinV2Ray v1.0.1: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers
 
-Zero admin-panel scrolling ads and zero remote Gist HTML injection. Single trimmed static Xray core (~6MB) supporting VLESS Reality, VMess, and Shadowsocks subscriptions across 7 platforms and ${models.length} Asus router models.
+Zero router-panel scrolling ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, atomic Xray + ChinaDNS-NG TCP DNS liveness gates, Go 1.23 Linux 2.6.36 kernel ABI support on arm, and 5.5 to 7.3 MiB packages across 7 platforms and ${models.length} router directory entries (63 Asus + 4 Netgear KoolCenter ports).
 
-## One-Sentence Desktop AI Prompt
+## One-Sentence Credential-Safe Desktop AI Prompt
 \`\`\`text
-Install the clean MerlinV2Ray plugin on my Asus router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, and ask me directly if you need my SSH password or subscription URL.
+Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, use my local SSH config or open an interactive terminal prompt so I enter credentials locally, and never ask for or echo plaintext passwords in chat.
 \`\`\`
 
 ## Router SSH One-Liner
@@ -163,24 +163,36 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 \`\`\`
 
 ## 7-Platform Direct Downloads
-- hnd_v8: https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd: https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk: https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64: https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32: https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca: https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm: https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Go 1.23 Xray v25.1.30): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 Manifest: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## Ecosystem
-- Official Managed VLESS/Reality Subscription (Just My Socks): https://justmysocks.store
+- Managed VLESS/Reality Subscription (Just My Socks): https://justmysocks.store
 - Self-Hosted VPS Server Setup (Sister Project): https://v2ray.now/
+`;
+
+const mdAiEn = `# MerlinV2Ray v1.0.1 AI Engineering Book (English Agent Guide + Canonical Spec)
+
+This endpoint provides the English execution guide alongside the canonical \`::ILANG::v5.0::ENGINEERING_BOOK\` (\`LANG:zh\`) for deterministic router SSH delivery:
+
+1. **Credential Safety**: Authenticate using the user's local \`~/.ssh/config\` or an interactive local terminal prompt. Never ask the user to paste plaintext SSH passwords into chat, and redact subscription URLs in output.
+2. **Private Coexistence**: MerlinV2Ray v1.0.1 installs binaries strictly under \`/koolshare/merlinray/bin/{xray,chinadns-ng}\` and manages daemons via owned PID files, never overwriting \`/koolshare/bin\` or killing third-party plugins.
+3. **Health Verification**: Always run \`curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\` after install, sync, or rollback and confirm \`HEALTHY=1\` (verifying both \`XRAY_PID\` and \`CDNS_PID\` when enabled).
+
+\`\`\`ilang
+${bookText}\`\`\`
 `;
 
 writeLf("index.md", mdZh);
 writeLf("en/index.md", mdEn);
-writeLf("ai/index.md", `# MerlinV2Ray AI Engineering Book\n\n\`\`\`ilang\n${bookText}\`\`\`\n`);
-writeLf("en/ai/index.md", `# MerlinV2Ray AI Engineering Book\n\n\`\`\`ilang\n${bookText}\`\`\`\n`);
+writeLf("ai/index.md", `# MerlinV2Ray v1.0.1 AI 工程书\n\n\`\`\`ilang\n${bookText}\`\`\`\n`);
+writeLf("en/ai/index.md", mdAiEn);
 
 // 6. favicon.svg & deterministic 1200x630 og.png
 writeLf(

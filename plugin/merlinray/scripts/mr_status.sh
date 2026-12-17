@@ -1,14 +1,24 @@
 #!/bin/sh
-# MerlinV2Ray live status & connectivity probe
+# MerlinV2Ray live dual-process status & DNS/outbound connectivity probe
 
 . /koolshare/scripts/mr_base.sh
 
 probe_status() {
-	xray_pid=$(pidof xray 2>/dev/null | awk '{print $1}')
-	cdns_pid=$(pidof chinadns-ng 2>/dev/null | awk '{print $1}')
+	xray_pid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+	cdns_pid=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
 	xray_ver=""
-	if [ -x /koolshare/bin/xray ]; then
-		xray_ver=$(/koolshare/bin/xray version 2>/dev/null | awk 'NR==1 {print $2}')
+	if [ -x "$MR_XRAY_BIN" ]; then
+		xray_ver=$("$MR_XRAY_BIN" version 2>/dev/null | awk 'NR==1 {print $2}')
+	fi
+
+	both_up="false"
+	if [ -n "$xray_pid" ] && [ -n "$cdns_pid" ]; then
+		both_up="true"
+	fi
+
+	degraded="false"
+	if [ "$(mr_get mr_enable)" = "1" ] && [ "$both_up" != "true" ]; then
+		degraded="true"
 	fi
 
 	cn_ok="down"
@@ -17,16 +27,16 @@ probe_status() {
 		if curl -4fsSI --connect-timeout 3 --max-time 5 "http://connectivitycheck.platform.hicloud.com/generate_204" >/dev/null 2>&1; then
 			cn_ok="ok"
 		fi
-		if [ -n "$xray_pid" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
+		if [ "$both_up" = "true" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
 			intl_ok="ok"
 		fi
 	else
-		[ -n "$xray_pid" ] && cn_ok="ready"
-		[ -n "$xray_pid" ] && intl_ok="running"
+		[ "$both_up" = "true" ] && cn_ok="ready"
+		[ "$both_up" = "true" ] && intl_ok="running"
 	fi
 
-	status_json=$(printf '{"running":%s,"xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
-		"$( [ -n "$xray_pid" ] && echo true || echo false )" \
+	status_json=$(printf '{"running":%s,"degraded":%s,"xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
+		"$both_up" "$degraded" \
 		"$xray_pid" "$cdns_pid" "$xray_ver" "$cn_ok" "$intl_ok" \
 		"$(mr_get mr_active_name)" "$(mr_get mr_mode)")
 

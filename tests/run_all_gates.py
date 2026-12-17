@@ -86,13 +86,26 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
 
 def gate2_network_symmetry() -> None:
     cfg = (ROOT / "plugin/merlinray/scripts/mr_config.sh").read_text(encoding="utf-8")
+    inst = (ROOT / "plugin/merlinray/install.sh").read_text(encoding="utf-8")
     uninst = (ROOT / "plugin/merlinray/uninstall.sh").read_text(encoding="utf-8")
     for token in ("MERLINRAY", "mr_whitelist", "mr_blacklist", "mr_gfwlist", "mr_chnroute", "MERLINRAY_HOOK", "mr_sub_sync"):
         if cfg.count(token) < 2:
             fail(f"mr_config.sh lacks symmetric setup/teardown for {token}")
     if "mr_config.sh stop" not in uninst:
         fail("uninstall.sh does not invoke mr_config.sh stop before file removal")
-    print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook setup & teardown symmetry verified.")
+    for sfile in (ROOT / "plugin/merlinray").rglob("*.sh"):
+        stxt = sfile.read_text(encoding="utf-8")
+        if "killall " in stxt:
+            fail(f"{sfile.relative_to(ROOT)} uses generic killall (must use owned PID file)")
+    if "/koolshare/bin/xray" in inst or "/koolshare/bin/chinadns-ng" in inst:
+        fail("install.sh touches shared /koolshare/bin/ (must isolate in /koolshare/merlinray/bin/)")
+    if "/koolshare/bin/xray" in uninst or "/koolshare/bin/chinadns-ng" in uninst:
+        fail("uninstall.sh touches shared /koolshare/bin/ (must preserve third-party binaries)")
+    if "socks5://" in cfg and "chinadns-ng" in cfg:
+        pass
+    if '-t "socks5://' in cfg:
+        fail("mr_config.sh passes unsupported socks5:// upstream to chinadns-ng")
+    print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook symmetry & private binary/PID isolation verified.")
 
 
 def gate5_zero_ad_secret_deai() -> None:
@@ -129,8 +142,8 @@ def gate5_zero_ad_secret_deai() -> None:
         if secret_re.search(txt):
             fail(f"Potential secret/key material detected in {p.relative_to(ROOT)}")
 
-        # DeAI & punctuation hard check on all user-facing docs, web pages, and panel
-        if p.suffix.lower() in {".md", ".astro", ".asp", ".html"} and p.name != "BOOK.md":
+        # DeAI & punctuation hard check on all user-facing docs, web pages, and panel (including BOOK.md!)
+        if p.suffix.lower() in {".md", ".astro", ".asp", ".html"}:
             for bad_char in ("\u2014", "\u2013", "\u300c", "\u300d"):
                 if bad_char in txt:
                     fail(f"Forbidden punctuation {bad_char!r} found in {p.relative_to(ROOT)}")

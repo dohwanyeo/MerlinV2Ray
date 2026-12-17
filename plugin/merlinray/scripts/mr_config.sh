@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray transparent proxy controller (iptables NAT + ipset + chinadns-ng + dnsmasq)
+# MerlinV2Ray transparent proxy controller (iptables NAT + ipset + chinadns-ng TCP tunnel + dnsmasq)
 
 . /koolshare/scripts/mr_base.sh
 
@@ -56,36 +56,86 @@ setup_ipsets() {
 }
 
 start_processes() {
+	mode="$1"
+	[ -z "$mode" ] && mode="gfw"
+	[ -x "$MR_XRAY_BIN" ] || { echo_date "缺少私有 Xray 可执行文件：${MR_XRAY_BIN}"; return 1; }
+	[ -x "$MR_CDNS_BIN" ] || { echo_date "缺少私有 ChinaDNS-NG 可执行文件：${MR_CDNS_BIN}"; return 1; }
+
 	if [ ! -s "$MR_XRAY_JSON" ]; then
 		/bin/sh /koolshare/scripts/mr_sub.sh build || return 1
 	fi
-	killall xray >/dev/null 2>&1 || true
-	killall chinadns-ng >/dev/null 2>&1 || true
+	if ! "$MR_XRAY_BIN" run -test -c "$MR_XRAY_JSON" >/dev/null 2>&1; then
+		echo_date "Xray 运行配置预检未通过，拒绝切换进程。"
+		return 1
+	fi
 
-	/koolshare/bin/xray run -c "$MR_XRAY_JSON" >/dev/null 2>&1 &
-	i=0
-	while [ "$i" -lt 8 ]; do
-		if pidof xray >/dev/null 2>&1; then
-			break
-		fi
-		sleep 1
-		i=$((i + 1))
-	done
-	pidof xray >/dev/null 2>&1 || { echo_date "Xray 进程启动失败！"; return 1; }
-	echo_date "Xray 核心启动成功（PID: $(pidof xray)）。"
+	mr_kill_owned "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN"
+	mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
+
+	"$MR_XRAY_BIN" run -c "$MR_XRAY_JSON" >/dev/null 2>&1 &
+	xpid=$!
+	printf '%s\n' "$xpid" >"$MR_XRAY_PIDFILE"
 
 	wan_dns=$(nvram get wan0_dns 2>/dev/null | awk '{print $1}')
-	[ -z "$wan_dns" ] && wan_dns="223.5.5.5"
-	if [ -x /koolshare/bin/chinadns-ng ]; then
-		/koolshare/bin/chinadns-ng \
-			-b 127.0.0.1 \
-			-l "${MR_DNS_PORT}" \
-			-c "${wan_dns},223.5.5.5" \
-			-t "socks5://127.0.0.1:${MR_SOCKS_PORT}#8.8.8.8:53" \
-			--gfwlist-file "$MR_RULES/gfwlist.txt" \
-			--chnlist-first \
-			-N >/dev/null 2>&1 &
+	case "$wan_dns" in
+		''|127.*|0.0.0.0) wan_dns="223.5.5.5" ;;
+	esac
+
+	case "$mode" in
+		chn)
+			"$MR_CDNS_BIN" \
+				-b 127.0.0.1 \
+				-l "${MR_DNS_PORT}" \
+				-c "${wan_dns},223.5.5.5" \
+				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-g "$MR_RULES/gfwlist.txt" \
+				-4 mr_chnroute \
+				-N >/dev/null 2>&1 &
+			;;
+		global)
+			"$MR_CDNS_BIN" \
+				-b 127.0.0.1 \
+				-l "${MR_DNS_PORT}" \
+				-c "${wan_dns},223.5.5.5" \
+				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-g "$MR_RULES/gfwlist.txt" \
+				-d gfw \
+				-N >/dev/null 2>&1 &
+			;;
+		*)
+			"$MR_CDNS_BIN" \
+				-b 127.0.0.1 \
+				-l "${MR_DNS_PORT}" \
+				-c "${wan_dns},223.5.5.5" \
+				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-g "$MR_RULES/gfwlist.txt" \
+				-d chn \
+				-N >/dev/null 2>&1 &
+			;;
+	esac
+	cpid=$!
+	printf '%s\n' "$cpid" >"$MR_CDNS_PIDFILE"
+
+	sleep 1
+
+	live_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+	live_cpid=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
+	if [ -z "$live_xpid" ]; then
+		wait "$xpid" >/dev/null 2>&1 || true
+		mr_kill_owned "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN"
+		rm -f "$MR_XRAY_PIDFILE"
+		echo_date "Xray 核心进程启动失败或异常退出！"
+		return 1
 	fi
+	if [ -z "$live_cpid" ]; then
+		wait "$cpid" >/dev/null 2>&1 || true
+		mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
+		rm -f "$MR_CDNS_PIDFILE"
+		echo_date "ChinaDNS-NG 防污染 DNS 进程启动失败或参数错误，已中止切换以保护原厂 DNS！"
+		return 1
+	fi
+
+	echo_date "双核心启动并通过存活校验（Xray PID: ${live_xpid}, ChinaDNS-NG PID: ${live_cpid}）。"
 	return 0
 }
 
@@ -107,7 +157,6 @@ server=127.0.0.1#${MR_DNS_PORT}
 EOF
 	fi
 
-	# Fallback postconf hook for firmware builds without dnsmasq.d auto-include
 	mkdir -p /jffs/scripts
 	if [ ! -f /jffs/scripts/dnsmasq.postconf ]; then
 		printf '#!/bin/sh\n' >/jffs/scripts/dnsmasq.postconf
@@ -180,9 +229,10 @@ do_start() {
 	echo_date "正在启动 MerlinV2Ray 透明代理（模式：${mode}）..."
 	stop_conflicting_legacy_proxy
 	setup_ipsets "$mode"
-	if ! start_processes; then
+	if ! start_processes "$mode"; then
 		do_stop "keep_flag"
 		mr_set mr_enable "0"
+		echo_date "启动失败，已回滚清理并保持原厂直连 DNS。"
 		return 1
 	fi
 	setup_dnsmasq "$mode"
@@ -198,8 +248,8 @@ do_stop() {
 	echo_date "正在停止 MerlinV2Ray 并清理转发与 DNS 规则..."
 	flush_iptables
 	remove_hooks
-	killall chinadns-ng >/dev/null 2>&1 || true
-	killall xray >/dev/null 2>&1 || true
+	mr_kill_owned "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN"
+	mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
 	for setname in mr_whitelist mr_blacklist mr_gfwlist mr_chnroute; do
 		ipset destroy "$setname" >/dev/null 2>&1 || true
 	done
@@ -211,9 +261,13 @@ do_stop() {
 
 do_reload() {
 	mode=$(mr_get mr_mode)
-	[ -z "$mode" ] && mode="gfw"
+	case "$mode" in gfw|chn|global) ;; *) mode="gfw" ;; esac
 	setup_ipsets "$mode"
-	start_processes || return 1
+	if ! start_processes "$mode"; then
+		do_stop "keep_flag"
+		echo_date "热重载失败，已临时回退直连保护 DNS，保留启用标记以便下次同步自动重试恢复。"
+		return 1
+	fi
 	setup_dnsmasq "$mode"
 	apply_iptables "$mode"
 	install_hooks
@@ -229,7 +283,13 @@ case "$1" in
 	reload) do_reload ;;
 	nat)
 		if [ "$(mr_get mr_enable)" = "1" ]; then
-			pidof xray >/dev/null 2>&1 && apply_iptables "$(mr_get mr_mode)" || do_start
+			x_alive=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+			c_alive=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
+			if [ -n "$x_alive" ] && [ -n "$c_alive" ]; then
+				apply_iptables "$(mr_get mr_mode)"
+			else
+				do_start
+			fi
 		fi
 		;;
 	*)

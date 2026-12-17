@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Go 1.25
+      - name: Setup Go 1.23 (for Linux 2.6.36 arm target; modern targets auto-select Go 1.27 via GOTOOLCHAIN=auto)
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
+          go-version: "1.23.x"
 
       - name: Install BusyBox, QEMU user-static, binutils & UPX
         run: |
@@ -51,19 +51,19 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Publish GitHub Release on version tag
+      - name: Publish immutable GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/* --clobber
-          else
-            gh release create "${TAG}" dist/* \
-              --title "MerlinV2Ray ${TAG}: 7-Platform Clean V2Ray & Xray Router Plugin" \
-              --notes-file RELEASE_NOTES.md
+            echo "Release ${TAG} already exists; published releases are immutable (bump version instead of clobbering)." >&2
+            exit 1
           fi
+          gh release create "${TAG}" dist/* \
+            --title "MerlinV2Ray ${TAG}: 7-Platform Clean V2Ray & Xray Router Plugin" \
+            --notes-file RELEASE_NOTES.md
 
   deploy-companion-pages:
     needs: verify-and-build

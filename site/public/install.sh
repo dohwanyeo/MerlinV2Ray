@@ -114,20 +114,57 @@ calc_sha256() {
 	fi
 }
 
+read_pidfile_alive() {
+	pf="$1"
+	[ -f "$pf" ] || return 1
+	p=$(sed -n '1p' "$pf" 2>/dev/null | tr -d '\r\n ')
+	case "$p" in ''|*[!0-9]*) return 1 ;; esac
+	kill -0 "$p" 2>/dev/null || return 1
+	if [ -r "/proc/$p/stat" ]; then
+		st=$(sed 's/^.*)//' "/proc/$p/stat" 2>/dev/null | awk '{print $1}')
+		[ "$st" = "Z" ] && return 1
+	fi
+	printf '%s\n' "$p"
+}
+
 run_doctor() {
 	detect_router_platform
 	JFFS_KB=$(df -k /jffs 2>/dev/null | awk 'NR==2 {print $4}')
 	INST_VER=$(dbus get mr_version 2>/dev/null || true)
 	ENABLE=$(dbus get mr_enable 2>/dev/null || echo "0")
 	NODES=$(dbus get mr_node_count 2>/dev/null || echo "0")
-	XRAY_PID=$(pidof xray 2>/dev/null | awk '{print $1}' || true)
-	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_PID=%s\n' \
-		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$NODES" "${XRAY_PID:-none}"
+	XRAY_BIN_OK="0"
+	CDNS_BIN_OK="0"
+	[ -x /koolshare/merlinray/bin/xray ] && XRAY_BIN_OK="1"
+	[ -x /koolshare/merlinray/bin/chinadns-ng ] && CDNS_BIN_OK="1"
+
+	XRAY_PID=$(read_pidfile_alive /var/run/merlinray_xray.pid || read_pidfile_alive /tmp/merlinray_xray.pid || true)
+	CDNS_PID=$(read_pidfile_alive /var/run/merlinray_cdns.pid || read_pidfile_alive /tmp/merlinray_cdns.pid || true)
+
+	CFG_OK="0"
+	if [ "$XRAY_BIN_OK" = "1" ] && [ -s /koolshare/merlinray/xray.json ]; then
+		if /koolshare/merlinray/bin/xray run -test -c /koolshare/merlinray/xray.json >/dev/null 2>&1; then
+			CFG_OK="1"
+		fi
+	fi
+
+	HEALTHY="1"
+	if [ "$ENABLE" = "1" ]; then
+		if [ -z "$XRAY_PID" ] || [ -z "$CDNS_PID" ] || [ "$CFG_OK" != "1" ]; then
+			HEALTHY="0"
+		fi
+	fi
+
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nCONFIG_VALID=%s\nHEALTHY=%s\n' \
+		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$NODES" \
+		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$CFG_OK" "$HEALTHY"
+
+	[ "$HEALTHY" = "1" ] || return 1
 }
 
 if [ "$ACTION" = "doctor" ]; then
 	run_doctor
-	exit 0
+	exit $?
 fi
 
 if [ "$ACTION" = "uninstall" ]; then

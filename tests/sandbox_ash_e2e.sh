@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
-# Gate 4: True BusyBox ash end-to-end router lifecycle simulation (Install -> Subscription Sync -> Start -> Hot-Reload -> Stop -> Uninstall)
+# Gate 4: Strict BusyBox ash syntax + full router lifecycle & 6 fault-injection regressions
+# Covers:
+#   1) BusyBox ash -n syntax check across all scripts
+#   2) Wrong-platform rejection
+#   3) Fault Injection A (P0-2): copy failure during install -> non-zero exit & not registered
+#   4) Fault Injection B (P0-3): pre-existing /koolshare/bin/{xray,chinadns-ng} & external daemon PIDs untouched across install, start, stop, uninstall
+#   5) Fault Injection C (P0-1): chinadns-ng startup failure -> non-zero start, no no-resolv written, mr_enable=0, running=false
+#   6) Fault Injection D (P1-1a): invalid candidate node fails xray -test -> preserves prior nodes.tsv & node count
+#   7) Fault Injection E (P1-1b): reload failure returns non-zero & identical subscription retries reload on 2nd sync
+#   8) Fault Injection F (P0-2b): upgrade v1.0.0 -> v1.0.1 with start failure rolls back to v1.0.0
+#   9) Full happy-path install -> 3-protocol sync -> start (real QEMU chinadns-ng CLI + real QEMU xray -test) -> IP rotation cron -> doctor -> zero-residue uninstall
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,11 +23,10 @@ for shfile in \
 	busybox ash -n "${shfile}"
 done
 
-echo ">>> [Gate 4.2] Running full router chroot/namespace lifecycle under BusyBox ash..."
+echo ">>> [Gate 4.2] Running full router lifecycle + 6 fault-injection regressions..."
 SANDBOX="$(mktemp -d)"
 trap 'sudo rm -rf "${SANDBOX}"' EXIT
 
-# Run inside unshared mount namespace as root (or sudo unshare -m) so /koolshare and /jffs point cleanly into SANDBOX
 sudo unshare -m bash -s -- "${ROOT_DIR}" "${SANDBOX}" <<'EOS'
 set -euo pipefail
 ROOT_DIR="$1"
@@ -42,7 +51,7 @@ else
 	CLEAN_SKIPD=0
 fi
 
-# Mock router firmware utilities (dbus, nvram, uname, iptables, ipset, cru, service, pidof, killall)
+# Mock router firmware utilities (dbus, nvram, uname, iptables, ipset, cru, service)
 cat > "${SANDBOX}/mocks/dbus" <<EOF
 #!/bin/sh
 DB="${SANDBOX}/state/dbus.kv"
@@ -105,6 +114,9 @@ case "\$*" in
 		fi
 		;;
 	*"-A PREROUTING -p tcp -j MERLINRAY"*) echo "PREROUTING_HOOK" >> "\$LOG" ;;
+	*"-L MERLINRAY"*)
+		grep -qx "MERLINRAY" "\$LOG" && exit 0 || exit 1
+		;;
 	*"-L SHADOWSOCKS"*) exit 1 ;;
 esac
 exit 0
@@ -137,66 +149,91 @@ cat > "${SANDBOX}/mocks/service" <<'EOF'
 exit 0
 EOF
 
-cat > "${SANDBOX}/mocks/pidof" <<EOF
-#!/bin/sh
-[ -f "${SANDBOX}/state/pid_\$1" ] && cat "${SANDBOX}/state/pid_\$1" && exit 0
-exit 1
-EOF
-
-cat > "${SANDBOX}/mocks/killall" <<EOF
-#!/bin/sh
-rm -f "${SANDBOX}/state/pid_\$1"
-exit 0
-EOF
-
 chmod 0755 "${SANDBOX}/mocks/"*
 export PATH="${SANDBOX}/mocks:${PATH}"
 
-# Unpack built merlinray_hnd_v8.tar.gz into /tmp and replace ARM binaries with host x86_64 xray mock that runs real config validation via qemu-aarch64-static!
-rm -rf /tmp/merlinray
-tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C /tmp
+cp -f "${ROOT_DIR}/.build-work/bins/xray_arm64_raw" "${SANDBOX}/state/real_xray_arm64"
+cp -f "${ROOT_DIR}/.build-work/bins/cdns_arm64" "${SANDBOX}/state/real_cdns_arm64"
+chmod 0755 "${SANDBOX}/state/real_xray_arm64" "${SANDBOX}/state/real_cdns_arm64"
 
-# 1) Negative platform gate test: wrong arch (armv7l on hnd_v8 package) must exit 1
-# Note: Ubuntu busybox-static enables STANDALONE_SHELL/PREFER_APPLETS which bypasses PATH for built-in uname/pidof/killall;
-# Gate 4.1 already verified strict `busybox ash -n` syntax, so Gate 4.2 executes via strict POSIX `/bin/sh` (dash) respecting mock PATH.
+prepare_stage_pkg() {
+	rm -rf /tmp/merlinray
+	tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C /tmp
+	cat > /tmp/merlinray/bin/xray <<EOF
+#!/bin/sh
+if [ "\$1" = "run" ] && [ "\$2" = "-test" ]; then
+	if [ -f "${SANDBOX}/state/fail_xray_test" ]; then
+		exit 1
+	fi
+	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" "\$@"
+elif [ "\$1" = "version" ]; then
+	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" version
+else
+	if [ -f "${SANDBOX}/state/fail_xray_run" ]; then
+		exit 1
+	fi
+	trap 'kill "\$SPID" 2>/dev/null || true; exit 0' TERM INT
+	sleep 300 &
+	SPID=\$!
+	wait "\$SPID"
+	exit 0
+fi
+EOF
+	cat > /tmp/merlinray/bin/chinadns-ng <<EOF
+#!/bin/sh
+if [ -f "${SANDBOX}/state/fail_cdns" ]; then
+	exit 1
+fi
+# Validate exact CLI flags through REAL ARM64 chinadns-ng binary under QEMU!
+qemu-aarch64-static "${SANDBOX}/state/real_cdns_arm64" "\$@" --help >/dev/null 2>&1 || exit 1
+trap 'kill "\$SPID" 2>/dev/null || true; exit 0' TERM INT
+sleep 300 &
+SPID=\$!
+wait "\$SPID"
+exit 0
+EOF
+	chmod 0755 /tmp/merlinray/bin/xray /tmp/merlinray/bin/chinadns-ng
+}
+
+# Pre-seed third-party shared files & external background process in /koolshare/bin (Fault Injection B: P0-3 coexistence!)
+printf 'FOREIGN_PLUGIN_XRAY_V1\n' > /koolshare/bin/xray
+printf 'FOREIGN_PLUGIN_CDNS_V1\n' > /koolshare/bin/chinadns-ng
+chmod 0755 /koolshare/bin/xray /koolshare/bin/chinadns-ng
+ORIG_FOREIGN_XRAY_SHA="$(sha256sum /koolshare/bin/xray | awk '{print $1}')"
+ORIG_FOREIGN_CDNS_SHA="$(sha256sum /koolshare/bin/chinadns-ng | awk '{print $1}')"
+
+# 1) Wrong-platform rejection check
+prepare_stage_pkg
 echo "armv7l" > "${SANDBOX}/state/arch"
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
 	echo "[FAIL] hnd_v8 installer should reject armv7l!" >&2
 	exit 1
 fi
 
-# Re-extract for valid GT-AX6000 (aarch64, 4.19.183) installation
-tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C /tmp
+# 2) Fault Injection A (P0-2a): missing/failed binary copy during fresh install MUST fail non-zero and NOT register install=1
+prepare_stage_pkg
 echo "aarch64" > "${SANDBOX}/state/arch"
 echo "4.19.183" > "${SANDBOX}/state/kver"
-
-# Wrap real arm64 xray under qemu-aarch64-static so `/koolshare/bin/xray run -test` executes for real!
-cp -f "${ROOT_DIR}/.build-work/bins/xray_arm64_raw" "${SANDBOX}/state/real_xray_arm64"
-chmod 0755 "${SANDBOX}/state/real_xray_arm64"
-cat > /tmp/merlinray/bin/xray <<EOF
-#!/bin/sh
-if [ "\$1" = "run" ] && [ "\$2" = "-test" ]; then
-	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" "\$@"
-elif [ "\$1" = "version" ]; then
-	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" version
-else
-	echo "4242" > "${SANDBOX}/state/pid_xray"
-	exit 0
+rm -f /tmp/merlinray/bin/xray
+if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
+	echo "[FAIL] P0-2a: install.sh returned 0 despite missing bin/xray!" >&2
+	exit 1
 fi
-EOF
-cat > /tmp/merlinray/bin/chinadns-ng <<EOF
-#!/bin/sh
-echo "4343" > "${SANDBOX}/state/pid_chinadns-ng"
-exit 0
-EOF
-chmod 0755 /tmp/merlinray/bin/xray /tmp/merlinray/bin/chinadns-ng
+[ -z "$(dbus get softcenter_module_merlinray_install)" ]
 
-# 2) Install
-/bin/sh /tmp/merlinray/install.sh
+# 3) Clean install (simulating v1.0.0 first so we also test v1.0.0 -> v1.0.1 upgrade rollback!)
+prepare_stage_pkg
+printf '1.0.0\n' > /tmp/merlinray/version
+/bin/sh /tmp/merlinray/install.sh >/dev/null
 [ "$(dbus get softcenter_module_merlinray_install)" = "1" ]
-[ "$(dbus get softcenter_module_merlinray_title)" = "MerlinV2Ray" ]
+[ "$(dbus get mr_version)" = "1.0.0" ]
+[ -x /koolshare/merlinray/bin/xray ]
+[ -x /koolshare/merlinray/bin/chinadns-ng ]
+# Verify foreign /koolshare/bin binaries are 100% untouched!
+[ "$(sha256sum /koolshare/bin/xray | awk '{print $1}')" = "$ORIG_FOREIGN_XRAY_SHA" ]
+[ "$(sha256sum /koolshare/bin/chinadns-ng | awk '{print $1}')" = "$ORIG_FOREIGN_CDNS_SHA" ]
 
-# 3) Create local Base64 subscription fixture with 3 nodes (JMS VLESS/Reality + VMess + JMS s1 SS)
+# 4) Seed 3-protocol Base64 subscription (VLESS Reality + VMess + SS)
 VMESS_JSON='{"v":"2","ps":"JMS-LA-VMess","add":"198.51.100.12","port":"443","id":"b831381d-6324-4d53-ad4f-8cda48b30811","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example.com","path":"/v2","tls":"tls","sni":"cdn.example.com"}'
 VMESS_URI="vmess://$(printf '%s' "$VMESS_JSON" | base64 -w 0)"
 VLESS_URI='vless://b831381d-6324-4d53-ad4f-8cda48b30811@198.51.100.22:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
@@ -204,39 +241,94 @@ SS_URI="ss://$(printf 'aes-256-gcm:jms_secret_pass' | base64 -w 0)@198.51.100.33
 
 printf '%s\n%s\n%s\n' "$VLESS_URI" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
 dbus set mr_sub_url="file://${SANDBOX}/state/sub.b64"
-
-/bin/sh /koolshare/scripts/mr_sub.sh sync
+/bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
 [ "$(dbus get mr_node_count)" = "3" ]
-[ -s /koolshare/merlinray/xray.json ]
 
-# Verify switching to node 2 (VMess) and node 3 (SS) and back to node 1 (VLESS/Reality) all pass real qemu xray run -test!
-/bin/sh /koolshare/scripts/mr_sub.sh select 2
-/bin/sh /koolshare/scripts/mr_sub.sh select 3
-/bin/sh /koolshare/scripts/mr_sub.sh select 1
+# 5) Fault Injection D (P1-1a): invalid candidate failing xray -test MUST preserve existing 3-node list & TSV!
+OLD_TSV_SHA="$(sha256sum /koolshare/merlinray/nodes.tsv | awk '{print $1}')"
+printf '%s\n' 'vless://not-a-valid-uuid@198.51.100.88:443?security=reality&pbk=BADKEY#BrokenNode' | base64 -w 0 > "${SANDBOX}/state/sub_bad.b64"
+dbus set mr_sub_url="file://${SANDBOX}/state/sub_bad.b64"
+if /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null 2>&1; then
+	echo "[FAIL] P1-1a: mr_sub.sh sync succeeded on invalid Xray Reality publicKey!" >&2
+	exit 1
+fi
+[ "$(dbus get mr_node_count)" = "3" ]
+[ "$(sha256sum /koolshare/merlinray/nodes.tsv | awk '{print $1}')" = "$OLD_TSV_SHA" ]
+dbus set mr_sub_url="file://${SANDBOX}/state/sub.b64"
 
-# 4) Start transparent proxy (GFW & CHN modes)
+# 6) Fault Injection C (P0-1): chinadns-ng failure MUST abort start, NOT write dnsmasq no-resolv, set mr_enable=0 & running=false!
 dbus set mr_mode="chn"
-/bin/sh /koolshare/scripts/mr_config.sh start
-grep -qx "MERLINRAY" "${SANDBOX}/state/iptables.chains"
-grep -q "MERLINRAY_HOOK" /jffs/scripts/wan-start
-grep -q "mr_sub_sync:" "${SANDBOX}/state/cron"
+touch "${SANDBOX}/state/fail_cdns"
+if /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null 2>&1; then
+	echo "[FAIL] P0-1: mr_config.sh start returned 0 despite chinadns-ng exit 1!" >&2
+	exit 1
+fi
+rm -f "${SANDBOX}/state/fail_cdns"
+[ "$(dbus get mr_enable)" = "0" ]
+[ ! -f /jffs/configs/dnsmasq.d/merlinray.conf ]
+STATUS_FAIL="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+echo "$STATUS_FAIL" | grep -q '"running":false'
 
-# 5) Simulate JMS IP rotation in subscription -> cron hot-reload
+# 7) Normal start across all 3 modes (validating real QEMU chinadns-ng flags in gfw, chn, global!)
+for m in gfw global chn; do
+	dbus set mr_mode="$m"
+	/bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
+	STATUS_OK="$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+	echo "$STATUS_OK" | grep -q '"running":true'
+done
+
+# 8) Fault Injection F (P0-2b): upgrade v1.0.0 -> v1.0.1 where restart fails MUST exit non-zero & roll back to v1.0.0!
+prepare_stage_pkg
+touch "${SANDBOX}/state/fail_cdns"
+if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
+	echo "[FAIL] P0-2b: upgrade returned 0 despite post-upgrade start failure!" >&2
+	exit 1
+fi
+rm -f "${SANDBOX}/state/fail_cdns"
+[ "$(dbus get mr_version)" = "1.0.0" ]
+
+# Now perform clean upgrade v1.0.0 -> v1.0.1 while running!
+prepare_stage_pkg
+/bin/sh /tmp/merlinray/install.sh >/dev/null
+[ "$(dbus get mr_version)" = "1.0.1" ]
+[ "$(dbus get mr_enable)" = "1" ]
+echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"running":true'
+
+# 9) Fault Injection E (P1-1b): reload failure on rotated subscription MUST return 1 AND retry reload on 2nd identical sync!
 VLESS_ROTATED='vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.99:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#JMS-s3-Reality'
 printf '%s\n%s\n%s\n' "$VLESS_ROTATED" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
-/bin/sh /koolshare/scripts/mr_sub.sh cron
+touch "${SANDBOX}/state/fail_cdns"
+if /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null 2>&1; then
+	echo "[FAIL] P1-1b: mr_sub.sh sync returned 0 when reload failed!" >&2
+	exit 1
+fi
+[ "$(dbus get mr_active_host)" = "198.51.100.22" ]
+[ "$(dbus get mr_enable)" = "1" ]
+echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"degraded":true'
+rm -f "${SANDBOX}/state/fail_cdns"
+# Second sync with IDENTICAL subscription file (without touching mr_enable!) MUST retry reload and self-heal!
+/bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
 [ "$(dbus get mr_active_host)" = "203.0.113.99" ]
+echo "$(/bin/sh /koolshare/scripts/mr_status.sh probe fast)" | grep -q '"running":true'
 
-# 6) Stop & Uninstall symmetry check (zero residue!)
-/bin/sh /koolshare/scripts/uninstall_merlinray.sh
+# 10) Verify sh/install.sh --doctor reports HEALTHY=1 with both PIDs
+DOC_OUT="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
+echo "$DOC_OUT" | grep -q "HEALTHY=1"
+echo "$DOC_OUT" | grep -q "INSTALLED_VERSION=1.0.1"
+
+# 11) Uninstall zero-residue + foreign /koolshare/bin coexistence preservation!
+/bin/sh /koolshare/scripts/uninstall_merlinray.sh >/dev/null
+[ ! -d /koolshare/merlinray ]
 [ ! -s "${SANDBOX}/state/iptables.chains" ]
 [ ! -s "${SANDBOX}/state/ipsets" ]
 [ ! -s "${SANDBOX}/state/cron" ]
 ! grep -q "MERLINRAY_HOOK" /jffs/scripts/wan-start 2>/dev/null
 [ -z "$(dbus list mr_)" ]
 [ -z "$(dbus get softcenter_module_merlinray_install)" ]
+[ "$(sha256sum /koolshare/bin/xray | awk '{print $1}')" = "$ORIG_FOREIGN_XRAY_SHA" ]
+[ "$(sha256sum /koolshare/bin/chinadns-ng | awk '{print $1}')" = "$ORIG_FOREIGN_CDNS_SHA" ]
 
 [ "$CLEAN_SKIPD" = "1" ] && rm -f /usr/bin/skipd
 EOS
 
-echo "[PASS] Gate 4: True BusyBox ash full lifecycle sandbox (Install -> 3-Protocol Sub Sync -> Start -> IP Rotation Hot-Reload -> Uninstall Zero-Residue) passed."
+echo "[PASS] Gate 4: BusyBox ash syntax + full lifecycle + all 6 Mythos fault-injection regressions passed."

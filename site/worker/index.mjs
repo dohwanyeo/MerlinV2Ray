@@ -71,7 +71,9 @@ async function handleEdgeDownload(request, pathname, ctx) {
   }
 
   const cache = caches.default;
-  const cacheKey = new Request(request.url, { method: "GET" });
+  const cacheUrl = new URL(request.url);
+  cacheUrl.searchParams.set("_epoch", "1.0.1");
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   let resp = await cache.match(cacheKey);
   if (!resp) {
     const upstreamResp = await fetch(upstreamUrl, {
