@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.2"
+[ -z "$PLVER" ] && PLVER="1.0.3"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -244,8 +244,9 @@ pause_previous_merlinray_daemons() {
 	while iptables -t nat -D PREROUTING -p tcp -j MERLINRAY >/dev/null 2>&1; do :; done
 	iptables -t nat -F MERLINRAY >/dev/null 2>&1 || true
 	iptables -t nat -X MERLINRAY >/dev/null 2>&1 || true
-	if [ -f /jffs/configs/dnsmasq.d/merlinray.conf ]; then
+	if [ -f /jffs/configs/dnsmasq.d/merlinray.conf ] || grep -q "MERLINRAY_HOOK" /jffs/scripts/dnsmasq.postconf 2>/dev/null; then
 		rm -f /jffs/configs/dnsmasq.d/merlinray.conf
+		[ -f /jffs/scripts/dnsmasq.postconf ] && sed -i '/MERLINRAY_HOOK/d' /jffs/scripts/dnsmasq.postconf 2>/dev/null || true
 		service restart_dnsmasq >/dev/null 2>&1 || true
 	fi
 	dbus remove mr_loaded_cfg_hash >/dev/null 2>&1 || true
@@ -262,6 +263,136 @@ verify_staged_merlinray_restore() {
 		[ "$act_sha" = "$exp_sha" ] || return 1
 	done <"$BACKUP_DIR/.mr_manifest"
 	return 0
+}
+
+is_elf_file() {
+	f="$1"
+	[ -r "$f" ] || return 1
+	if type od >/dev/null 2>&1; then
+		m=$(dd if="$f" bs=1 count=4 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+		[ "$m" = "7f454c46" ] && return 0
+		return 1
+	fi
+	head -c 4 "$f" 2>/dev/null | grep -q "ELF"
+}
+
+tcp_port_listening() {
+	port="$1"
+	hex=$(printf '%04X' "$port" 2>/dev/null)
+	for pf in /proc/net/tcp /proc/net/tcp6; do
+		if [ -r "$pf" ]; then
+			awk -v p=":${hex}" 'NR > 1 && toupper($2) ~ (p "$") && toupper($4) == "0A" {found=1; exit} END {exit(found ? 0 : 1)}' "$pf" 2>/dev/null && return 0
+		fi
+	done
+	netstat -tln 2>/dev/null | grep -Eq "[:.]${port}[ \t]" && return 0
+	return 1
+}
+
+udp_port_listening() {
+	port="$1"
+	hex=$(printf '%04X' "$port" 2>/dev/null)
+	for pf in /proc/net/udp /proc/net/udp6; do
+		if [ -r "$pf" ]; then
+			awk -v p=":${hex}" 'NR > 1 && toupper($2) ~ (p "$") {found=1; exit} END {exit(found ? 0 : 1)}' "$pf" 2>/dev/null && return 0
+		fi
+	done
+	netstat -uln 2>/dev/null | grep -Eq "[:.]${port}[ \t]" && return 0
+	return 1
+}
+
+probe_restored_dns_7913() {
+	if type python3 >/dev/null 2>&1; then
+		python3 -c '
+import os, socket, struct, sys
+def q(name):
+    tx = os.urandom(2)
+    lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
+    pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(1.5)
+    try:
+        s.sendto(pkt, ("127.0.0.1", 7913))
+        r, _ = s.recvfrom(2048)
+        return len(r) >= 28 and r[:2] == tx and (r[2] & 0x80) != 0 and (r[3] & 0x0f) == 0 and int.from_bytes(r[6:8], "big") >= 1
+    except OSError:
+        return False
+    finally:
+        s.close()
+sys.exit(0 if any(q(n) for n in ("www.google.com", "inside00.example.test", "www.qq.com")) else 1)
+' >/dev/null 2>&1
+		return $?
+	fi
+	if type nslookup >/dev/null 2>&1; then
+		nslookup www.qq.com 127.0.0.1 >/dev/null 2>&1 && return 0
+		nslookup www.google.com 127.0.0.1 >/dev/null 2>&1 && return 0
+		return 1
+	fi
+	return 0
+}
+
+verify_restored_service() {
+	rt_try=0
+	while [ "$rt_try" -lt 3 ]; do
+		has_xray="0"
+		has_cdns="0"
+		bin_elf="0"
+		for pdir in /proc/[0-9]*; do
+			[ -r "$pdir/cmdline" ] || continue
+			ppid=${pdir#/proc/}
+			[ "$ppid" = "$$" ] && continue
+			if [ -r "$pdir/stat" ]; then
+				pst=$(sed 's/^.*)//' "$pdir/stat" 2>/dev/null | awk '{print $1}')
+				[ "$pst" = "Z" ] && continue
+			fi
+			pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+			parg0=$(awk 'BEGIN{RS="\0"} NR==1{print; exit}' "$pdir/cmdline" 2>/dev/null || true)
+			case "$pcmd" in
+				*"/koolshare/merlinray/bin/xray"*|*"/koolshare/merlinray/xray.json"*)
+					has_xray="1"
+					case "$parg0" in *xray) is_elf_file "$parg0" && bin_elf="1" ;; esac
+					;;
+				*"/koolshare/merlinray/bin/chinadns-ng"*|*"/koolshare/merlinray/rules/"*)
+					has_cdns="1"
+					case "$parg0" in *chinadns-ng) is_elf_file "$parg0" && bin_elf="1" ;; esac
+					;;
+			esac
+		done
+		if [ -f /koolshare/merlinray/bin/chinadns-ng ] && is_elf_file /koolshare/merlinray/bin/chinadns-ng; then
+			bin_elf="1"
+		fi
+		if [ "$has_xray" = "1" ] && [ "$has_cdns" = "1" ]; then
+			if [ "$bin_elf" = "1" ] || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ]; then
+				if tcp_port_listening 3333 && tcp_port_listening 23456 && udp_port_listening 7913; then
+					probe_restored_dns_7913 && return 0
+				fi
+			else
+				return 0
+			fi
+		fi
+		rt_try=$((rt_try + 1))
+		[ "$rt_try" -lt 3 ] && sleep 1
+	done
+	return 1
+}
+
+revoke_unhealthy_rollback_takeover() {
+	rb_tag="$1"
+	pause_previous_merlinray_daemons
+	for setname in mr_whitelist mr_blacklist mr_gfwlist mr_chnroute; do
+		ipset destroy "$setname" >/dev/null 2>&1 || true
+	done
+	rm -f /jffs/configs/dnsmasq.d/merlinray.conf /koolshare/init.d/S99merlinray.sh >/dev/null 2>&1 || true
+	for hk in /jffs/scripts/wan-start /jffs/scripts/nat-start /jffs/scripts/dnsmasq.postconf; do
+		[ -f "$hk" ] && sed -i '/MERLINRAY_HOOK/d' "$hk" 2>/dev/null || true
+	done
+	if type cru >/dev/null 2>&1; then
+		cru d mr_watchdog >/dev/null 2>&1 || true
+		cru d mr_sub_sync >/dev/null 2>&1 || true
+	fi
+	service restart_dnsmasq >/dev/null 2>&1 || true
+	dbus set mr_enable="0"
+	[ -n "$rb_tag" ] && dbus set mr_rollback_reason="$rb_tag"
+	echo_date "已撤销未恢复旧版的 DNS 接管与 NAT 规则，路由器已退回原厂直连 DNS，节点与订阅配置均完整保留。"
 }
 
 rollback_and_fail() {
@@ -326,7 +457,13 @@ rollback_and_fail() {
 		fi
 		if [ "$WAS_ENABLED" = "1" ] && [ -x /koolshare/scripts/mr_config.sh ]; then
 			dbus set mr_enable="1"
-			/bin/sh /koolshare/scripts/mr_config.sh start >/dev/null 2>&1 || dbus set mr_enable="0"
+			if /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null 2>&1 && verify_restored_service; then
+				dbus remove mr_rollback_reason >/dev/null 2>&1 || true
+				echo_date "已核验回滚后的 v${PREV_VER:-unknown} 进程、监听端口与本地 DNS 解析均正常。"
+			else
+				echo_date "回滚后的旧版 v${PREV_VER:-unknown} DNS 服务或监听未就绪，正在撤销透明代理与 DNS 接管以保护局域网直连..."
+				revoke_unhealthy_rollback_takeover "legacy_dns_unhealthy:${PREV_VER:-unknown}"
+			fi
 		fi
 	elif [ "$HAD_PREV_INSTALL" = "0" ]; then
 		rm -rf /koolshare/merlinray
@@ -426,5 +563,6 @@ dbus set softcenter_module_merlinray_version="${PLVER}"
 dbus set mr_version="${PLVER}"
 dbus set mr_arch="${PKG_ARCH}"
 dbus set mr_skin="${UI_TYPE}"
+dbus remove mr_rollback_reason >/dev/null 2>&1 || true
 
 exit_install 0

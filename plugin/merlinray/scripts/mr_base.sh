@@ -231,7 +231,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.2"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.3"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"

@@ -457,7 +457,7 @@ migrate_xray_schema() {
 		echo_date "旧版 xray.json 自动迁移至 7914 DNS 隧道架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.2 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.3 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
 	return 0
 }
 

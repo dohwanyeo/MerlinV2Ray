@@ -75,9 +75,9 @@ const MCP_TOOLS = [
   },
   {
     name: "merlinv2ray_package_manifest",
-    title: "Get v1.0.2 Offline Package Manifest",
+    title: "Get v1.0.3 Offline Package Manifest",
     description:
-      "Retrieve exact v1.0.2 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+      "Retrieve exact v1.0.3 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
     inputSchema: {
       type: "object",
       properties: {
@@ -311,7 +311,7 @@ function handleSearchForAgents(request, url) {
     });
   }
   const rawQ = (url.searchParams.get("q") || "").trim();
-  const displayQ = rawQ || "MerlinV2Ray v1.0.2 overview";
+  const displayQ = rawQ || "MerlinV2Ray v1.0.3 overview";
   const res = searchAll(rawQ);
   const lines = [
     `# Search results for: "${displayQ}"`,
@@ -455,7 +455,7 @@ function handleMcpRpcMessage(msg) {
           title: "MerlinV2Ray Router & Package Lookup",
         },
         instructions:
-          "Use merlinv2ray_match_router to map Asuswrt-Merlin / KoolCenter router models to verified v1.0.2 offline packages and SHA-256 digests, merlinv2ray_package_manifest to inspect exact archive bytes, and merlinv2ray_search_docs to search LAN SSH runbooks.",
+          "Use merlinv2ray_match_router to map Asuswrt-Merlin / KoolCenter router models to verified v1.0.3 offline packages and SHA-256 digests, merlinv2ray_package_manifest to inspect exact archive bytes, and merlinv2ray_search_docs to search LAN SSH runbooks.",
       },
     };
   }

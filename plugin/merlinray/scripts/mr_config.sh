@@ -201,7 +201,7 @@ EOF
 		printf '#!/bin/sh\n' >/jffs/scripts/dnsmasq.postconf || return 1
 	fi
 	sed -i '/MERLINRAY_HOOK/d' /jffs/scripts/dnsmasq.postconf 2>/dev/null || true
-	printf '[ -f /jffs/configs/dnsmasq.d/merlinray.conf ] && grep -q "conf-dir=/jffs/configs/dnsmasq.d" "$1" 2>/dev/null || echo "conf-file=/jffs/configs/dnsmasq.d/merlinray.conf" >>"$1" # MERLINRAY_HOOK\n' >>/jffs/scripts/dnsmasq.postconf || return 1
+	printf 'if [ -f /jffs/configs/dnsmasq.d/merlinray.conf ] && ! grep -q "conf-dir=/jffs/configs/dnsmasq.d" "$1" 2>/dev/null; then echo "conf-file=/jffs/configs/dnsmasq.d/merlinray.conf" >>"$1"; fi # MERLINRAY_HOOK\n' >>/jffs/scripts/dnsmasq.postconf || return 1
 	chmod 0755 /jffs/scripts/dnsmasq.postconf || return 1
 	if ! service restart_dnsmasq >/dev/null 2>&1; then
 		rm -f "$conf"

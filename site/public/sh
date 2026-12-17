@@ -224,16 +224,157 @@ run_doctor() {
 		fi
 	fi
 
-	HEALTHY="1"
+	LOCAL_HEALTHY="1"
 	if [ "$ENABLE" = "1" ]; then
 		if [ -z "$XRAY_PID" ] || [ -z "$CDNS_PID" ] || [ "$CFG_OK" != "1" ] || [ "$DISK_CFG_HAS_7914" != "1" ] || [ "$LOADED_CFG_MATCH" != "1" ] || [ "$PORTS_LISTENING" != "1" ]; then
+			LOCAL_HEALTHY="0"
+		fi
+	else
+		if [ "$XRAY_BIN_OK" != "1" ] || [ "$CDNS_BIN_OK" != "1" ]; then
+			LOCAL_HEALTHY="0"
+		fi
+	fi
+
+	DNS_DIRECT_OK="skip"
+	DNS_TRUST_OK="skip"
+	UPSTREAM_OK="skip"
+	if [ "$ENABLE" = "1" ]; then
+		if is_elf_binary /koolshare/merlinray/bin/xray || is_elf_binary /koolshare/merlinray/bin/chinadns-ng || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
+			WAN_DNS=$(nvram get wan0_dns 2>/dev/null | awk '{print $1}')
+			case "$WAN_DNS" in ''|127.*|0.0.0.0) WAN_DNS="223.5.5.5" ;; esac
+			P_DIRECT_HOST="${MR_PROBE_DIRECT_HOST:-$WAN_DNS}"
+			P_DIRECT_PORT="${MR_PROBE_DIRECT_PORT:-53}"
+			P_CDNS_PORT="${MR_PROBE_CDNS_PORT:-7913}"
+			P_SOCKS_PORT="${MR_PROBE_SOCKS_PORT:-23456}"
+			P_UP_HOST="${MR_PROBE_UPSTREAM_HOST:-8.8.8.8}"
+			P_UP_PORT="${MR_PROBE_UPSTREAM_PORT:-53}"
+
+			if command -v python3 >/dev/null 2>&1; then
+				PROBE_OUT=$(python3 - "$LOCAL_HEALTHY" "$P_DIRECT_HOST" "$P_DIRECT_PORT" "$P_CDNS_PORT" "$P_SOCKS_PORT" "$P_UP_HOST" "$P_UP_PORT" <<'PY' 2>/dev/null || echo "0 0 0"
+import os, socket, struct, sys
+
+loc_ok, d_host, d_port, c_port, s_port, u_host, u_port = (
+    sys.argv[1] == "1", sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6], int(sys.argv[7])
+)
+
+def make_q(name):
+    tx = os.urandom(2)
+    lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
+    return tx, tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
+
+def valid_dns(r, tx):
+    return len(r) >= 28 and r[:2] == tx and (r[2] & 0x80) != 0 and (r[3] & 0x0f) == 0 and int.from_bytes(r[6:8], "big") >= 1
+
+def udp_q(host, port, name, timeout=2.0):
+    tx, pkt = make_q(name)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(timeout)
+    try:
+        s.sendto(pkt, (host, port))
+        r, _ = s.recvfrom(2048)
+        return "1" if valid_dns(r, tx) else "0"
+    except OSError:
+        return "0"
+    finally:
+        s.close()
+
+def recv_n(s, n):
+    b = b""
+    while len(b) < n:
+        c = s.recv(n - len(b))
+        if not c:
+            return b""
+        b += c
+    return b
+
+def socks5_tcp_dns(socks_port, target_ip, target_port, name, timeout=2.5):
+    tx, pkt = make_q(name)
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(("127.0.0.1", socks_port))
+        s.sendall(b"\x05\x01\x00")
+        if recv_n(s, 2) != b"\x05\x00":
+            return "0"
+        req = b"\x05\x01\x00\x01" + socket.inet_aton(target_ip) + struct.pack("!H", target_port)
+        s.sendall(req)
+        rep = recv_n(s, 10)
+        if len(rep) < 10 or rep[1] != 0:
+            return "0"
+        s.sendall(struct.pack("!H", len(pkt)) + pkt)
+        lh = recv_n(s, 2)
+        if len(lh) < 2:
+            return "0"
+        body = recv_n(s, struct.unpack("!H", lh)[0])
+        return "1" if valid_dns(body, tx) else "0"
+    except OSError:
+        return "0"
+    finally:
+        s.close()
+
+d_res = udp_q(d_host, d_port, "www.qq.com", 1.8)
+if loc_ok:
+    t_res = udp_q("127.0.0.1", c_port, "www.google.com", 2.2)
+    u_res = socks5_tcp_dns(s_port, u_host, u_port, "www.google.com", 2.5)
+else:
+    t_res, u_res = "0", "0"
+print(f"{d_res} {t_res} {u_res}")
+PY
+)
+				DNS_DIRECT_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $1}')
+				DNS_TRUST_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $2}')
+				UPSTREAM_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $3}')
+				[ -z "$DNS_DIRECT_OK" ] && DNS_DIRECT_OK="0"
+				[ -z "$DNS_TRUST_OK" ] && DNS_TRUST_OK="0"
+				[ -z "$UPSTREAM_OK" ] && UPSTREAM_OK="0"
+			else
+				if command -v nslookup >/dev/null 2>&1; then
+					if nslookup www.qq.com "$P_DIRECT_HOST" >/dev/null 2>&1; then DNS_DIRECT_OK="1"; else DNS_DIRECT_OK="0"; fi
+				fi
+				if [ "$LOCAL_HEALTHY" = "1" ]; then
+					if command -v curl >/dev/null 2>&1 && { curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; }; then
+						UPSTREAM_OK="1"
+					else
+						UPSTREAM_OK="0"
+					fi
+					if [ "$UPSTREAM_OK" = "1" ] && command -v nslookup >/dev/null 2>&1 && nslookup www.google.com 127.0.0.1 >/dev/null 2>&1; then
+						DNS_TRUST_OK="1"
+					else
+						DNS_TRUST_OK="0"
+					fi
+				else
+					DNS_TRUST_OK="0"
+					UPSTREAM_OK="0"
+				fi
+			fi
+		fi
+	fi
+
+	if [ "$ENABLE" = "1" ]; then
+		if [ "$LOCAL_HEALTHY" != "1" ]; then
+			HEALTH_STATE="local_fault"
+			HEALTHY="0"
+		elif [ "$DNS_TRUST_OK" = "0" ] || [ "$UPSTREAM_OK" = "0" ]; then
+			HEALTH_STATE="degraded_upstream"
+			HEALTHY="0"
+		else
+			HEALTH_STATE="healthy"
+			HEALTHY="1"
+		fi
+	else
+		if [ "$LOCAL_HEALTHY" = "1" ]; then
+			HEALTH_STATE="disabled"
+			HEALTHY="1"
+		else
+			HEALTH_STATE="local_fault"
 			HEALTHY="0"
 		fi
 	fi
 
-	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nHEALTHY=%s\n' \
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
 		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$NODES" \
-		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$PORTS_LISTENING" "$CFG_OK" "$HEALTHY"
+		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$PORTS_LISTENING" "$CFG_OK" \
+		"$LOCAL_HEALTHY" "$DNS_DIRECT_OK" "$DNS_TRUST_OK" "$UPSTREAM_OK" "$HEALTH_STATE" "$HEALTHY"
 
 	[ "$HEALTHY" = "1" ] || return 1
 }

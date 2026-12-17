@@ -1,4 +1,4 @@
-# Router Field Engineering Runbooks & Live SSH Troubleshooting Guides (v1.0.2)
+# Router Field Engineering Runbooks & Live SSH Troubleshooting Guides (v1.0.3)
 
 Designed for router administrators running Asuswrt-Merlin and KoolCenter firmware, these four field guides translate core gateway invariants into copy-pasteable LAN SSH diagnostic commands, expected kernel socket outputs, and recovery steps. Full formal proofs and 20-DOI bibliographies remain archived in the Zenodo academic portal.
 

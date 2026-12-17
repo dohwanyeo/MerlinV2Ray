@@ -4,9 +4,9 @@
     {
       "name": "merlinv2ray",
       "type": "skill-md",
-      "description": "Install, configure, verify, or roll back the clean ad-free MerlinV2Ray v1.0.2 (Xray VLESS/Reality + VMess + ChinaDNS-NG 7914 tunnel) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH.",
+      "description": "Install, configure, verify, or roll back the clean ad-free MerlinV2Ray v1.0.3 (Xray VLESS/Reality + VMess + ChinaDNS-NG 7914 tunnel) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH.",
       "url": "https://merlinv2ray.com/skills/merlinv2ray/SKILL.md",
-      "digest": "sha256:70e82991b817a1c25cc686c191b4acc3e9c8e9328f89e4c13fb383a0a4a92afc"
+      "digest": "sha256:d993eac0af29bcac975cc54c4e1f06bcfbffed6a7f4999abf12a0b3b6c202254"
     }
   ]
 }

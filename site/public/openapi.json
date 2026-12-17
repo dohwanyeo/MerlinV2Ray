@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MerlinV2Ray Public Read-Only Lookup API",
-    "version": "1.0.2",
-    "description": "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.2 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
+    "version": "1.0.3",
+    "description": "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.3 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
     "license": {
       "name": "GPL-3.0",
       "url": "https://www.gnu.org/licenses/gpl-3.0.html"
@@ -77,7 +77,7 @@
     "/api/agent/packages": {
       "get": {
         "operationId": "getPackageManifest",
-        "summary": "Retrieve v1.0.2 package sizes, Xray versions, and SHA-256 checksums",
+        "summary": "Retrieve v1.0.3 package sizes, Xray versions, and SHA-256 checksums",
         "parameters": [
           {
             "name": "platform",

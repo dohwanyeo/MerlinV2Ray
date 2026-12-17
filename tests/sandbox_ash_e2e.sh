@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Gate 4: Strict BusyBox ash syntax + real v1.0.0/v1.0.1 release migration + 11 fault-injection regressions
+# Gate 4: Strict BusyBox ash syntax + real v1.0.0/v1.0.1 release migration + 13 fault-injection regressions
 # Covers every finding from both v1.0.0 and v1.0.1 independent audits:
 #   1) BusyBox ash -n syntax check across all scripts
 #   2) Wrong-platform rejection
 #   3) Fault Injection A (fresh copy failure -> non-zero exit & clean state)
 #   4) Real published v1.0.0 release archive install -> 3-protocol sync (legacy xray.json without 7914) + live foreign /koolshare/bin/xray daemon
 #   5) Fault Injection G (v1.0.1 P0-2 backup failure -> aborts BEFORE stopping old daemons or wiping /koolshare/merlinray!)
-#   6) Live upgrade v1.0.0 -> v1.0.2: foreign /koolshare/bin/xray PID stays alive (P1-4), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
+#   6) Live upgrade v1.0.0 -> v1.0.3: foreign /koolshare/bin/xray PID stays alive (P1-4), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
 #   7) Fault Injection P0-1b: stale disk config lacking 7914 or mismatched mr_loaded_cfg_hash flagged HEALTHY=0 by --doctor & healed by identical-sub sync
 #   8) Fault Injection H (v1.0.1 P1-2 partial mv failure during sync -> returns non-zero & atomically restores both nodes.tsv and xray.json)
 #   9) Fault Injection E + Cron Self-Healing (v1.0.1 P1-1 reload failure tears down no-resolv, keeps mr_sub_sync + mr_watchdog in cron, unattended cron heals!)
 #  10) Fault Injection I (v1.0.1 P1-3a delayed_exit post-start crash -> --doctor HEALTHY=0 -> watchdog removes no-resolv on hard fail & auto-heals on recovery)
 #  11) Fault Injection J & K (v1.0.1 P1-3b iptables/dnsmasq failure rollback + P1-4b conflicting SHADOWSOCKS PREROUTING detected without calling ssconfig.sh)
-#  12) Upgrade rollback v1.0.1 -> broken v1.0.2 -> rolls back to running v1.0.1 via staged SHA-256 restore, followed by clean v1.0.2 upgrade & zero-residue uninstall
+#  12) Upgrade rollback v1.0.1 -> broken v1.0.2 -> rolls back to running v1.0.1 via staged SHA-256 restore, followed by clean v1.0.3 upgrade & zero-residue uninstall
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +26,7 @@ for shfile in \
 	busybox ash -n "${shfile}"
 done
 
-echo ">>> [Gate 4.2] Running real historical release migration + 11 fault-injection regressions..."
+echo ">>> [Gate 4.2] Running real historical release migration + 13 fault-injection regressions..."
 SANDBOX="$(mktemp -d)"
 trap 'sudo rm -rf "${SANDBOX}"' EXIT
 
@@ -304,6 +304,11 @@ EOF
 if [ -f "${SANDBOX}/state/fail_cdns" ]; then
 	exit 1
 fi
+case "\$*" in
+	*"socks5://"*)
+		exec qemu-aarch64-static "${SANDBOX}/state/real_cdns_arm64" "\$@"
+		;;
+esac
 if [ "${enforce_7914}" = "1" ]; then
 	qemu-aarch64-static "${SANDBOX}/state/real_cdns_arm64" "\$@" --help >/dev/null 2>&1 || exit 1
 fi
@@ -376,6 +381,29 @@ SS_URI="ss://$(printf 'aes-256-gcm:jms_secret_pass' | base64 -w 0)@198.51.100.33
 printf '%s\n%s\n%s\n' "$VLESS_URI" "$VMESS_URI" "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/sub.b64"
 dbus set mr_sub_url="file://${SANDBOX}/state/sub.b64"
 /bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
+dbus set mr_mode="chn"
+/bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
+[ -f /jffs/configs/dnsmasq.d/merlinray.conf ]
+grep -q "^no-resolv" /jffs/configs/dnsmasq.d/merlinray.conf
+V100_NODES_PRE_RB="$(sha256sum /koolshare/merlinray/nodes.tsv | awk '{print $1}')"
+
+# 3b) Regression (Osaka Native ARM Finding #1): broken upgrade from enabled v1.0.0 MUST catch legacy chinadns-ng socks5:// failure on rollback and strip no-resolv + NAT while preserving user nodes!
+prepare_v102_pkg
+printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
+chmod 0755 /tmp/merlinray/bin/chinadns-ng
+if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
+	echo "[FAIL] Broken upgrade from enabled v1.0.0 unexpectedly returned 0!" >&2
+	exit 1
+fi
+[ "$(dbus get mr_version)" = "1.0.0" ]
+[ "$(dbus get mr_enable)" = "0" ]
+[ "$(dbus get mr_rollback_reason)" = "legacy_dns_unhealthy:1.0.0" ]
+[ ! -f /jffs/configs/dnsmasq.d/merlinray.conf ]
+[ ! -s "${SANDBOX}/state/iptables.chains" ]
+[ "$(sha256sum /koolshare/merlinray/nodes.tsv | awk '{print $1}')" = "$V100_NODES_PRE_RB" ]
+echo "  -> [PASS] Regression (Osaka ARM #1): Broken upgrade rollback to buggy v1.0.0 revoked no-resolv & NAT while preserving nodes.tsv."
+
+# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.3 alongside foreign daemon
 dbus set mr_mode="global"
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
 
@@ -408,7 +436,7 @@ echo "  -> [PASS] Fault Injection G (P0-2): Backup failure aborted cleanly with 
 # 5) Live upgrade REAL v1.0.0 -> v1.0.2!
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.2" ]
+[ "$(dbus get mr_version)" = "1.0.3" ]
 [ "$(dbus get mr_enable)" = "1" ]
 # Foreign /koolshare/bin/xray --foreign MUST still be alive (P1-4)!
 kill -0 "$FOREIGN_PID"
@@ -421,7 +449,7 @@ DOC_V102="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -q "DISK_CFG_HAS_7914=1" <<<"$DOC_V102"
 grep -q "LOADED_CFG_MATCH=1" <<<"$DOC_V102"
 grep -q "HEALTHY=1" <<<"$DOC_V102"
-echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.2 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
+echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.3 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
 
 # 6) Regression P0-1b: if disk xray.json is out-of-sync with loaded Xray process, --doctor MUST report HEALTHY=0 and identical-sub sync MUST reload!
 dbus set mr_loaded_cfg_hash="0000000000000000000000000000000000000000000000000000000000000000"
@@ -512,7 +540,7 @@ rm -f "${SANDBOX}/state/foreign_ss_chain"
 [ ! -f "${SANDBOX}/state/ssconfig_was_called" ]
 echo "  -> [PASS] Fault Injection J & K (P1-3b / P1-4b): iptables failure rolled back & conflicting proxy refused without calling ssconfig.sh."
 
-# 11) Real v1.0.1 -> broken v1.0.2 rollback + clean v1.0.1 -> v1.0.2 upgrade
+# 11) Real v1.0.1 -> broken v1.0.3 rollback + clean v1.0.1 -> v1.0.2 upgrade
 prepare_historical_pkg "v1.0.1"
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
@@ -530,9 +558,105 @@ fi
 
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.2" ]
+[ "$(dbus get mr_version)" = "1.0.3" ]
+[ -z "$(dbus get mr_rollback_reason)" ]
 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor >/dev/null
-echo "  -> [PASS] Real v1.0.1 -> broken v1.0.2 staged rollback & clean v1.0.2 upgrade passed."
+echo "  -> [PASS] Real v1.0.1 -> broken v1.0.3 staged rollback & clean v1.0.3 upgrade passed."
+
+# 11b) Regression (Osaka Native ARM Finding #2): --doctor 3-layer split telemetry distinguishes healthy tunnel vs upstream outage!
+python3 - "${SANDBOX}/state" <<'PY' &
+import pathlib, socket, struct, sys, threading, time
+
+state_dir = pathlib.Path(sys.argv[1])
+up_flag = state_dir / "sim_upstream_alive"
+up_flag.write_text("1")
+stop_flag = state_dir / "sim_probe_stop"
+
+def dns_reply(req):
+    idx = 12
+    while idx < len(req) and req[idx] != 0:
+        idx += 1 + req[idx]
+    qend = idx + 5
+    return req[:2] + struct.pack("!HHHHH", 0x8180, 1, 1, 0, 0) + req[12:qend] + b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + socket.inet_aton("192.0.2.111")
+
+def udp_srv(port, need_up):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port))
+    s.settimeout(0.2)
+    while not stop_flag.exists():
+        try:
+            data, addr = s.recvfrom(2048)
+        except socket.timeout:
+            continue
+        if need_up and not up_flag.exists():
+            continue
+        s.sendto(dns_reply(data), addr)
+    s.close()
+
+def socks_srv(port):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port))
+    s.listen(8)
+    s.settimeout(0.2)
+    while not stop_flag.exists():
+        try:
+            c, _ = s.accept()
+        except socket.timeout:
+            continue
+        with c:
+            c.settimeout(1.0)
+            try:
+                c.recv(16)
+                c.sendall(b"\x05\x00")
+                c.recv(32)
+                if not up_flag.exists():
+                    c.sendall(b"\x05\x04\x00\x01\x00\x00\x00\x00\x00\x00")
+                    continue
+                c.sendall(b"\x05\x00\x00\x01\x7f\x00\x00\x01\x00\x35")
+                lh = c.recv(2)
+                q = c.recv(struct.unpack("!H", lh)[0])
+                r = dns_reply(q)
+                c.sendall(struct.pack("!H", len(r)) + r)
+            except OSError:
+                pass
+    s.close()
+
+for fn, args in [(udp_srv, (19053, False)), (udp_srv, (17913, True)), (socks_srv, (19456,))]:
+    threading.Thread(target=fn, args=args, daemon=True).start()
+(state_dir / "sim_probe_ready").write_text("1")
+while not stop_flag.exists():
+    time.sleep(0.1)
+PY
+SIM_PID=$!
+for _w in 1 2 3 4 5 6 7 8 9 10; do [ -f "${SANDBOX}/state/sim_probe_ready" ] && break; sleep 0.1; done
+[ -f "${SANDBOX}/state/sim_probe_ready" ]
+
+DOC_UP="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
+grep -qx "LOCAL_HEALTHY=1" <<<"$DOC_UP"
+grep -qx "DNS_DIRECT_OK=1" <<<"$DOC_UP"
+grep -qx "DNS_TRUST_OK=1" <<<"$DOC_UP"
+grep -qx "UPSTREAM_OK=1" <<<"$DOC_UP"
+grep -qx "HEALTH_STATE=healthy" <<<"$DOC_UP"
+grep -qx "HEALTHY=1" <<<"$DOC_UP"
+
+rm -f "${SANDBOX}/state/sim_upstream_alive"
+set +e
+DOC_DOWN="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
+DOC_DOWN_RC=$?
+set -e
+[ "$DOC_DOWN_RC" -ne 0 ]
+grep -qx "LOCAL_HEALTHY=1" <<<"$DOC_DOWN"
+grep -qx "DNS_DIRECT_OK=1" <<<"$DOC_DOWN"
+grep -qx "DNS_TRUST_OK=0" <<<"$DOC_DOWN"
+grep -qx "UPSTREAM_OK=0" <<<"$DOC_DOWN"
+grep -qx "HEALTH_STATE=degraded_upstream" <<<"$DOC_DOWN"
+grep -qx "HEALTHY=0" <<<"$DOC_DOWN"
+
+touch "${SANDBOX}/state/sim_probe_stop"
+wait "$SIM_PID" 2>/dev/null || true
+echo "  -> [PASS] Regression (Osaka ARM #2): --doctor split telemetry reported LOCAL_HEALTHY=1 + HEALTH_STATE=degraded_upstream + HEALTHY=0 on upstream loss."
 
 # 12) Clean Uninstall + Foreign PID / shared binary preservation!
 /bin/sh /koolshare/scripts/uninstall_merlinray.sh >/dev/null
@@ -552,4 +676,4 @@ echo "  -> [PASS] Clean Uninstall left zero residue while foreign PID ${FOREIGN_
 [ "$CLEAN_SKIPD" = "1" ] && rm -f /usr/bin/skipd
 EOS
 
-echo "[PASS] Gate 4: BusyBox ash syntax + real v1.0.0/v1.0.1 migration + all 11 fault-injection regressions passed."
+echo "[PASS] Gate 4: BusyBox ash syntax + real v1.0.0/v1.0.1 migration + all 13 fault-injection regressions passed."
