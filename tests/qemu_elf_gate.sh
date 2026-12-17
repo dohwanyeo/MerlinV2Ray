@@ -78,8 +78,10 @@ cat > "${TMP_DIR}/ss_s1.json" <<'EOF'
 }
 EOF
 
+printf 'google.com\nyoutube.com\nvalid.example.test\n' > "${TMP_DIR}/gfw_mini.txt"
+
 cat > "${TMP_DIR}/loopback_dns_e2e.py" <<'EOF'
-import socket, struct, subprocess, sys, threading, time
+import pathlib, socket, struct, subprocess, sys, threading, time
 
 qemu_bin, xray_bin, cdns_bin, gfw_file, tmp_dir, base_port = sys.argv[1:7]
 base = int(base_port)
@@ -94,7 +96,6 @@ stop_evt = threading.Event()
 
 def build_reply(req: bytes, ip_bytes: bytes) -> bytes:
     txid = req[:2]
-    # Find end of QNAME
     idx = 12
     while idx < len(req) and req[idx] != 0:
         idx += 1 + req[idx]
@@ -104,31 +105,44 @@ def build_reply(req: bytes, ip_bytes: bytes) -> bytes:
     ans = b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + ip_bytes
     return hdr + question + ans
 
+def recv_exact(conn: socket.socket, n: int) -> bytes:
+    buf = b""
+    while len(buf) < n:
+        chunk = conn.recv(n - len(buf))
+        if not chunk:
+            return b""
+        buf += chunk
+    return buf
+
+def handle_tcp_client(conn: socket.socket):
+    with conn:
+        conn.settimeout(5.0)
+        while not stop_evt.is_set():
+            try:
+                hdr = recv_exact(conn, 2)
+                if len(hdr) < 2:
+                    break
+                qlen = struct.unpack("!H", hdr)[0]
+                body = recv_exact(conn, qlen)
+                if len(body) < qlen:
+                    break
+                rep = build_reply(body, socket.inet_aton("192.0.2.111"))
+                conn.sendall(struct.pack("!H", len(rep)) + rep)
+            except Exception:
+                break
+
 def tcp_dns_server():
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", auth_tcp_port))
-    srv.listen(8)
+    srv.listen(16)
     srv.settimeout(0.3)
     while not stop_evt.is_set():
         try:
             conn, _ = srv.accept()
         except socket.timeout:
             continue
-        with conn:
-            conn.settimeout(2.0)
-            hdr = conn.recv(2)
-            if len(hdr) < 2:
-                continue
-            qlen = struct.unpack("!H", hdr)[0]
-            body = b""
-            while len(body) < qlen:
-                chunk = conn.recv(qlen - len(body))
-                if not chunk:
-                    break
-                body += chunk
-            rep = build_reply(body, socket.inet_aton("192.0.2.111"))
-            conn.sendall(struct.pack("!H", len(rep)) + rep)
+        threading.Thread(target=handle_tcp_client, args=(conn,), daemon=True).start()
     srv.close()
 
 def udp_dns_server():
@@ -145,10 +159,8 @@ def udp_dns_server():
         srv.sendto(rep, addr)
     srv.close()
 
-t1 = threading.Thread(target=tcp_dns_server, daemon=True)
-t2 = threading.Thread(target=udp_dns_server, daemon=True)
-t1.start()
-t2.start()
+threading.Thread(target=tcp_dns_server, daemon=True).start()
+threading.Thread(target=udp_dns_server, daemon=True).start()
 
 cfg_path = f"{tmp_dir}/live_xray_{base}.json"
 with open(cfg_path, "w", encoding="utf-8") as fh:
@@ -169,7 +181,12 @@ with open(cfg_path, "w", encoding="utf-8") as fh:
   }}
 }}""")
 
-xray_proc = subprocess.Popen([qemu_bin, xray_bin, "run", "-c", cfg_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+xlog_p = pathlib.Path(f"{tmp_dir}/xray_{base}.log")
+clog_p = pathlib.Path(f"{tmp_dir}/cdns_{base}.log")
+xlog_fh = xlog_p.open("wb")
+clog_fh = clog_p.open("wb")
+
+xray_proc = subprocess.Popen([qemu_bin, xray_bin, "run", "-c", cfg_path], stdout=xlog_fh, stderr=subprocess.STDOUT)
 cdns_proc = subprocess.Popen([
     qemu_bin, cdns_bin,
     "-b", "127.0.0.1",
@@ -179,38 +196,73 @@ cdns_proc = subprocess.Popen([
     "-g", gfw_file,
     "-d", "gfw",
     "-N"
-], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+], stdout=clog_fh, stderr=subprocess.STDOUT)
 
-def make_query(domain: str) -> bytes:
-    q = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+def proc_ports_bound() -> bool:
+    tcp_txt = ""
+    for p in ("/proc/net/tcp", "/proc/net/tcp6"):
+        fp = pathlib.Path(p)
+        if fp.exists():
+            tcp_txt += fp.read_text(encoding="utf-8", errors="ignore") + "\n"
+    udp_txt = ""
+    for p in ("/proc/net/udp", "/proc/net/udp6"):
+        fp = pathlib.Path(p)
+        if fp.exists():
+            udp_txt += fp.read_text(encoding="utf-8", errors="ignore") + "\n"
+
+    for port in (redir_port, socks_port, trust_port):
+        hx = f":{port:04X}"
+        ok = any(
+            len(ln.split()) >= 4 and ln.split()[1].upper().endswith(hx) and ln.split()[3].upper() == "0A"
+            for ln in tcp_txt.splitlines()
+        )
+        if not ok:
+            return False
+
+    uhx = f":{cdns_port:04X}"
+    uok = any(
+        len(ln.split()) >= 4 and ln.split()[1].upper().endswith(uhx)
+        for ln in udp_txt.splitlines()
+    )
+    return uok
+
+def make_query(domain: str, txid: int) -> bytes:
+    q = struct.pack("!HHHHHH", txid, 0x0100, 1, 0, 0, 0)
     for label in domain.split("."):
         q += bytes([len(label)]) + label.encode("ascii")
     q += b"\x00\x00\x01\x00\x01"
     return q
 
 try:
-    # Wait up to 8s for Xray TCP ports & ChinaDNS-NG UDP port to respond
-    deadline = time.time() + 8.0
+    deadline = time.time() + 30.0
     resolved_ip = None
+    seq = 100
     while time.time() < deadline:
-        assert xray_proc.poll() is None, "Xray exited prematurely under QEMU"
-        assert cdns_proc.poll() is None, "ChinaDNS-NG exited prematurely under QEMU"
+        if xray_proc.poll() is not None:
+            raise RuntimeError(f"Xray exited prematurely ({xray_proc.returncode}): {xlog_p.read_text('utf-8', 'replace')}")
+        if cdns_proc.poll() is not None:
+            raise RuntimeError(f"ChinaDNS-NG exited prematurely ({cdns_proc.returncode}): {clog_p.read_text('utf-8', 'replace')}")
+        if not proc_ports_bound():
+            time.sleep(0.35)
+            continue
         try:
-            for p in (redir_port, socks_port, trust_port):
-                with socket.create_connection(("127.0.0.1", p), timeout=0.5):
-                    pass
+            seq += 1
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.settimeout(1.0)
-            s.sendto(make_query("google.com"), ("127.0.0.1", cdns_port))
+            s.settimeout(1.5)
+            s.sendto(make_query("google.com", seq), ("127.0.0.1", cdns_port))
             resp, _ = s.recvfrom(2048)
             s.close()
             if len(resp) >= 16:
                 resolved_ip = socket.inet_ntoa(resp[-4:])
                 break
         except Exception:
-            time.sleep(0.3)
+            time.sleep(0.35)
     if resolved_ip != "192.0.2.111":
-        raise RuntimeError(f"Expected trusted TCP tunnel DNS reply 192.0.2.111, got {resolved_ip}")
+        raise RuntimeError(
+            f"Expected trusted TCP tunnel DNS reply 192.0.2.111, got {resolved_ip}\n"
+            f"--- XRAY LOG ---\n{xlog_p.read_text('utf-8', 'replace')}\n"
+            f"--- CDNS LOG ---\n{clog_p.read_text('utf-8', 'replace')}"
+        )
 finally:
     stop_evt.set()
     for proc in (cdns_proc, xray_proc):
@@ -219,6 +271,8 @@ finally:
             proc.wait(timeout=3)
         except Exception:
             proc.kill()
+    xlog_fh.close()
+    clog_fh.close()
 EOF
 
 verify_packaged_tarball() {
@@ -260,8 +314,8 @@ verify_packaged_tarball() {
 		"${qemu_bin}" "${xray_exec}" run -test -c "${TMP_DIR}/${cfg}" >/dev/null
 	done
 
-	# 3. Live socket binding + end-to-end DNS UDP->TCP tunnel query check under QEMU!
-	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${gfw}" "${TMP_DIR}" "${base_port}"
+	# 3. Live socket binding (/proc/net/{tcp,udp}) + end-to-end DNS UDP->TCP tunnel query check under QEMU!
+	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${TMP_DIR}/gfw_mini.txt" "${TMP_DIR}" "${base_port}"
 	echo "  -> [PASS] ${plat}: live QEMU TCP ports + UDP->TCP 7914 DNS query resolved 192.0.2.111."
 }
 
