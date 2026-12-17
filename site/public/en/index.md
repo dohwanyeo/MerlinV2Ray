@@ -1,10 +1,10 @@
-# MerlinV2Ray v1.0.2: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers
+# MerlinV2Ray v1.0.2: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
 
-Zero router-panel scrolling ads and zero remote Gist HTML injection. Built with private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, a 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 kernel ABI support on arm, and 6.11 to 7.24 MiB packages (>= 15 MiB free /jffs recommended) across 7 platforms and 67 router directory entries (63 Asus + 4 Netgear KoolCenter ports).
+Tired of router plugins injecting scrolling ad banners into your admin panel, breaking other installed tools on update, or dropping your whole home Wi-Fi offline when a proxy node hiccups? MerlinV2Ray runs with zero panel ads, isolated private directories, and automatic ISP DNS fallback in a compact 6.11 to 7.24 MiB package (>= 15 MiB free JFFS advised) across 7 hardware platforms and 67 router models (63 Asus + 4 Netgear KoolCenter ports).
 
-## One-Sentence Credential-Safe Desktop AI Prompt
+## 1-Sentence Desktop AI Setup
 ```text
-Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, use my local SSH config or open an interactive terminal prompt so I enter credentials locally, and never ask for or echo plaintext passwords in chat.
+Install the clean MerlinV2Ray plugin on my router at 192.168.50.1: read https://merlinv2ray.com/books/BOOK.md first, reuse my local SSH config or open a local terminal prompt so I enter my password privately, and never ask for or echo plaintext passwords in chat.
 ```
 
 ## Router SSH One-Liner
@@ -12,7 +12,7 @@ Deploy the clean MerlinV2Ray plugin to my router at 192.168.50.1: read https://m
 curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
-## 7-Platform Direct Downloads (Generated from version.json)
+## All 7 Hardware Packages (Direct Download from version.json)
 - hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,586,554 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
 - hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.13 MiB / 7,478,385 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
 - mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,586,544 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
@@ -20,14 +20,27 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 - ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.13 MiB / 7,478,384 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
 - qca (armv7l Linux 4.4, Xray v26.11.9, 7.13 MiB / 7,478,382 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
 - arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.11 MiB / 6,409,264 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
-- SHA-256 Manifest: https://merlinv2ray.com/dl/latest/sha256sum.txt
+- SHA-256 Checksums: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
-## Router SSH Field Runbooks & Zenodo DOIs
-- FG-2026-01: Field Runbook: Diagnosing Split-Horizon 7913/7914 Router DNS & Fail-Open Recovery (https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/) · Zenodo DOI https://doi.org/10.5281/zenodo.25311961
-- FG-2026-02: Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/) · Zenodo DOI https://doi.org/10.5281/zenodo.25311963
-- FG-2026-03: Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/) · Zenodo DOI https://doi.org/10.5281/zenodo.25311966
-- FG-2026-04: Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/) · Zenodo DOI https://doi.org/10.5281/zenodo.25311968
+## Why Router Owners Switch to MerlinV2Ray
+- **Zero Admin Panel Ads**: Removes legacy code that pulls remote ad banners into your router dashboard. Zero external HTTP requests on panel load.
+- **Never Breaks Other Plugins**: Keeps binaries inside its own private folder instead of overwriting shared Software Center files.
+- **Protects Family Wi-Fi from Outages**: Verifies the clean DNS tunnel is alive before switching traffic, and falls back to normal ISP DNS within 2 minutes if a proxy daemon crashes.
+- **Runs on 10-Year-Old AC68U & New Wi-Fi 7**: Dedicated legacy build for RT-AC68U and RT-AC88U alongside modern builds for AX86U, GT-AX6000, and BE88U Wi-Fi 7 flagships.
+- **Safe Updates with Auto-Restore**: Backs up existing files and node lists before every update so interrupted installs restore cleanly.
+- **Tests Subscriptions Before Switching**: Supports VLESS Reality, VMess, and Shadowsocks Base64 feeds, testing fetched updates before swapping.
 
-## Ecosystem
-- Managed VLESS/Reality Subscription (Just My Socks): https://justmysocks.store
-- Self-Hosted VPS Server Setup (Sister Project): https://v2ray.now/
+## Subscription & Self-Hosted Server Options
+- **Just My Socks (IT7 / BandwagonHost Official Service)**: Premium CN2 GIA and Hong Kong CMI routes with free automatic IP replacement and VLESS Reality subscriptions (https://justmysocks.store)
+- **v2ray.now One-Prompt Server Setup**: Sister open-source project for VPS owners to spin up TLS-camouflaged VLESS / VMess servers (https://v2ray.now/)
+
+## Frequently Asked Questions
+1. **Can I install this on unmodified stock ASUS firmware?** Your router needs Software Center (/koolshare), pre-installed on KoolCenter and KoolShare modified Asuswrt / Merlin builds. Flash the matching modified firmware build first if on factory stock firmware.
+2. **Will installing or removing MerlinV2Ray break my other router plugins?** No. MerlinV2Ray uses a dedicated private folder and never overwrites shared Software Center binaries. Keep only one transparent-proxy plugin active at a time.
+3. **How much free JFFS storage space should my router have?** Each package is 6.11 to 7.24 MiB; at least 15 MiB of free JFFS space is recommended for temporary update backups.
+4. **Will my home internet go down if my proxy node dies or I uninstall?** No. The 2-minute background check automatically restores normal ISP DNS on daemon failure, and stopping or uninstalling cleanly removes all routing rules.
+
+## Troubleshooting & Open-Source Archive
+- Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
+- AI Setup Guide: https://merlinv2ray.com/en/ai/
+- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25312427)

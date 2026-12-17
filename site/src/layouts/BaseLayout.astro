@@ -167,7 +167,9 @@ const navAiLabel = isPages
     <footer class="border-t-2 border-foreground bg-surface py-12">
       <Wrapper class="flex flex-col justify-between gap-8 md:flex-row md:items-center">
         <div class="space-y-2">
-          <p class="font-semibold text-foreground">MerlinV2Ray · Systems Architecture &amp; Technical Reports</p>
+          <p class="font-semibold text-foreground">
+            {isPages ? "MerlinV2Ray · Systems Architecture & Technical Reports" : t.footerBrandTitle}
+          </p>
           <p class="max-w-xl text-sm text-muted-foreground">{t.footerNote}</p>
         </div>
         <div class="flex flex-wrap items-center gap-5 text-sm font-medium">
@@ -176,9 +178,14 @@ const navAiLabel = isPages
               merlinv2ray.com
             </a>
           ) : (
-            <a href={lang === "zh" ? "https://dohwanyeo.github.io/MerlinV2Ray/" : "https://dohwanyeo.github.io/MerlinV2Ray/en/"} target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
-              {lang === "zh" ? "学术研究归档 (DOI)" : "Research Archive (DOI)"}
-            </a>
+            <>
+              <a href={researchHref} class="text-muted-foreground hover:text-foreground">
+                {lang === "zh" ? "排障手册" : "Troubleshooting"}
+              </a>
+              <a href={lang === "zh" ? "https://dohwanyeo.github.io/MerlinV2Ray/" : "https://dohwanyeo.github.io/MerlinV2Ray/en/"} target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
+                {lang === "zh" ? "Zenodo 归档 (DOI)" : "Zenodo Archive (DOI)"}
+              </a>
+            </>
           )}
           <a href="https://github.com/dohwanyeo/MerlinV2Ray/releases" target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
             Releases
