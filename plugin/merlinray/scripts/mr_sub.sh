@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray atomic subscription parser (VLESS Reality/TLS, VMess, Shadowsocks) + retryable reload
+# MerlinV2Ray atomic subscription parser (same-FS staging, verified commits, schema migration & reload)
 
 . /koolshare/scripts/mr_base.sh
 
@@ -214,10 +214,11 @@ parse_single_uri() {
 				sec = (tls == "tls" ? "tls" : "none")
 				if (sni == "") sni = (whost != "" ? whost : host)
 				if (remark == "") remark = "VMess-" host ":" port
+				allow_ins = (jval(full, "allowInsecure") == "1" || jval(full, "allowInsecure") == "true" ? "true" : "false")
 
 				stream = "\"network\":\"" jesc(net) "\",\"security\":\"" jesc(sec) "\""
 				if (sec == "tls") {
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\"}"
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -317,7 +318,7 @@ build_xray_config_from_tsv() {
 	node_host=$(printf '%s\n' "$line" | awk -F '\t' '{print $4}')
 	node_name=$(printf '%s\n' "$line" | awk -F '\t' '{print $3}')
 
-	cat >"$out_cfg" <<EOF
+	cat >"$out_cfg" <<EOF || { rm -f "$out_cfg"; return 1; }
 {
   "log": {
     "loglevel": "warning"
@@ -391,6 +392,12 @@ build_xray_config_from_tsv() {
 }
 EOF
 
+	if ! mr_verify_xray_schema "$out_cfg"; then
+		rm -f "$out_cfg"
+		echo_date "生成的 Xray 配置缺少必要隧道入站结构。"
+		return 1
+	fi
+
 	if [ -x "$MR_XRAY_BIN" ]; then
 		if ! "$MR_XRAY_BIN" run -test -c "$out_cfg" >/dev/null 2>&1; then
 			echo_date "Xray 配置预检未通过（节点：${node_name}），已拒绝覆盖现有节点列表与运行配置。"
@@ -405,12 +412,26 @@ EOF
 	return 0
 }
 
+commit_staged_file() {
+	src_tmp="$1"
+	dst_live="$2"
+	exp_sha=$(mr_sha256 "$src_tmp") || return 1
+	mv -f "$src_tmp" "$dst_live" || return 1
+	act_sha=$(mr_sha256 "$dst_live") || return 1
+	[ "$act_sha" = "$exp_sha" ] || return 1
+	return 0
+}
+
 build_xray_config() {
 	target_id="$1"
-	cand_cfg="/tmp/mr_xray_test.$$.json"
+	mkdir -p "$MR_DIR" || return 1
+	cand_cfg="$MR_DIR/.xray.build.$$.json"
 	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" || return 1
-	mkdir -p "$MR_DIR"
-	mv -f "$cand_cfg" "$MR_XRAY_JSON"
+	if ! commit_staged_file "$cand_cfg" "$MR_XRAY_JSON"; then
+		rm -f "$cand_cfg"
+		echo_date "写入 xray.json 失败或摘要校验未通过。"
+		return 1
+	fi
 	mr_set mr_active_node "$BUILT_NODE_ID"
 	mr_set mr_active_host "$BUILT_NODE_HOST"
 	mr_set mr_active_name "$BUILT_NODE_NAME"
@@ -418,19 +439,52 @@ build_xray_config() {
 	return 0
 }
 
+migrate_xray_schema() {
+	if [ ! -s "$MR_XRAY_JSON" ]; then
+		build_xray_config "$(mr_get mr_active_node)"
+		return $?
+	fi
+	if mr_verify_xray_schema "$MR_XRAY_JSON"; then
+		return 0
+	fi
+	if mr_has_custom_xray_tags "$MR_XRAY_JSON" || [ ! -s "$MR_NODES_TSV" ]; then
+		cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.pre_v102.bak" >/dev/null 2>&1 || true
+		echo_date "检测到手工定制或无节点源的旧版 xray.json（缺少 127.0.0.1:7914 dns-tunnel 入站），已备份至 xray.json.pre_v102.bak 并拒绝伪健康启动。"
+		return 1
+	fi
+	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
+	if ! build_xray_config "$(mr_get mr_active_node)"; then
+		echo_date "旧版 xray.json 自动迁移至 7914 DNS 隧道架构失败。"
+		return 1
+	fi
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.2 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
+	return 0
+}
+
 select_node_atomic() {
 	target_id="$1"
-	cand_cfg="/tmp/mr_xray_sel.$$.json"
+	mkdir -p "$MR_DIR" || return 1
+	cand_cfg="$MR_DIR/.xray.sel.$$.json"
 	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" || return 1
 
-	prev_cfg="/tmp/mr_prev_cfg.$$.json"
+	prev_cfg="$MR_DIR/.xray.prev.$$.json"
+	had_prev_cfg="0"
 	prev_id=$(mr_get mr_active_node)
 	prev_host=$(mr_get mr_active_host)
 	prev_name=$(mr_get mr_active_name)
-	[ -f "$MR_XRAY_JSON" ] && cp -f "$MR_XRAY_JSON" "$prev_cfg"
+	if [ -f "$MR_XRAY_JSON" ]; then
+		cp -f "$MR_XRAY_JSON" "$prev_cfg" || { rm -f "$cand_cfg" "$prev_cfg"; return 1; }
+		had_prev_cfg="1"
+	fi
 
-	mkdir -p "$MR_DIR"
-	mv -f "$cand_cfg" "$MR_XRAY_JSON"
+	if ! commit_staged_file "$cand_cfg" "$MR_XRAY_JSON"; then
+		rm -f "$cand_cfg"
+		[ "$had_prev_cfg" = "1" ] && mv -f "$prev_cfg" "$MR_XRAY_JSON" >/dev/null 2>&1 || true
+		rm -f "$prev_cfg"
+		echo_date "切换节点写入 xray.json 失败，已保持原节点配置。"
+		return 1
+	fi
+
 	mr_set mr_active_node "$BUILT_NODE_ID"
 	mr_set mr_active_host "$BUILT_NODE_HOST"
 	mr_set mr_active_name "$BUILT_NODE_NAME"
@@ -439,10 +493,10 @@ select_node_atomic() {
 	if [ "$(mr_get mr_enable)" = "1" ]; then
 		if ! /bin/sh /koolshare/scripts/mr_config.sh reload; then
 			echo_date "节点切换热重载未通过，正在回滚上一节点配置..."
-			[ -f "$prev_cfg" ] && mv -f "$prev_cfg" "$MR_XRAY_JSON"
-			[ -n "$prev_id" ] && mr_set mr_active_node "$prev_id"
-			[ -n "$prev_host" ] && mr_set mr_active_host "$prev_host"
-			[ -n "$prev_name" ] && mr_set mr_active_name "$prev_name"
+			if [ "$had_prev_cfg" = "1" ]; then mv -f "$prev_cfg" "$MR_XRAY_JSON" >/dev/null 2>&1 || true; fi
+			if [ -n "$prev_id" ]; then mr_set mr_active_node "$prev_id"; else mr_del mr_active_node; fi
+			if [ -n "$prev_host" ]; then mr_set mr_active_host "$prev_host"; else mr_del mr_active_host; fi
+			if [ -n "$prev_name" ]; then mr_set mr_active_name "$prev_name"; else mr_del mr_active_name; fi
 			rm -f "$prev_cfg"
 			return 1
 		fi
@@ -451,15 +505,29 @@ select_node_atomic() {
 	return 0
 }
 
+restore_sync_snapshot() {
+	had_t="$1"; prev_t="$2"; had_c="$3"; prev_c="$4"
+	p_list="$5"; p_cnt="$6"; p_id="$7"; p_host="$8"; p_name="$9"
+	if [ "$had_t" = "1" ] && [ -f "$prev_t" ]; then mv -f "$prev_t" "$MR_NODES_TSV" >/dev/null 2>&1 || true; else rm -f "$MR_NODES_TSV" >/dev/null 2>&1 || true; fi
+	if [ "$had_c" = "1" ] && [ -f "$prev_c" ]; then mv -f "$prev_c" "$MR_XRAY_JSON" >/dev/null 2>&1 || true; else rm -f "$MR_XRAY_JSON" >/dev/null 2>&1 || true; fi
+	if [ -n "$p_list" ]; then mr_set mr_node_list "$p_list"; else mr_del mr_node_list; fi
+	if [ -n "$p_cnt" ]; then mr_set mr_node_count "$p_cnt"; else mr_del mr_node_count; fi
+	if [ -n "$p_id" ]; then mr_set mr_active_node "$p_id"; else mr_del mr_active_node; fi
+	if [ -n "$p_host" ]; then mr_set mr_active_host "$p_host"; else mr_del mr_active_host; fi
+	if [ -n "$p_name" ]; then mr_set mr_active_name "$p_name"; else mr_del mr_active_name; fi
+	rm -f "$prev_t" "$prev_c" >/dev/null 2>&1 || true
+}
+
 refresh_nodes_from_sources() {
+	mkdir -p "$MR_DIR" || { echo_date "创建配置目录 ${MR_DIR} 失败。"; return 1; }
 	sub_url=$(mr_get mr_sub_url)
 	manual_raw=$(mr_get mr_manual_uris)
 	work_raw="/tmp/mr_sub_raw.$$"
 	work_lines="/tmp/mr_sub_lines.$$"
-	work_tsv="/tmp/mr_nodes_new.$$.tsv"
-	cand_cfg="/tmp/mr_xray_cand.$$.json"
-	: >"$work_lines"
-	: >"$work_tsv"
+	work_tsv="$MR_DIR/.nodes.tsv.new.$$"
+	cand_cfg="$MR_DIR/.xray.json.new.$$"
+	: >"$work_lines" || return 1
+	: >"$work_tsv" || { rm -f "$work_lines"; echo_date "配置分区无法写入暂存节点表。"; return 1; }
 
 	if [ -n "$sub_url" ]; then
 		echo_date "正在拉取订阅链接..."
@@ -490,7 +558,10 @@ refresh_nodes_from_sources() {
 				next=$((count + 1))
 				parsed=$(parse_single_uri "$uri" "$next" || true)
 				if [ -n "$parsed" ]; then
-					printf '%s\n' "$parsed" >>"$work_tsv"
+					printf '%s\n' "$parsed" >>"$work_tsv" || {
+						rm -f "$work_raw" "$work_lines" "$work_tsv" "$cand_cfg"
+						return 1
+					}
 					count="$next"
 				fi
 				;;
@@ -505,34 +576,45 @@ refresh_nodes_from_sources() {
 		return 1
 	fi
 
-	# Atomic preflight BEFORE modifying live nodes.tsv or DBus node list
 	if ! build_xray_config_from_tsv "$work_tsv" "$(mr_get mr_active_node)" "$cand_cfg"; then
 		rm -f "$work_tsv" "$cand_cfg"
 		return 1
 	fi
 
-	mkdir -p "$MR_DIR"
 	applied_hash=$(mr_get mr_applied_hash)
 	if [ -z "$applied_hash" ] && [ -f "$MR_NODES_TSV" ]; then
-		applied_hash=$(mr_sha256 "$MR_NODES_TSV")
+		applied_hash=$(mr_sha256 "$MR_NODES_TSV" || true)
 	fi
-	new_hash=$(mr_sha256 "$work_tsv")
+	new_hash=$(mr_sha256 "$work_tsv") || { rm -f "$work_tsv" "$cand_cfg"; return 1; }
+	new_cfg_hash=$(mr_sha256 "$cand_cfg") || { rm -f "$work_tsv" "$cand_cfg"; return 1; }
 	summary_json=$(awk -F '\t' 'BEGIN {printf "["} {printf "%s{\"id\":%s,\"proto\":\"%s\",\"name\":\"%s\",\"host\":\"%s\",\"port\":%s}", (NR>1?",":""), $1, $2, $3, $4, $5} END {printf "]"}' "$work_tsv")
 
-	prev_tsv="/tmp/mr_prev_nodes.$$.tsv"
-	prev_cfg="/tmp/mr_prev_xray.$$.json"
+	prev_tsv="$MR_DIR/.nodes.tsv.bak.$$"
+	prev_cfg="$MR_DIR/.xray.json.bak.$$"
 	had_prev_tsv="0"
 	had_prev_cfg="0"
-	[ -f "$MR_NODES_TSV" ] && cp -f "$MR_NODES_TSV" "$prev_tsv" && had_prev_tsv="1"
-	[ -f "$MR_XRAY_JSON" ] && cp -f "$MR_XRAY_JSON" "$prev_cfg" && had_prev_cfg="1"
+	if [ -f "$MR_NODES_TSV" ]; then
+		cp -f "$MR_NODES_TSV" "$prev_tsv" || { rm -f "$work_tsv" "$cand_cfg" "$prev_tsv" "$prev_cfg"; return 1; }
+		had_prev_tsv="1"
+	fi
+	if [ -f "$MR_XRAY_JSON" ]; then
+		cp -f "$MR_XRAY_JSON" "$prev_cfg" || { rm -f "$work_tsv" "$cand_cfg" "$prev_tsv" "$prev_cfg"; return 1; }
+		had_prev_cfg="1"
+	fi
 	prev_list=$(mr_get mr_node_list)
 	prev_count=$(mr_get mr_node_count)
 	prev_id=$(mr_get mr_active_node)
 	prev_host=$(mr_get mr_active_host)
 	prev_name=$(mr_get mr_active_name)
 
-	mv -f "$work_tsv" "$MR_NODES_TSV"
-	mv -f "$cand_cfg" "$MR_XRAY_JSON"
+	if ! commit_staged_file "$work_tsv" "$MR_NODES_TSV" || ! commit_staged_file "$cand_cfg" "$MR_XRAY_JSON"; then
+		rm -f "$work_tsv" "$cand_cfg"
+		echo_date "原子提交节点表或 xray.json 失败，已完整恢复原有配置。"
+		restore_sync_snapshot "$had_prev_tsv" "$prev_tsv" "$had_prev_cfg" "$prev_cfg" \
+			"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name"
+		return 1
+	fi
+
 	mr_set mr_node_list "$summary_json"
 	mr_set mr_node_count "$count"
 	mr_set mr_active_node "$BUILT_NODE_ID"
@@ -542,29 +624,20 @@ refresh_nodes_from_sources() {
 
 	need_reload="0"
 	if [ "$(mr_get mr_enable)" = "1" ]; then
-		if [ "$applied_hash" != "$new_hash" ]; then
+		loaded_cfg_hash=$(mr_get mr_loaded_cfg_hash)
+		if [ "$applied_hash" != "$new_hash" ] || [ "$loaded_cfg_hash" != "$new_cfg_hash" ]; then
 			need_reload="1"
-		else
-			x_up=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
-			c_up=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
-			if [ -z "$x_up" ] || [ -z "$c_up" ]; then
-				need_reload="1"
-			fi
+		elif ! mr_check_runtime_health >/dev/null 2>&1; then
+			need_reload="1"
 		fi
 	fi
 
 	if [ "$need_reload" = "1" ]; then
-		echo_date "检测到订阅节点变更或运行态待恢复，正在热重载透明代理..."
+		echo_date "检测到订阅节点变更、配置架构升级或运行态待恢复，正在热重载透明代理..."
 		if ! /bin/sh /koolshare/scripts/mr_config.sh reload; then
 			echo_date "热重载未通过，已回滚候选节点表与配置，保留旧状态供下次重试！"
-			if [ "$had_prev_tsv" = "1" ]; then mv -f "$prev_tsv" "$MR_NODES_TSV"; else rm -f "$MR_NODES_TSV"; fi
-			if [ "$had_prev_cfg" = "1" ]; then mv -f "$prev_cfg" "$MR_XRAY_JSON"; else rm -f "$MR_XRAY_JSON"; fi
-			if [ -n "$prev_list" ]; then mr_set mr_node_list "$prev_list"; else dbus remove mr_node_list >/dev/null 2>&1 || true; fi
-			if [ -n "$prev_count" ]; then mr_set mr_node_count "$prev_count"; else dbus remove mr_node_count >/dev/null 2>&1 || true; fi
-			if [ -n "$prev_id" ]; then mr_set mr_active_node "$prev_id"; else dbus remove mr_active_node >/dev/null 2>&1 || true; fi
-			if [ -n "$prev_host" ]; then mr_set mr_active_host "$prev_host"; else dbus remove mr_active_host >/dev/null 2>&1 || true; fi
-			if [ -n "$prev_name" ]; then mr_set mr_active_name "$prev_name"; else dbus remove mr_active_name >/dev/null 2>&1 || true; fi
-			rm -f "$prev_tsv" "$prev_cfg"
+			restore_sync_snapshot "$had_prev_tsv" "$prev_tsv" "$had_prev_cfg" "$prev_cfg" \
+				"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name"
 			return 1
 		fi
 		mr_set mr_applied_hash "$new_hash"
@@ -589,6 +662,9 @@ case "$1" in
 		;;
 	build)
 		build_xray_config "$2"
+		;;
+	migrate_schema)
+		migrate_xray_schema
 		;;
 	*)
 		if [ -n "$2" ]; then

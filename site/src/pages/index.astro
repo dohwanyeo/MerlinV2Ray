@@ -1,4 +1,7 @@
 ---
 import LandingPage from "@/components/LandingPage.astro";
+import ResearchPortal from "@/components/ResearchPortal.astro";
+
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
 ---
-<LandingPage lang="zh" />
+{isPages ? <ResearchPortal lang="zh" pathSuffix="" /> : <LandingPage lang="zh" />}

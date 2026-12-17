@@ -1,0 +1,167 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [ 7 0 R 9 0 R ] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 6458 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-03  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311966) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 1 of 2) Tj ET
+0.06 0.38 0.58 rg BT /F2 8 Tf 52 776.0 Td (MERLINV2RAY SYSTEMS TECHNICAL REPORT  |  TR-2026-03  |  VERSION 1.0.2) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 763.0 Td (Transactional Flash Upgrades, Private Namespace Isolation, and) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 743.0 Td (Fail-Safe Rollback on JFFS2 Router Storage) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 721.0 Td (Eliminating Shared-Binary Clobbering, Cross-Filesystem Partial Writes, and) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 707.0 Td (Backup-Failure Data Loss in BusyBox Ash) Tj ET
+0.15 0.18 0.23 rg BT /F2 9 Tf 52 689.0 Td (Author: Yeo, Dohwan \(MerlinV2Ray Project\)   |   Published: 2026-12-16   |   License: CC BY 4.0) Tj ET
+0.06 0.35 0.52 rg BT /F4 8 Tf 52 675.5 Td (DOI: 10.5281/zenodo.25311966   |   URL: https://doi.org/10.5281/zenodo.25311966) Tj ET
+0.25 0.30 0.37 rg BT /F4 8 Tf 52 663.0 Td (Canonical HTML: https://dohwanyeo.github.io/MerlinV2Ray/research/transactional-jffs-upgrade-isolation/) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 644.5 m 543 644.5 l S
+0.06 0.38 0.58 rg BT /F2 10 Tf 52 634.5 Td (ABSTRACT) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 620.5 Td (Embedded router plugins written in POSIX shell commonly violate two foundational systems) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 607.3 Td (principles: they overwrite shared executables in /koolshare/bin \(and terminate processes) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 594.1 Td (via global killall\), and they perform non-atomic file replacements across tmpfs \(/tmp\)) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 580.9 Td (and flash \(/jffs\) without checking copy or rename exit codes. During an independent) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 567.7 Td (fault-injection audit of v1.0.1, simulating a backup copy failure followed by an) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 554.5 Td (installation failure revealed a severe state-machine flaw where the rollback handler) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 541.3 Td (fell into its fresh-install cleanup branch and deleted /koolshare/merlinray. This report) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 528.1 Td (formalizes the v1.0.2 transactional storage and process-isolation design, combining) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 514.9 Td (pre-mutation SHA-256 manifest verification, same-filesystem staging renames,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 501.7 Td (/proc/<pid>/cmdline ownership checks, and non-destructive conflict detection.) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 484.5 Td (Keywords: Transactional Recovery, JFFS2 Flash Storage, Atomic Rename, Namespace) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 472.0 Td (Isolation, BusyBox Ash, Fault Injection, Rollback Safety) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 453.5 m 543 453.5 l S
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 441.5 Td (1. Write-Ahead Snapshot Verification and Three-Branch Rollback) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 425.0 Td (Classical transaction recovery \(Haerder & Reuter, 1983\) requires undo logs to be) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 411.4 Td (durably written and verified before any in-place pages are mutated. Applying this) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 397.8 Td (principle to BusyBox ash on router flash, install.sh in v1.0.2 enumerates every) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 384.2 Td (existing file under /koolshare/merlinray plus owned scripts and UI assets, copies each) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 370.6 Td (file into BACKUP_DIR, verifies source-to-backup SHA-256 equality, and records the) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 357.0 Td (digest in manifest.tsv BEFORE stopping running daemons or modifying /koolshare.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 339.4 Td (If any backup step fails, abort_pre_mutation terminates immediately with zero changes) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 325.8 Td (to running processes or flash files. Once mutation begins, rollback_and_fail strictly) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 312.2 Td (partitions recovery into three branches: \(A\) fresh installation \(HAD_PREV_INSTALL=0\),) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 298.6 Td (where partial files are removed; \(B\) verified upgrade \(HAD_PREV_INSTALL=1 and) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 285.0 Td (BACKUP_VERIFIED=1\), where backup contents are first staged into) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 271.4 Td (/koolshare/.merlinray_restore.$$ on the same filesystem and verified against) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 257.8 Td (manifest.tsv prior to atomic directory replacement; and \(C\) unverified state, where) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 244.2 Td (destructive rm -rf is strictly forbidden and emergency snapshots are retained.) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 223.6 Td (2. Same-Filesystem Subscription Commits and Least-Common-Mechanism Isolation) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 207.1 Td (Following Saltzer and Schroeder's least-common-mechanism principle \(1975\), MerlinV2Ray) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 193.5 Td (places all executables under /koolshare/merlinray/bin/{xray,chinadns-ng} and tracks) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 179.9 Td (processes via PID files cross-checked against /proc/<pid>/cmdline. Even when migrating) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 166.3 Td (from legacy v1.0.0 \(which lacked PID files and placed binaries in /koolshare/bin\),) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 152.7 Td (v1.0.2 never invokes the legacy v1.0.0 mr_config.sh stop script; instead,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 139.1 Td (pause_previous_merlinray_daemons scans /proc/<pid>/cmdline strictly for) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 125.5 Td (/koolshare/merlinray/ paths, leaving foreign /koolshare/bin/xray daemons untouched.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 107.9 Td (Similarly, mr_sub.sh stages candidate .nodes.tsv.new.$$ and .xray.json.new.$$ inside) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 94.3 Td (/koolshare/merlinray rather than /tmp, ensuring mv executes an intra-filesystem) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 80.7 Td (rename\(2\) and verifying post-commit SHA-256 digests before updating DBus metadata.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6470 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-03  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311966) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 2 of 2) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 776.0 Td (3. Verification Scope and Non-Claims) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 759.5 Td (All eleven fault-injection scenarios in Table 1 are executed automatically on every) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 745.9 Td (commit in CI Gate 4 inside an isolated Linux mount namespace under BusyBox ash,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 732.3 Td (downloading the exact SHA-256-verified v1.0.0 and v1.0.1 release tarballs from GitHub) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 718.7 Td (Releases.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 701.1 Td (Non-claim: While intra-directory rename\(2\) is atomic at the Linux VFS layer, abrupt) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 687.5 Td (physical power loss during raw NAND/NOR JFFS2 garbage-collection erase blocks remains) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 673.9 Td (governed by the underlying kernel MTD driver.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 649.3 m 543 649.3 l S
+0.06 0.38 0.58 rg BT /F2 9 Tf 52 641.3 Td (Table 1. Fault-Injection Matrix and Verified Transactional Outcomes in MerlinV2Ray v1.0.2) Tj ET
+0.08 0.11 0.16 rg BT /F4 7 Tf 52 627.3 Td (Injected Fault | Trigger Stage | v1.0.2 Invariant Enforced | Verified Post-Fault State) Tj ET
+0.55 0.60 0.67 rg BT /F4 7 Tf 52 616.5 Td (--------------------------------------------------------------------------------------------) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 607.0 Td (Backup cp failure | Pre-install backup | Abort while BACKUP_VERIFIED=0 | Exit 1; old daemons &) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 596.4 Td (nodes.tsv untouched) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 585.8 Td (Binary fail on upgrade | Post-copy start | Staged restore from verified manifest | Exit 1;) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 575.2 Td (prior version & daemons restored) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 564.6 Td (Partial mv fail in sync | Subscription commit | Same-FS staging + SHA-256 commit check | Exit) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 554.0 Td (1; prior nodes.tsv, xray.json & DBus kept) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 543.4 Td (Reload fail on IP change | Hot reload | Decouple dataplane teardown from cron | Exit 1;) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 532.8 Td (no-resolv cleared; cron heals next tick) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 522.2 Td (Foreign /koolshare/bin/xray | v1.0.0 -> v1.0.2 | /proc/<pid>/cmdline path ownership | Foreign) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 511.6 Td (PID alive; shared binaries byte-intact) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 491.0 m 543 491.0 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 483.0 Td (DEFINED TERMS AND ENTITY GROUNDING) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 468.0 Td (MR-TERM-TX-ROLLBACK: Pre-Mutation Manifest-Verified Staged Rollback \(Wikidata: Q620558 / BusyBox\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 455.0 Td (A three-branch installer transaction that hashes every existing file into manifest.tsv) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 442.8 Td (before pausing daemons, stages rollback directories on the target filesystem, and) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 430.6 Td (forbids rm -rf on unverified backups.) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 415.4 Td (MR-TERM-IPTABLES-ISOLATION: Non-Destructive Netfilter Chain Coexistence \(Wikidata: Q284612 / iptables\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 402.4 Td (Isolating all transparent proxy rules inside a dedicated MERLINRAY NAT chain and) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 390.2 Td (refusing startup when foreign chains occupy PREROUTING without invoking third-party) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 378.0 Td (stop scripts.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 356.8 m 543 356.8 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 346.8 Td (REFERENCES \(VERIFIED DOIS\)) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 331.8 Td ([1] Haerder, Theo, Reuter, Andreas \(1983\). Principles of transaction-oriented database) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 320.0 Td (recovery. ACM Computing Surveys. https://doi.org/10.1145/289.291) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 306.2 Td ([2] Saltzer, J.H., Schroeder, M.D. \(1975\). The protection of information in computer) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 294.4 Td (systems. Proceedings of the IEEE. https://doi.org/10.1109/PROC.1975.9939) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 280.6 Td ([3] Eastlake, D., Hansen, T. \(2011\). US Secure Hash Algorithms \(SHA and SHA-based HMAC and) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 268.8 Td (HKDF\). RFC Editor. https://doi.org/10.17487/RFC6234) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 255.0 Td ([4] Lamb, Chris, Zacchiroli, Stefano \(2022\). Reproducible Builds: Increasing the Integrity) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 243.2 Td (of Software Supply Chains. IEEE Software. https://doi.org/10.1109/MS.2021.3073045) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 229.4 Td ([5] Wilson, Greg, Bryan, Jennifer, Cranston, Karen, Kitzes, Justin et al. \(2017\). Good) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 217.6 Td (enough practices in scientific computing. PLOS Computational Biology.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 205.8 Td (https://doi.org/10.1371/journal.pcbi.1005510) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 192.0 Td ([6] Sandve, Geir Kjetil, Nekrutenko, Anton, Taylor, James, Hovig, Eivind \(2013\). Ten) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 180.2 Td (Simple Rules for Reproducible Computational Research. PLoS Computational Biology.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 168.4 Td (https://doi.org/10.1371/journal.pcbi.1003285) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 154.6 Td ([7] Boettiger, Carl \(2015\). An introduction to Docker for reproducible research. ACM) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 142.8 Td (SIGOPS Operating Systems Review. https://doi.org/10.1145/2723872.2723882) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 129.0 Td ([8] Sundaresan, Srikanth, de Donato, Walter, Feamster, Nick, Teixeira, Renata et al.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 117.2 Td (\(2012\). Measuring home broadband performance. Communications of the ACM.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 105.4 Td (https://doi.org/10.1145/2366316.2366337) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Title (Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage) /Author (Yeo, Dohwan) /Subject (TR-2026-03 DOI 10.5281/zenodo.25311966) /Creator (MerlinV2Ray Academic Publisher v1.0.2) /CreationDate (D:20261216000000Z) >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000123 00000 n 
+0000000220 00000 n 
+0000000322 00000 n 
+0000000427 00000 n 
+0000000522 00000 n 
+0000000678 00000 n 
+0000007187 00000 n 
+0000007344 00000 n 
+0000013866 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 11 0 R >>
+startxref
+14158
+%%EOF

@@ -3,6 +3,13 @@ import "@/styles/global.css";
 import Wrapper from "@/components/fundations/containers/Wrapper.astro";
 import { COPY } from "@/data/copy";
 
+export interface ScholarMeta {
+  title: string;
+  reportNumber: string;
+  doi: string;
+  pdfUrl: string;
+}
+
 interface Props {
   lang: "zh" | "en";
   title: string;
@@ -10,6 +17,8 @@ interface Props {
   pathSuffix?: string;
   noindex?: boolean;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  jsonLdBlocks?: Record<string, unknown>[];
+  scholarMeta?: ScholarMeta;
 }
 
 const {
@@ -19,6 +28,8 @@ const {
   pathSuffix = "",
   noindex = false,
   jsonLd,
+  jsonLdBlocks,
+  scholarMeta,
 } = Astro.props;
 
 const t = COPY[lang];
@@ -32,6 +43,11 @@ const canonicalUrl = lang === "zh" ? zhUrl : enUrl;
 const ogImage = `${siteOrigin}${basePath}/og.png`;
 
 const homeHref = lang === "zh" ? `${basePath}/` : `${basePath}/en/`;
+const researchHref = isPages
+  ? homeHref
+  : lang === "zh"
+    ? `${basePath}/research/`
+    : `${basePath}/en/research/`;
 const aiHref = lang === "zh" ? `${basePath}/ai/` : `${basePath}/en/ai/`;
 const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${basePath}/${pathSuffix}`;
 ---
@@ -50,7 +66,21 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
     <link rel="alternate" type="text/markdown" href={`${canonicalUrl}index.md`} />
 
-    <meta property="og:type" content="website" />
+    {scholarMeta && (
+      <>
+        <meta name="citation_title" content={scholarMeta.title} />
+        <meta name="citation_author" content="Yeo, Dohwan" />
+        <meta name="citation_publication_date" content="2026/12/16" />
+        <meta name="citation_technical_report_institution" content="MerlinV2Ray Project" />
+        <meta name="citation_technical_report_number" content={scholarMeta.reportNumber} />
+        <meta name="citation_doi" content={scholarMeta.doi} />
+        <meta name="DC.identifier" content={`doi:${scholarMeta.doi}`} />
+        <meta name="citation_pdf_url" content={scholarMeta.pdfUrl} />
+        <meta name="citation_language" content={lang === "zh" ? "zh" : "en"} />
+      </>
+    )}
+
+    <meta property="og:type" content={scholarMeta ? "article" : "website"} />
     <meta property="og:site_name" content="MerlinV2Ray" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -68,6 +98,9 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     {jsonLd && (
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     )}
+    {jsonLdBlocks && jsonLdBlocks.map((blk) => (
+      <script type="application/ld+json" set:html={JSON.stringify(blk)} />
+    ))}
   </head>
   <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased">
     <header class="sticky top-0 z-40 border-b border-muted bg-background/90 backdrop-blur-md">
@@ -75,14 +108,21 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
         <a href={homeHref} class="flex min-w-0 shrink-0 items-center gap-2 font-semibold tracking-tight text-foreground">
           <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-foreground font-mono text-xs font-bold text-background">M</span>
           <span class="text-base sm:text-lg">MerlinV2Ray</span>
-          <span class="hidden rounded-full border border-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block">v1.0.1</span>
+          <span class="hidden rounded-full border border-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block">
+            {isPages ? "Research · v1.0.2" : "v1.0.2"}
+          </span>
         </a>
         <nav class="flex shrink-0 items-center gap-2.5 text-xs font-medium sm:gap-5 sm:text-sm" aria-label="Primary">
-          <a href={`${homeHref}#models`} class="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline">{t.navModels}</a>
-          <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground md:inline">{t.navPackages}</a>
+          {!isPages && (
+            <>
+              <a href={`${homeHref}#models`} class="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline">{t.navModels}</a>
+              <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground md:inline">{t.navPackages}</a>
+            </>
+          )}
+          <a href={researchHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{t.navResearch}</a>
           <a href={aiHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{t.navAi}</a>
           {isPages && (
-            <a href="https://merlinv2ray.com/" target="_blank" rel="noopener" class="hidden font-semibold text-accent hover:underline lg:inline">
+            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener" class="hidden font-semibold text-accent hover:underline sm:inline">
               merlinv2ray.com
             </a>
           )}
@@ -103,17 +143,17 @@ const switchLangHref = lang === "zh" ? `${basePath}/en/${pathSuffix}` : `${baseP
     <footer class="border-t-2 border-foreground bg-surface py-12">
       <Wrapper class="flex flex-col justify-between gap-8 md:flex-row md:items-center">
         <div class="space-y-2">
-          <p class="font-semibold text-foreground">MerlinV2Ray · Clean Router Proxy Architecture</p>
+          <p class="font-semibold text-foreground">MerlinV2Ray · Systems Architecture &amp; Technical Reports</p>
           <p class="max-w-xl text-sm text-muted-foreground">{t.footerNote}</p>
         </div>
         <div class="flex flex-wrap items-center gap-5 text-sm font-medium">
           {isPages ? (
-            <a href="https://merlinv2ray.com/" target="_blank" rel="noopener" class="text-foreground underline underline-offset-4">
+            <a href={lang === "zh" ? "https://merlinv2ray.com/" : "https://merlinv2ray.com/en/"} target="_blank" rel="noopener" class="text-foreground underline underline-offset-4">
               merlinv2ray.com
             </a>
           ) : (
-            <a href="https://dohwanyeo.github.io/MerlinV2Ray/" target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
-              GitHub Pages Mirror
+            <a href={lang === "zh" ? "https://dohwanyeo.github.io/MerlinV2Ray/" : "https://dohwanyeo.github.io/MerlinV2Ray/en/"} target="_blank" rel="noopener" class="text-muted-foreground hover:text-foreground">
+              {lang === "zh" ? "学术研究归档 (DOI)" : "Research Archive (DOI)"}
             </a>
           )}
           <a href="https://github.com/dohwanyeo/MerlinV2Ray/releases" target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">

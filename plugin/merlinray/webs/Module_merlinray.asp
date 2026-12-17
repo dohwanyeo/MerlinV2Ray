@@ -73,7 +73,7 @@ function load_dbus() {
 }
 
 function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.1") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.2") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
@@ -236,7 +236,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.1</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.2</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>
@@ -313,7 +313,7 @@ function rollback_ver() {
 				<div class="mr-row">
 					<span class="mr-label">指定版本回滚</span>
 					<div class="mr-val">
-						<input type="text" id="mr_target_ver" class="mr-input-sm" placeholder="如 1.0.0" />
+						<input type="text" id="mr_target_ver" class="mr-input-sm" placeholder="如 1.0.1" />
 						<button type="button" class="mr-btn-sm" onclick="rollback_ver()">保配置回退到该版本</button>
 					</div>
 				</div>

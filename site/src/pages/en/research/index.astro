@@ -1,0 +1,6 @@
+---
+import ResearchPortal from "@/components/ResearchPortal.astro";
+
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
+---
+<ResearchPortal lang="en" pathSuffix="research/" noindex={isPages} />

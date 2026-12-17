@@ -1,0 +1,157 @@
+{
+  "title": "MerlinV2Ray: Clean Ad-Free Transparent Proxy Architecture for Asuswrt-Merlin and KoolCenter Routers",
+  "version": "1.0.2",
+  "upload_type": "software",
+  "publication_date": "2026-12-16",
+  "access_right": "open",
+  "license": "GPL-3.0-only",
+  "creators": [
+    {
+      "name": "Yeo, Dohwan",
+      "affiliation": "MerlinV2Ray Project"
+    }
+  ],
+  "description": "Clean, zero-telemetry V2Ray and Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (Linux 2.6.36 ARMv7 through Linux 5.4 AArch64 Wi-Fi 7), featuring private binary isolation, local UDP-to-TCP split-horizon DNS tunneling (ports 7913/7914), transactional flash rollback, and five-gate QEMU/BusyBox verification.",
+  "keywords": [
+    "Asuswrt-Merlin",
+    "KoolCenter",
+    "Xray-core",
+    "VLESS Reality",
+    "Split-Horizon DNS",
+    "ChinaDNS-NG",
+    "Embedded Linux",
+    "QEMU Verification"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://merlinv2ray.com/",
+      "relation": "isIdenticalTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://dohwanyeo.github.io/MerlinV2Ray/",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-technicalnote"
+    },
+    {
+      "identifier": "10.5281/zenodo.25311961",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25311963",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25311966",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25311968",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC7766",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC7858",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC8484",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC8446",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC1928",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC1035",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC3022",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.17487/RFC6234",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1038/sdata.2016.18",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1371/journal.pcbi.1005510",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1371/journal.pcbi.1003285",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1109/MS.2021.3073045",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1145/2723872.2723882",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1109/PROC.1975.9939",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1007/978-3-319-30505-9_21",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1016/j.cose.2026.104956",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.14722/ndss.2019.23511",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1109/csma.2015.14",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1145/2366316.2366337",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1145/289.291",
+      "relation": "cites",
+      "scheme": "doi"
+    }
+  ]
+}

@@ -1,0 +1,781 @@
+{
+  "author": "Yeo, Dohwan",
+  "institution": "MerlinV2Ray Project",
+  "reports": [
+    {
+      "reportNumber": "TR-2026-01",
+      "slug": "split-horizon-dns-tcp-tunnel",
+      "datePublished": "2026-12-16",
+      "version": "1.0.2",
+      "titleEn": "Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways",
+      "titleZh": "嵌入式 Linux 网关上基于本地 TCP 代理隧道的分域防污染 DNS 架构",
+      "subtitleEn": "Deterministic UDP-to-TCP Loopback Forwarding, Configuration Hash Reconciliation, and Watchdog Fail-Open Recovery",
+      "subtitleZh": "确定性本地 UDP 转 TCP 隧道转发、运行态配置摘要对账与巡检故障回退机制",
+      "abstractEn": "Consumer Linux gateways running transparent TCP redirection frequently suffer from forged UDP DNS replies and silent resolution blackholes when upstream DNS daemons exit or configuration schemas drift across firmware upgrades. This technical note specifies and evaluates the split-horizon DNS architecture implemented in MerlinV2Ray v1.0.2 for Asuswrt-Merlin and KoolCenter routers. Because ChinaDNS-NG v2023.10.28 rejects SOCKS5 upstream URIs in its address parser, MerlinV2Ray binds ChinaDNS-NG on 127.0.0.1:7913 (UDP) and forwards trusted queries over TCP (RFC 7766) to a local Xray dokodemo-door listener on 127.0.0.1:7914, which multiplexes DNS frames through the active encrypted outbound tunnel. To prevent upgrade-induced blackholes where legacy configurations lack port 7914 or dnsmasq retains no-resolv after a daemon crash, v1.0.2 introduces automatic schema migration, SHA-256 loaded-configuration reconciliation (mr_loaded_cfg_hash), and a two-minute cron watchdog that tears down no-resolv upon persistent failure to preserve direct LAN resolution.",
+      "abstractZh": "运行透明 TCP 重定向的家用嵌入式 Linux 网关常面临两类稳定性风险：明文 UDP DNS 抢答污染，以及跨版本升级或守护进程异常退出引发的全局断网黑洞。本技术报告形式化定义了 MerlinV2Ray v1.0.2 在华硕梅林与 KoolCenter 路由器上的分域防污染 DNS 架构。针对 ChinaDNS-NG v2023.10.28 地址解析器不接受 socks5:// 上游语法的源码约束，系统在 127.0.0.1:7913 监听本地分流请求，将受保护域名的查询按 RFC 7766 标准经本地 TCP 转发至 Xray 的 127.0.0.1:7914 dokodemo-door 隧道入站，再强制路由至加密代理出站。为彻底消除旧版升级缺失 7914 端口或进程崩溃后遗留 no-resolv 造成的解析失联，v1.0.2 引入了配置结构自动迁移、运行态已加载配置 SHA-256 摘要对账（mr_loaded_cfg_hash）与每 2 分钟定时巡检机制，在持续故障时自动撤下 no-resolv 以恢复局域网原厂直连解析。",
+      "keywords": [
+        "Split-Horizon DNS",
+        "DNS over TCP",
+        "RFC 7766",
+        "ChinaDNS-NG",
+        "Xray-core",
+        "Asuswrt-Merlin",
+        "Fail-Open Watchdog",
+        "Embedded Linux Gateway"
+      ],
+      "definedTerms": [
+        {
+          "termCode": "MR-TERM-DNS-TUNNEL",
+          "nameEn": "Local UDP-to-TCP Split-Horizon DNS Tunnel",
+          "nameZh": "本地 UDP 转 TCP 分域防污染 DNS 隧道",
+          "descriptionEn": "A two-stage router loopback pipeline where dnsmasq delegates queries to ChinaDNS-NG on UDP 127.0.0.1:7913 and trusted queries traverse TCP 127.0.0.1:7914 into Xray dokodemo-door outbound routing.",
+          "descriptionZh": "由 dnsmasq 将域名查询委派至本地 UDP 127.0.0.1:7913 的 ChinaDNS-NG，并将可信上游查询经 TCP 127.0.0.1:7914 送入 Xray dokodemo-door 代理出站的双级回环管线。",
+          "alternateName": [
+            "7913-to-7914 DNS pipeline",
+            "dokodemo-door DNS forwarder",
+            "ChinaDNS-NG TCP upstream"
+          ],
+          "wikidataQid": "Q8767"
+        },
+        {
+          "termCode": "MR-TERM-NAT-REDIRECT",
+          "nameEn": "IPSet-Gated Transparent NAT TCP Redirection",
+          "nameZh": "基于 IPSet 门控的透明 NAT TCP 重定向",
+          "descriptionEn": "Netfilter PREROUTING packet redirection steering non-whitelisted TCP destination addresses matched by mr_gfwlist or mr_chnroute sets into local port 3333.",
+          "descriptionZh": "在 Linux Netfilter PREROUTING 链中，排除局域网与节点白名单后按 mr_gfwlist 或大陆网段集合将目标 TCP 连接透明重定向至本地 3333 端口的转发机制。",
+          "alternateName": [
+            "iptables MERLINRAY chain",
+            "transparent proxy PREROUTING",
+            "dokodemo-door port 3333"
+          ],
+          "wikidataQid": "Q11182"
+        }
+      ],
+      "citedIds": [
+        "rfc1035",
+        "rfc7766",
+        "rfc7858",
+        "rfc8484",
+        "rfc1928",
+        "rfc3022",
+        "dns_manipulation",
+        "gfwatch_dns",
+        "home_router_dns",
+        "tls_parrot"
+      ],
+      "tableCaptionEn": "Table 1. Three-Mode DNS Delegation and Failure-Recovery Behavior in MerlinV2Ray v1.0.2",
+      "tableCaptionZh": "表 1. MerlinV2Ray v1.0.2 三种分流模式下的 DNS 委派路径与故障回退行为对照",
+      "tableHeadersEn": [
+        "Mode",
+        "dnsmasq Policy",
+        "ChinaDNS-NG Policy (:7913)",
+        "Trusted Path (:7914)",
+        "Crash Fail-Safe"
+      ],
+      "tableHeadersZh": [
+        "分流模式",
+        "dnsmasq 策略",
+        "ChinaDNS-NG 策略 (:7913)",
+        "可信上游路径 (:7914)",
+        "进程崩溃保护"
+      ],
+      "tableRowsEn": [
+        [
+          "gfw",
+          "Domain server=/.../127.0.0.1#7913 + ipset",
+          "-g gfwlist.txt -d chn -N",
+          "TCP -> Xray -> 8.8.8.8:53",
+          "Non-listed domains stay on WAN DNS"
+        ],
+        [
+          "chn",
+          "no-resolv + server=127.0.0.1#7913",
+          "-4 mr_chnroute -g gfwlist.txt -N",
+          "TCP -> Xray -> 8.8.8.8:53",
+          "Watchdog strips no-resolv in <=2m"
+        ],
+        [
+          "global",
+          "no-resolv + server=127.0.0.1#7913",
+          "-g gfwlist.txt -d gfw -N",
+          "TCP -> Xray -> 8.8.8.8:53",
+          "Watchdog strips no-resolv in <=2m"
+        ]
+      ],
+      "tableRowsZh": [
+        [
+          "gfw (智能分流)",
+          "仅列表域名指 127.0.0.1#7913 并写 ipset",
+          "-g gfwlist.txt -d chn -N",
+          "TCP 进 Xray 代理查 8.8.8.8:53",
+          "列表外国内域名始终直走原厂 WAN DNS"
+        ],
+        [
+          "chn (大陆白名单)",
+          "no-resolv 全局接管至 127.0.0.1#7913",
+          "-4 mr_chnroute -g gfwlist.txt -N",
+          "TCP 进 Xray 代理查 8.8.8.8:53",
+          "Watchdog 2 分钟内撤除 no-resolv 恢复直连"
+        ],
+        [
+          "global (全局代理)",
+          "no-resolv 全局接管至 127.0.0.1#7913",
+          "-g gfwlist.txt -d gfw -N",
+          "TCP 进 Xray 代理查 8.8.8.8:53",
+          "Watchdog 2 分钟内撤除 no-resolv 恢复直连"
+        ]
+      ],
+      "sections": [
+        {
+          "headingEn": "1. Problem Statement and Residential Gateway DNS Failure Modes",
+          "headingZh": "1. 问题定义与家用网关 DNS 典型失效模型",
+          "bodyEn": [
+            "Empirical censorship measurements show that unencrypted UDP DNS queries traversing residential ISPs are subject to in-path packet injection returning forged A and AAAA records within milliseconds (Jones et al., 2016; Al-Dujaily & Al-Musawi, 2026). On embedded home routers with 256 to 1024 MiB RAM, running full HTTPS recursive resolvers often introduces excessive memory pressure or TLS bootstrap circularity.",
+            "A second, purely engineering failure class arises inside router proxy plugins themselves. First, passing an unsupported socks5:// URI to ChinaDNS-NG causes immediate exit-code-1 termination; if the control script ignores this exit and still writes no-resolv into dnsmasq, the entire LAN loses DNS resolution. Second, when upgrading from an earlier release whose xray.json lacked the local 127.0.0.1:7914 DNS tunnel inbound, preserving the old configuration leaves ChinaDNS-NG forwarding queries into a closed TCP socket while naive PID liveness checks falsely report a healthy system."
+          ],
+          "bodyZh": [
+            "网络测量研究表明，穿过宽带运营商链路的明文 UDP DNS 查询极易遭遇旁路抢答注入，在数毫秒内收到伪造的 A 或 AAAA 记录（Jones 等，2016；Al-Dujaily 与 Al-Musawi，2026）。而在内存仅 256 至 1024 MiB 的家用嵌入式路由器上，额外部署重型 DoH 递归守护进程往往带来显著内存开销与证书引导死锁。",
+            "第二类高频故障源于路由器插件自身的状态失步。其一，若控制脚本向 ChinaDNS-NG 传入其解析器不支持的 socks5:// 参数，进程会立即以状态码 1 退出；一旦脚本忽略退出码并照常向 dnsmasq 写入 no-resolv，整网设备将瞬间断网。其二，从早期不含 127.0.0.1:7914 入站的旧配置原位升级时，若沿用磁盘旧 xray.json 而不做结构迁移与已加载摘要核对，ChinaDNS-NG 的可信查询将全部撞向关闭的 TCP 端口，而单纯检查进程 PID 的体检逻辑会给出伪健康结论。"
+          ]
+        },
+        {
+          "headingEn": "2. Loopback TCP Tunnel Contract and Schema Reconciliation Invariants",
+          "headingZh": "2. 本地 TCP 隧道契约与运行态配置摘要对账不变量",
+          "bodyEn": [
+            "MerlinV2Ray v1.0.2 enforces four invariants before activating dnsmasq redirection. Invariant I1 (Schema Completeness): mr_verify_xray_schema validates that /koolshare/merlinray/xray.json defines tproxy-redir (port 3333), local-socks (port 23456), dns-tunnel (127.0.0.1:7914), and an explicit field routing rule binding inboundTag dns-tunnel to outboundTag proxy. Legacy v1.0.0 configurations containing only standard tags are automatically rebuilt from nodes.tsv during installation and before process launch; unrecognized hand-edited tags are preserved in xray.json.pre_v102.bak and startup aborts safely.",
+            "Invariant I2 (Socket Readiness): When running ELF binaries, start_processes polls /proc/net/tcp and /proc/net/udp (with netstat fallback) to confirm TCP LISTEN state (0x0A) on ports 3333, 23456, and 7914 alongside UDP socket binding on port 7913 prior to touching dnsmasq.",
+            "Invariant I3 (Loaded Hash Parity): Upon verified startup, the SHA-256 digest of xray.json is persisted in DBus key mr_loaded_cfg_hash and cleared on teardown. Subscription sync (mr_sub.sh) triggers a hot reload whenever mr_applied_hash differs from nodes.tsv OR mr_loaded_cfg_hash differs from the disk xray.json digest, eliminating stale-daemon drift even when the subscription payload itself is unchanged.",
+            "Invariant I4 (Fail-Open Maintenance Separation): Data-plane teardown (flushing MERLINRAY NAT rules and removing dnsmasq no-resolv) is decoupled from maintenance cron registration. If a hot reload fails or a daemon crashes post-start, the two-minute watchdog (mr_config.sh watchdog) strips no-resolv and restarts dnsmasq to restore ISP DNS while retaining mr_sub_sync and mr_watchdog schedules for unattended self-healing."
+          ],
+          "bodyZh": [
+            "MerlinV2Ray v1.0.2 在改写 dnsmasq 转发前强制执行四条系统不变量。不变量 I1（配置结构完备性）：mr_verify_xray_schema 校验磁盘 xray.json 必须同时包含 3333 透明重定向、23456 本地 SOCKS5、127.0.0.1:7914 dns-tunnel 入站以及将 dns-tunnel 强制绑定至 proxy 出站的路由规则。仅含标准标签的历史旧配置会在安装期与启动前由 nodes.tsv 自动无感重建；含未知手工自定义标签的配置则自动备份至 xray.json.pre_v102.bak 并安全中止启动。",
+            "不变量 I2（内核套接字就绪核验）：运行真实 ELF 二进制时，启动器直接读取 /proc/net/tcp 与 /proc/net/udp 十六进制套接字表，确认 TCP 3333、23456、7914 均进入 0A（LISTEN）态且 UDP 7913 完成绑定后，才允许切换系统 DNS。",
+            "不变量 I3（已加载配置摘要一致性）：双进程通过端口验活后，系统将当前磁盘 xray.json 的 SHA-256 写入 mr_loaded_cfg_hash（停机时立即清除）。订阅同步在比对节点表摘要的同时强制核对 mr_loaded_cfg_hash，即便订阅内容未变，只要运行中进程加载的旧配置与磁盘不一致就立即触发热重载。",
+            "不变量 I4（数据面卸载与自愈任务解耦）：数据面清理（撤销 NAT 规则与移除 no-resolv）与维护定时任务解耦。热重载失败或启动后进程意外崩溃时，每 2 分钟运行的巡检任务（mr_config.sh watchdog）若单次自愈失败，会立即撤除 no-resolv 并重启 dnsmasq 恢复宽带直连解析，同时保留定时同步与巡检钩子等待上游恢复后自动重连。"
+          ]
+        },
+        {
+          "headingEn": "3. Verification Scope and Explicit Non-Claims",
+          "headingZh": "3. 实测验证边界与非主张声明",
+          "bodyEn": [
+            "What is verified: In CI Gate 3, all seven packaged architectures (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64) execute their real packaged ChinaDNS-NG and Xray ELF binaries under QEMU user-mode emulation against a local TCP/UDP DNS harness, resolving A queries sent to UDP 127.0.0.1:7913 across TCP 127.0.0.1:7914 to deterministic test record 192.0.2.111. In CI Gate 4, real published v1.0.0 and v1.0.1 release archives undergo live migration, delayed daemon crash, and cron recovery tests under BusyBox ash.",
+            "What is not claimed: User-mode QEMU tests do not exercise proprietary Broadcom Runner/FlowCache, Qualcomm NSS, or MediaTek HWNAT kernel hardware offload paths, nor do they measure live cross-border ISP latency."
+          ],
+          "bodyZh": [
+            "已验证范围：在 CI 第三道门禁中，全部 7 个平台离线包内的真实 ChinaDNS-NG 与 Xray ELF 二进制均在 QEMU 用户态下完成双进程联调，实测向 UDP 127.0.0.1:7913 发起域名 A 记录查询并经 TCP 127.0.0.1:7914 Xray 隧道成功返回权威测试记录 192.0.2.111；在第四道门禁中，使用真实已发布的 v1.0.0 与 v1.0.1 历史归档包在 BusyBox ash 下跑通在线迁移、启动后进程强杀与定时自愈测试。",
+            "非主张声明：QEMU 用户态与命名空间沙箱测试不涵盖博通 Runner/FlowCache、高通 NSS 或联发科 HWNAT 专有硬件加速内核模块的数据包旁路行为，亦不主张特定跨境运营商线路的实网延迟指标。"
+          ]
+        }
+      ],
+      "doi": "10.5281/zenodo.25311961",
+      "conceptDoi": "10.5281/zenodo.25311960",
+      "zenodoRecordId": 25311961,
+      "zenodoUrl": "https://zenodo.org/records/25311961",
+      "doiUrl": "https://doi.org/10.5281/zenodo.25311961",
+      "pdfMd5": "4ffb0fdc23640fc7214a9daf41ea43df",
+      "pdfSha256": "45aba54c832e08ec7262292e44473daa9db7c50f1dcf145d49e5d3caa196d078",
+      "pdfBytes": 17044
+    },
+    {
+      "reportNumber": "TR-2026-02",
+      "slug": "kernel-abi-hardware-compatibility-matrix",
+      "datePublished": "2026-12-16",
+      "version": "1.0.2",
+      "titleEn": "Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models",
+      "titleZh": "面向 67 款华硕梅林与 KoolCenter 固件路由器的跨代内核与 ELF ABI 兼容矩阵",
+      "subtitleEn": "Bridging Linux 2.6.36 ARMv7 Legacy Gateways to Linux 5.4 ARMv8 Wi-Fi 7 Platforms with Source-Bound Package Provenance",
+      "subtitleZh": "跨越 Linux 2.6.36 ARMv7 老机型至 Linux 5.4 ARMv8 Wi-Fi 7 平台的源码级兼容边界与包体积控制",
+      "abstractEn": "Router firmware distributions derived from Asuswrt-Merlin and KoolCenter span nearly fifteen years of Linux kernel and CPU userspace ABI evolution, ranging from Broadcom BCM4708/4709 boards stuck on Linux 2.6.36.4 (ARMv7) to MediaTek Filogic and Qualcomm IPQ5322 Wi-Fi 7 routers running Linux 5.4 (AArch64 and 32-bit ARMv7). Shipping a single Go runtime binary across these generations fails because Go 1.24+ removed compatibility with Linux 2.6.36 syscalls and VDSO structures, triggering immediate kernel-too-old aborts on RT-AC68U and RT-AC88U class devices. This report documents MerlinV2Ray's seven-package hardware matrix covering 67 cataloged entries (63 native ASUS models and 4 Netgear KoolCenter firmware ports), pairing Go 1.23 Xray-core v25.1.30 for arm with Go 1.27 Xray-core v26.11.9 for Linux 4.1 through 5.4 targets while maintaining 6.11 to 7.23 MiB offline tarball budgets.",
+      "abstractZh": "华硕梅林（Asuswrt-Merlin）与 KoolCenter 改版固件横跨近十五年的嵌入式 Linux 内核与处理器用户态 ABI 演进，从停留在 Linux 2.6.36.4（ARMv7）的博通 BCM4708/4709 经典机型，一直延伸至运行 Linux 5.4 的联发科 Filogic 与高通 IPQ5322 Wi-Fi 7 平台（含 64 位 AArch64 与 32 位兼容用户态分化）。若使用单一现代 Go 工具链编译全平台二进制，Go 1.24 及以上运行时在 Linux 2.6.36 内核上会直接触发 FATAL: kernel too old 崩溃，导致 RT-AC68U、RT-AC88U 等存量主力路由无法启动。本报告建立了覆盖 7 大离线包架构、67 条机型目录（63 款华硕原生机型与 4 款网件刷梅林改版固件机型）的精确兼容矩阵：为 Linux 2.6.36 平台锁定 Go 1.23 编译的 Xray-core v25.1.30，为 Linux 4.1 至 5.4 平台采用 Go 1.27 编译的 Xray-core v26.11.9，并将单包体积严格收敛在 6.11 至 7.23 MiB。",
+      "keywords": [
+        "Linux Kernel ABI",
+        "ARMv7",
+        "AArch64",
+        "Go Runtime Compatibility",
+        "Asuswrt-Merlin",
+        "KoolCenter",
+        "ELF Verification",
+        "FAIR Hardware Catalog"
+      ],
+      "definedTerms": [
+        {
+          "termCode": "MR-TERM-ELF-GATE",
+          "nameEn": "Split-Toolchain Kernel-Bounded ELF Packaging",
+          "nameZh": "按内核世代分叉工具链的 ELF 离线封装",
+          "descriptionEn": "Compiling arm (Linux 2.6.36) executables with Go 1.23 while compiling Linux >= 4.1 armv7l and aarch64 targets with Go 1.27, validated via readelf headers and QEMU syscall execution.",
+          "descriptionZh": "针对 Linux 2.6.36 的 arm 架构固定使用 Go 1.23 工具链，针对 Linux 4.1 及以上的 armv7l 与 aarch64 平台采用 Go 1.27 工具链，并经 readelf 头与 QEMU 指令集实跑核验的构建策略。",
+          "alternateName": [
+            "Go 1.23 Linux 2.6.36 target",
+            "7-platform KoolCenter matrix"
+          ],
+          "wikidataQid": "Q1343830"
+        },
+        {
+          "termCode": "MR-TERM-LINUX-USERSPACE",
+          "nameEn": "Asymmetric 64-Bit Kernel / 32-Bit Userspace Firmware Split",
+          "nameZh": "64 位内核与 32 位用户态固件非对称分化",
+          "descriptionEn": "Hardware platforms such as Broadcom BCM4906/4908 and Qualcomm IPQ5018 where 64-bit ARMv8 Cortex-A53 cores execute either 32-bit armv7l userspace (hnd, ipq32) or 64-bit aarch64 userspace (hnd_v8, ipq64).",
+          "descriptionZh": "在博通 BCM4906/4908 与高通 IPQ5018 等 64 位 ARMv8 芯片上，因固件编译选项不同而分化出 32 位 armv7l 用户态（hnd、ipq32）与纯 64 位 aarch64 用户态（hnd_v8、ipq64）的系统特征。",
+          "alternateName": [
+            "hnd vs hnd_v8 split",
+            "ipq32 vs ipq64 split"
+          ],
+          "wikidataQid": "Q388"
+        }
+      ],
+      "citedIds": [
+        "fair2016",
+        "lamb2022",
+        "qemu_bellard",
+        "rfc6234",
+        "rfc8446",
+        "wilson2017",
+        "sandve2013",
+        "boettiger2015"
+      ],
+      "tableCaptionEn": "Table 1. Seven-Platform ELF ABI, Kernel Floor, Toolchain Pinning, and Archive Size Matrix",
+      "tableCaptionZh": "表 1. 七大硬件平台 ELF ABI、最低内核版本、工具链锁定与安装包体积实测表",
+      "tableHeadersEn": [
+        "Package",
+        "ELF Machine",
+        "Kernel Floor",
+        "Xray / Go Runtime",
+        ".valid Tags",
+        "Archive Size"
+      ],
+      "tableHeadersZh": [
+        "离线包标识",
+        "ELF 指令集",
+        "内核版本范围",
+        "Xray 与 Go 运行时",
+        ".valid 准入标签",
+        "单包实测体积"
+      ],
+      "tableRowsEn": [
+        [
+          "arm",
+          "ARM (32-bit EABI5)",
+          "Linux 2.6.36",
+          "Xray v25.1.30 / Go 1.23",
+          "arm384 arm",
+          "6.11 MiB"
+        ],
+        [
+          "hnd",
+          "ARM (32-bit EABI5)",
+          "Linux 4.1 / 4.19",
+          "Xray v26.11.9 / Go 1.27",
+          "hnd hnd_v7",
+          "7.23 MiB"
+        ],
+        [
+          "hnd_v8",
+          "AArch64 (64-bit)",
+          "Linux 4.1 / 4.19",
+          "Xray v26.11.9 / Go 1.27",
+          "hnd hnd_v8",
+          "6.99 MiB"
+        ],
+        [
+          "qca",
+          "ARM (32-bit EABI5)",
+          "Linux 4.4",
+          "Xray v26.11.9 / Go 1.27",
+          "qca",
+          "7.23 MiB"
+        ],
+        [
+          "mtk",
+          "AArch64 (64-bit)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "mtk",
+          "6.99 MiB"
+        ],
+        [
+          "ipq32",
+          "ARM (32-bit EABI5)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "ipq32",
+          "7.23 MiB"
+        ],
+        [
+          "ipq64",
+          "AArch64 (64-bit)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "ipq64",
+          "6.99 MiB"
+        ]
+      ],
+      "tableRowsZh": [
+        [
+          "arm",
+          "ARM (32 位 EABI5)",
+          "Linux 2.6.36",
+          "Xray v25.1.30 / Go 1.23",
+          "arm384 arm",
+          "6.11 MiB"
+        ],
+        [
+          "hnd",
+          "ARM (32 位 EABI5)",
+          "Linux 4.1 / 4.19",
+          "Xray v26.11.9 / Go 1.27",
+          "hnd hnd_v7",
+          "7.23 MiB"
+        ],
+        [
+          "hnd_v8",
+          "AArch64 (64 位)",
+          "Linux 4.1 / 4.19",
+          "Xray v26.11.9 / Go 1.27",
+          "hnd hnd_v8",
+          "6.99 MiB"
+        ],
+        [
+          "qca",
+          "ARM (32 位 EABI5)",
+          "Linux 4.4",
+          "Xray v26.11.9 / Go 1.27",
+          "qca",
+          "7.23 MiB"
+        ],
+        [
+          "mtk",
+          "AArch64 (64 位)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "mtk",
+          "6.99 MiB"
+        ],
+        [
+          "ipq32",
+          "ARM (32 位 EABI5)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "ipq32",
+          "7.23 MiB"
+        ],
+        [
+          "ipq64",
+          "AArch64 (64 位)",
+          "Linux 5.4",
+          "Xray v26.11.9 / Go 1.27",
+          "ipq64",
+          "6.99 MiB"
+        ]
+      ],
+      "sections": [
+        {
+          "headingEn": "1. Kernel Generation Boundaries and the Go 1.23 / Linux 2.6.36 Cliff",
+          "headingZh": "1. 内核世代断层与 Go 1.23 对 Linux 2.6.36 的兼容临界点",
+          "bodyEn": [
+            "First-generation ARMv7 Asuswrt-Merlin routers (BCM4708 and BCM4709, including RT-AC68U, RT-AC66U B1, RT-AC88U, RT-AC3100, RT-AC5300, and documented KoolCenter Netgear ports R6300V2, R6400, R7000, and R8000) remain anchored on Broadcom SDK6 with Linux kernel 2.6.36.4. Starting with Go 1.24, the standard Go runtime requires Linux kernel >= 3.2 (and >= 3.17 for unfallback getrandom assumptions), causing modern Xray builds to abort during runtime initialization before main() executes.",
+            "Rather than abandoning legacy hardware or downgrading modern Wi-Fi 6/7 routers, MerlinV2Ray splits compilation deterministically in CI: arm packages compile Xray-core v25.1.30 under Go 1.23 (retaining full VLESS-XTLS-Reality, VMess, and Shadowsocks support on Linux 2.6.36), while hnd, hnd_v8, qca, mtk, ipq32, and ipq64 compile Xray-core v26.11.9 under Go 1.27."
+          ],
+          "bodyZh": [
+            "初代 ARMv7 架构的华硕梅林路由器（博通 BCM4708 与 BCM4709 平台，涵盖 RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300，以及刷入梅林改版固件的网件 R6300V2、R6400、R7000、R8000）受限于博通原厂 SDK6 驱动，内核长期锁定在 Linux 2.6.36.4。自 Go 1.24 起，Go 官方运行时移除了对 Linux 2.6 内核系统调用与线程初始化结构的兼容，直接编译的新版 Xray 在此类设备上尚未进入主函数便会崩溃退出。",
+            "为避免抛弃存量老机型或拖累新款 Wi-Fi 6/7 路由器的加密传输性能，MerlinV2Ray 在 CI 构建流水线中实施确定性双工具链分叉：arm 包固定以 Go 1.23 编译 Xray-core v25.1.30（在 Linux 2.6.36 上完整保留 VLESS-XTLS-Reality、VMess 与 Shadowsocks 能力），其余 6 个 Linux 4.1 至 5.4 平台统一以 Go 1.27 编译 Xray-core v26.11.9。"
+          ]
+        },
+        {
+          "headingEn": "2. Userspace Bit-Width Disambiguation and SoftCenter Gate Contract",
+          "headingZh": "2. 同芯异构用户态位宽识别与软件中心准入契约",
+          "bodyEn": [
+            "Model names alone are insufficient when firmware variants run 32-bit userspace atop a 64-bit SoC. On Broadcom HND (RT-AC86U uses 32-bit armv7l userspace despite an ARMv8 CPU, whereas GT-AC5300, RT-AX88U, and GT-AX6000 run full 64-bit aarch64) and Qualcomm Wi-Fi 7 (TUF-BE3600 and RT-BE58U use 32-bit ipq32soft userspace on IPQ5018/5322, whereas RT-BE88U and GT-BE98 use 64-bit HND/IPQ64), installing a 64-bit ELF binary on 32-bit userspace fails with Exec format error.",
+            "MerlinV2Ray combines two independent safeguards: (1) data/models.json catalogs all 67 entries following FAIR provenance principles (Wilkinson et al., 2016) with explicit firmwareVendor, soc, kernel, arch, and UI skin fields; and (2) both sh/install.sh and plugin/merlinray/install.sh query /koolshare/bin/sc-endpoint platform alongside uname -m and uname -r at runtime, rejecting mismatched tarballs prior to modifying /koolshare."
+          ],
+          "bodyZh": [
+            "在嵌入式路由领域，仅凭芯片型号不足以判断用户态 ELF 位宽。例如博通 HND 世代的 RT-AC86U 虽搭载 64 位 ARMv8 处理器，原厂及改版固件却运行 32 位 armv7l 用户态（需装 hnd 包），而同世代 GT-AC5300、RT-AX88U 与 GT-AX6000 则运行纯 64 位 aarch64 用户态（适用 hnd_v8 包）；高通 Wi-Fi 7 世代同样存在 ipq32（如 TUF-BE3600、RT-BE58U）与 ipq64（如 TUF-BE6500）的位宽分化。",
+            "为此系统构建了双重防呆屏障：第一，data/models.json 遵循 FAIR 科学数据溯源原则（Wilkinson 等，2016），结构化收录 67 条机型记录的芯片、内核、位宽、固件分支与皮肤标识；第二，SSH 安装器与离线包内 install.sh 在运行期实测 sc-endpoint platform、uname -m 与 uname -r，任何位宽或内核世代不匹配均在写盘前直接拦截退出。"
+          ]
+        },
+        {
+          "headingEn": "3. JFFS Storage Budget, UPX Integrity, and Scope Limitations",
+          "headingZh": "3. JFFS 闪存体积预算、UPX 解压核验与边界说明",
+          "bodyEn": [
+            "Legacy routers frequently expose only 16 to 32 MiB of free /jffs flash. Through dead-symbol stripping (-s -w) and verified UPX compression (tested via upx -t and full upx -d decompression followed by QEMU execution in CI Gate 3), all seven offline packages remain between 6.11 and 7.23 MiB. Because transactional upgrades temporarily stage a verified backup snapshot before replacing binaries, we recommend at least 15 MiB of free /jffs space (and install.sh dynamically computes effective reclaimable space from /koolshare/merlinray/bin before proceeding).",
+            "Scope note: Official upstream Asuswrt-Merlin and stock ASUS firmware do not bundle KoolCenter skipd/softcenter; users on stock Merlin must either have the KoolCenter software center environment present (/koolshare and /usr/bin/skipd) or flash the corresponding KoolCenter Merlin-based build."
+          ],
+          "bodyZh": [
+            "老款华硕路由器的 /jffs 分区剩余空间通常仅有 16 至 32 MiB。通过编译期符号裁剪（-s -w）与经 CI 第三道门禁双向校验（upx -t 完整性检测加 upx -d 还原后 QEMU 实跑）的二进制压缩，7 大离线包实测体积严格控制在 6.11 至 7.23 MiB 之间。考虑到事务化升级需先建立完整校验快照再替换旧文件，文档统一建议可用 JFFS 空间不少于 15 MiB，且 install.sh 会在装前按 df -k 动态核算可回收私有目录空间。",
+            "适用边界说明：华硕官方原厂固件及未预装软件中心的原生版梅林不包含 /koolshare 与 /usr/bin/skipd 运行环境，部署前需处于已启用 KoolCenter/KoolShare 软件中心的改版固件环境。"
+          ]
+        }
+      ],
+      "doi": "10.5281/zenodo.25311963",
+      "conceptDoi": "10.5281/zenodo.25311962",
+      "zenodoRecordId": 25311963,
+      "zenodoUrl": "https://zenodo.org/records/25311963",
+      "doiUrl": "https://doi.org/10.5281/zenodo.25311963",
+      "pdfMd5": "66f973c9518dc11a77149882e252c904",
+      "pdfSha256": "82682b2d5473953369c5d7ea4194dd8141be754a6d3e687de9b6abfaf557ca48",
+      "pdfBytes": 15542
+    },
+    {
+      "reportNumber": "TR-2026-03",
+      "slug": "transactional-jffs-upgrade-isolation",
+      "datePublished": "2026-12-16",
+      "version": "1.0.2",
+      "titleEn": "Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage",
+      "titleZh": "路由器 JFFS2 闪存上的事务化升级、私有命名空间隔离与故障安全回滚机制",
+      "subtitleEn": "Eliminating Shared-Binary Clobbering, Cross-Filesystem Partial Writes, and Backup-Failure Data Loss in BusyBox Ash",
+      "subtitleZh": "在 BusyBox Ash 环境下消除共享目录覆盖、跨分区半写入与备份失败误删数据的系统工程实践",
+      "abstractEn": "Embedded router plugins written in POSIX shell commonly violate two foundational systems principles: they overwrite shared executables in /koolshare/bin (and terminate processes via global killall), and they perform non-atomic file replacements across tmpfs (/tmp) and flash (/jffs) without checking copy or rename exit codes. During an independent fault-injection audit of v1.0.1, simulating a backup copy failure followed by an installation failure revealed a severe state-machine flaw where the rollback handler fell into its fresh-install cleanup branch and deleted /koolshare/merlinray. This report formalizes the v1.0.2 transactional storage and process-isolation design, combining pre-mutation SHA-256 manifest verification, same-filesystem staging renames, /proc/<pid>/cmdline ownership checks, and non-destructive conflict detection.",
+      "abstractZh": "基于 POSIX Shell 编写的传统路由器插件普遍存在两项系统级缺陷：一是直接覆盖 /koolshare/bin 共享二进制并使用全局 killall 杀进程，破坏同机共存插件；二是在内存盘（/tmp）与闪存盘（/jffs）之间跨文件系统执行未检查返回码的 mv/cp 覆盖，一旦闪存满载或写错即留下半损坏状态。在对 v1.0.1 的独立故障注入复审中还发现，当装前备份失败叠加文件复制失败时，回滚分支会误入全新安装清理路径而删空用户原有的 /koolshare/merlinray 配置。本报告形式化阐述了 MerlinV2Ray v1.0.2 的闪存事务升级与私有隔离架构：通过变更前 SHA-256 清单锁死验证（BACKUP_VERIFIED=1）、同分区原子暂存改名、基于 /proc/<pid>/cmdline 的私有进程归属核验及非破坏性端口冲突检测，实现零误伤、零丢数回滚。",
+      "keywords": [
+        "Transactional Recovery",
+        "JFFS2 Flash Storage",
+        "Atomic Rename",
+        "Namespace Isolation",
+        "BusyBox Ash",
+        "Fault Injection",
+        "Rollback Safety"
+      ],
+      "definedTerms": [
+        {
+          "termCode": "MR-TERM-TX-ROLLBACK",
+          "nameEn": "Pre-Mutation Manifest-Verified Staged Rollback",
+          "nameZh": "变更前清单核验与同分区暂存原子回滚",
+          "descriptionEn": "A three-branch installer transaction that hashes every existing file into manifest.tsv before pausing daemons, stages rollback directories on the target filesystem, and forbids rm -rf on unverified backups.",
+          "descriptionZh": "在暂停旧进程与写盘前对全部既有文件计算 SHA-256 写入 manifest.tsv，回滚时先在目标同分区暂存区完成全量摘要复核再原子切换目录、且严禁在无核验快照时执行删除的三分支事务模型。",
+          "alternateName": [
+            "BACKUP_VERIFIED transaction",
+            "JFFS2 staged directory swap"
+          ],
+          "wikidataQid": "Q620558"
+        },
+        {
+          "termCode": "MR-TERM-IPTABLES-ISOLATION",
+          "nameEn": "Non-Destructive Netfilter Chain Coexistence",
+          "nameZh": "非破坏性 Netfilter 链共存与冲突检测",
+          "descriptionEn": "Isolating all transparent proxy rules inside a dedicated MERLINRAY NAT chain and refusing startup when foreign chains occupy PREROUTING without invoking third-party stop scripts.",
+          "descriptionZh": "将全部透明转发规则收敛在独立 MERLINRAY NAT 自定义链内，检测到第三方代理链占用 PREROUTING 时安全报错退出、绝不跨插件调用第三方停机脚本的隔离准则。",
+          "alternateName": [
+            "MERLINRAY dedicated NAT chain",
+            "zero cross-plugin stop"
+          ],
+          "wikidataQid": "Q284612"
+        }
+      ],
+      "citedIds": [
+        "atomic_transactions",
+        "saltzer1975",
+        "rfc6234",
+        "lamb2022",
+        "wilson2017",
+        "sandve2013",
+        "boettiger2015",
+        "home_router_dns"
+      ],
+      "tableCaptionEn": "Table 1. Fault-Injection Matrix and Verified Transactional Outcomes in MerlinV2Ray v1.0.2",
+      "tableCaptionZh": "表 1. MerlinV2Ray v1.0.2 十一项故障注入场景与事务状态机实测结果表",
+      "tableHeadersEn": [
+        "Injected Fault",
+        "Trigger Stage",
+        "v1.0.2 Invariant Enforced",
+        "Verified Post-Fault State"
+      ],
+      "tableHeadersZh": [
+        "注入故障类型",
+        "触发阶段",
+        "v1.0.2 强制不变量",
+        "实测故障后系统状态"
+      ],
+      "tableRowsEn": [
+        [
+          "Backup cp failure",
+          "Pre-install backup",
+          "Abort while BACKUP_VERIFIED=0",
+          "Exit 1; old daemons & nodes.tsv untouched"
+        ],
+        [
+          "Binary fail on upgrade",
+          "Post-copy start",
+          "Staged restore from verified manifest",
+          "Exit 1; prior version & daemons restored"
+        ],
+        [
+          "Partial mv fail in sync",
+          "Subscription commit",
+          "Same-FS staging + SHA-256 commit check",
+          "Exit 1; prior nodes.tsv, xray.json & DBus kept"
+        ],
+        [
+          "Reload fail on IP change",
+          "Hot reload",
+          "Decouple dataplane teardown from cron",
+          "Exit 1; no-resolv cleared; cron heals next tick"
+        ],
+        [
+          "Foreign /koolshare/bin/xray",
+          "v1.0.0 -> v1.0.2",
+          "/proc/<pid>/cmdline path ownership",
+          "Foreign PID alive; shared binaries byte-intact"
+        ]
+      ],
+      "tableRowsZh": [
+        [
+          "备份阶段 cp 写失败",
+          "升级前置快照",
+          "BACKUP_VERIFIED=0 直接无损中止",
+          "退出码 1，旧版运行进程与节点表分毫未动"
+        ],
+        [
+          "升级后新二进制启动失败",
+          "装后健康检查",
+          "同分区暂存区核对 manifest 后原子换回",
+          "退出码 1，自动恢复旧版文件与双进程在线"
+        ],
+        [
+          "订阅同步中途 mv 失败",
+          "节点与配置落盘",
+          "同分区暂存 + 落盘后 SHA-256 双向核验",
+          "退出码 1，旧 nodes.tsv、xray.json 与 DBus 完整保留"
+        ],
+        [
+          "上游换 IP 时热重载失败",
+          "运行态热切换",
+          "数据面卸载与维护 cron 彻底解耦",
+          "退出码 1，撤除 no-resolv 保直连，定时任务下次自愈"
+        ],
+        [
+          "同机运行第三方共享 xray",
+          "v1.0.0 在线升 v1.0.2",
+          "仅匹配 /koolshare/merlinray/ 专属命令行",
+          "第三方 PID 持续存活，/koolshare/bin 零修改"
+        ]
+      ],
+      "sections": [
+        {
+          "headingEn": "1. Write-Ahead Snapshot Verification and Three-Branch Rollback",
+          "headingZh": "1. 预写式快照摘要核验与三分支回滚状态机",
+          "bodyEn": [
+            "Classical transaction recovery (Haerder & Reuter, 1983) requires undo logs to be durably written and verified before any in-place pages are mutated. Applying this principle to BusyBox ash on router flash, install.sh in v1.0.2 enumerates every existing file under /koolshare/merlinray plus owned scripts and UI assets, copies each file into BACKUP_DIR, verifies source-to-backup SHA-256 equality, and records the digest in manifest.tsv BEFORE stopping running daemons or modifying /koolshare.",
+            "If any backup step fails, abort_pre_mutation terminates immediately with zero changes to running processes or flash files. Once mutation begins, rollback_and_fail strictly partitions recovery into three branches: (A) fresh installation (HAD_PREV_INSTALL=0), where partial files are removed; (B) verified upgrade (HAD_PREV_INSTALL=1 and BACKUP_VERIFIED=1), where backup contents are first staged into /koolshare/.merlinray_restore.$$ on the same filesystem and verified against manifest.tsv prior to atomic directory replacement; and (C) unverified state, where destructive rm -rf is strictly forbidden and emergency snapshots are retained."
+          ],
+          "bodyZh": [
+            "经典数据库事务恢复理论（Haerder 与 Reuter，1983）要求在原位修改任何数据页之前，Undo 快照必须先落盘并完成完整性校验。将该准则映射至路由器 BusyBox ash 环境，v1.0.2 的 install.sh 在暂停旧守护进程或触碰 /koolshare 目录前，先遍历现有 /koolshare/merlinray 全部文件与所属脚本，逐一复制并核对源与备份的 SHA-256 摘要写入 manifest.tsv，全部通过后才置位 BACKUP_VERIFIED=1。",
+            "若前置备份任一步骤失败，abort_pre_mutation 立即中止退出，旧进程与现有配置零改动。进入写盘阶段后，rollback_and_fail 严格按三分支执行：（A）全新安装失败（HAD_PREV_INSTALL=0）才清理半成品文件；（B）已核验升级失败（HAD_PREV_INSTALL=1 且 BACKUP_VERIFIED=1）先在同分区创建 .merlinray_restore.$$ 暂存目录并逐文件核对 manifest.tsv 摘要，100% 吻合后才以原子 mv 换回原目录；（C）若未持有完整核验标记，严禁执行任何 rm -rf 删除，从根源上杜绝备份失败诱发的二次毁数。"
+          ]
+        },
+        {
+          "headingEn": "2. Same-Filesystem Subscription Commits and Least-Common-Mechanism Isolation",
+          "headingZh": "2. 同分区原子订阅提交与最小共享机制隔离",
+          "bodyEn": [
+            "Following Saltzer and Schroeder's least-common-mechanism principle (1975), MerlinV2Ray places all executables under /koolshare/merlinray/bin/{xray,chinadns-ng} and tracks processes via PID files cross-checked against /proc/<pid>/cmdline. Even when migrating from legacy v1.0.0 (which lacked PID files and placed binaries in /koolshare/bin), v1.0.2 never invokes the legacy v1.0.0 mr_config.sh stop script; instead, pause_previous_merlinray_daemons scans /proc/<pid>/cmdline strictly for /koolshare/merlinray/ paths, leaving foreign /koolshare/bin/xray daemons untouched.",
+            "Similarly, mr_sub.sh stages candidate .nodes.tsv.new.$$ and .xray.json.new.$$ inside /koolshare/merlinray rather than /tmp, ensuring mv executes an intra-filesystem rename(2) and verifying post-commit SHA-256 digests before updating DBus metadata."
+          ],
+          "bodyZh": [
+            "遵循 Saltzer 与 Schroeder（1975）提出的“最小共享机制（Least Common Mechanism）”安全设计准则，MerlinV2Ray 将所有可执行文件完全收敛于私有目录 /koolshare/merlinray/bin/ 下，并通过 PID 文件结合 /proc/<pid>/cmdline 命令行路径校验管理生命周期。即便从早期未设 PID 文件的 v1.0.0 在线升级，v1.0.2 的安装器也绝不调用旧版 mr_config.sh（规避旧脚本里的全局杀进程副作用），仅精准匹配命令行含 /koolshare/merlinray/ 的专属进程予以停用，同机其他插件启动的 /koolshare/bin/xray 进程毫发无损。",
+            "同理，mr_sub.sh 将候选节点表 .nodes.tsv.new.$$ 与候选配置 .xray.json.new.$$ 直接建立在 /koolshare/merlinray 同分区内而非 /tmp 内存盘，确保 mv 调用底层同文件系统原子 rename(2)，并在双文件落盘摘要核验全部通过后才提交 DBus 状态；任一环节失败立即原样回退双文件与元数据。"
+          ]
+        },
+        {
+          "headingEn": "3. Verification Scope and Non-Claims",
+          "headingZh": "3. 验证范围与非主张说明",
+          "bodyEn": [
+            "All eleven fault-injection scenarios in Table 1 are executed automatically on every commit in CI Gate 4 inside an isolated Linux mount namespace under BusyBox ash, downloading the exact SHA-256-verified v1.0.0 and v1.0.1 release tarballs from GitHub Releases.",
+            "Non-claim: While intra-directory rename(2) is atomic at the Linux VFS layer, abrupt physical power loss during raw NAND/NOR JFFS2 garbage-collection erase blocks remains governed by the underlying kernel MTD driver."
+          ],
+          "bodyZh": [
+            "表 1 所列全部 11 项故障注入与历史跨代升级场景，均已在 CI 第四道门禁中实现每次提交全自动回归：测试直接拉取 GitHub Releases 上真实已发布的 v1.0.0 与 v1.0.1 离线包（核对 SHA-256），在 Linux 挂载命名空间与 BusyBox ash 下实跑验证。",
+            "非主张声明：同目录 rename(2) 在 Linux VFS 层具备原子切换语义，但极端物理断电恰逢底层裸 NAND/NOR 闪存擦除块垃圾回收时的硬件掉电一致性，仍取决于路由器内核 MTD/JFFS2 驱动自身实现。"
+          ]
+        }
+      ],
+      "doi": "10.5281/zenodo.25311966",
+      "conceptDoi": "10.5281/zenodo.25311965",
+      "zenodoRecordId": 25311966,
+      "zenodoUrl": "https://zenodo.org/records/25311966",
+      "doiUrl": "https://doi.org/10.5281/zenodo.25311966",
+      "pdfMd5": "7ae5b3454b0e074adaf8abdf934e132b",
+      "pdfSha256": "7ac7e8466e3bca7ab5ef047d851ece78a62f33f0056641359315e80203741833",
+      "pdfBytes": 14478
+    },
+    {
+      "reportNumber": "TR-2026-04",
+      "slug": "reality-tls-transparent-gateway-verification",
+      "datePublished": "2026-12-16",
+      "version": "1.0.2",
+      "titleEn": "VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways",
+      "titleZh": "面向透明网关的 VLESS-XTLS-Reality 客户端指纹伪装与五道自动化门禁验证",
+      "subtitleEn": "Zero-Dependency POSIX Subscription Parsing, uTLS Handshake Parameters, and CI Emulation Without Physical Router Hardware",
+      "subtitleZh": "零外部依赖的纯 POSIX 订阅解析、uTLS 握手参数映射与无物理真机条件下的五道自动化门禁体系",
+      "abstractEn": "Modern active probing and passive TLS fingerprinting distinguish naive proxy handshakes from standard browser traffic by inspecting ClientHello cipher suites, extension ordering, and ALPN negotiation (Frolov & Wustrow, 2019). While Xray-core implements VLESS-XTLS-Reality with uTLS browser mimicry, consumer router plugins often fail to parse Reality URI parameters (pbk, sid, spx, fp, flow) cleanly in minimal BusyBox environments or ship hidden telemetry and commercial ad injections inside router admin panels. This report details MerlinV2Ray's zero-dependency POSIX awk multi-protocol parser (supporting VLESS Reality/TLS, VMess WS/gRPC/TLS, and Shadowsocks Base64 subscriptions) and evaluates a five-gate pre-release CI pipeline combining static contract checks, QEMU cross-architecture execution, BusyBox ash fault injection, and structural DOM/telemetry audits.",
+      "abstractZh": "现代被动深度包检测与主动探测系统通过核查 TLS 1.3 ClientHello 的密码套件排序、扩展字段布局与 ALPN 协商特征，能够快速识别非浏览器特征的传统代理握手（Frolov 与 Wustrow，2019）。尽管 Xray-core 原生提供了结合 uTLS 浏览器指纹伪装的 VLESS-XTLS-Reality 协议，但传统路由器插件常受限于精简版 BusyBox 环境（无 Python、无 jq）而无法可靠解析 pbk、sid、spx、flow 等参数，甚至在路由器后台网页植入远程 Gist 广告拉取与隐蔽遥测。本报告详细拆解了 MerlinV2Ray 基于纯 POSIX awk 的零依赖多协议解析器（原生兼容 VLESS Reality/TLS、VMess 与 Shadowsocks 订阅），并论证了在无物理路由真机条件下通过五道 CI 自动化门禁（静态契约、规则对称性、QEMU 跨架构双进程回环、BusyBox ash 故障注入与零广告零密钥审计）保障交付质量的方法论。",
+      "keywords": [
+        "TLS 1.3",
+        "VLESS Reality",
+        "uTLS Fingerprinting",
+        "QEMU User-Mode",
+        "Reproducible CI Gates",
+        "Zero Telemetry",
+        "POSIX Awk Parser"
+      ],
+      "definedTerms": [
+        {
+          "termCode": "MR-TERM-UTLS-REALITY",
+          "nameEn": "uTLS Browser-Mimicked VLESS-Reality Outbound",
+          "nameZh": "基于 uTLS 浏览器指纹伪装的 VLESS-Reality 出站",
+          "descriptionEn": "A TLS 1.3 transport configuration using Chrome uTLS ClientHello fingerprinting, Curve25519 public-key authentication (pbk/sid), and xtls-rprx-vision flow control without exposing a static server certificate.",
+          "descriptionZh": "采用 Chrome uTLS ClientHello 握手特征伪装、Curve25519 公钥短标识认证（pbk/sid）与 xtls-rprx-vision 流控的 TLS 1.3 代理传输层配置。",
+          "alternateName": [
+            "VLESS-XTLS-Reality",
+            "xtls-rprx-vision client"
+          ],
+          "wikidataQid": "Q206494"
+        },
+        {
+          "termCode": "MR-TERM-QEMU-GATE",
+          "nameEn": "Cross-Architecture QEMU User-Mode Binary & Loopback Gate",
+          "nameZh": "跨架构 QEMU 用户态二进制与回环联调门禁",
+          "descriptionEn": "Pre-release CI verification executing packaged ARMv7 and AArch64 ELF binaries via qemu-arm-static and qemu-aarch64-static across real Xray protocol tests and live UDP-to-TCP DNS queries.",
+          "descriptionZh": "在发版前通过 qemu-arm-static 与 qemu-aarch64-static 直接运行离线包内 ARMv7 与 AArch64 真实 ELF 程序，完成三协议配置预检与本地 UDP 转 TCP DNS 端到端查询的自动化门禁。",
+          "alternateName": [
+            "CI Gate 3 QEMU harness",
+            "headless router ELF verification"
+          ],
+          "wikidataQid": "Q624699"
+        }
+      ],
+      "citedIds": [
+        "tls_parrot",
+        "rfc8446",
+        "rfc3022",
+        "rfc1928",
+        "rfc7766",
+        "qemu_bellard",
+        "boettiger2015",
+        "lamb2022",
+        "fair2016"
+      ],
+      "tableCaptionEn": "Table 1. Five-Gate Pre-Release CI Verification Architecture for MerlinV2Ray v1.0.2",
+      "tableCaptionZh": "表 1. MerlinV2Ray v1.0.2 发版前五道自动化门禁检验对象与硬拦截条件",
+      "tableHeadersEn": [
+        "Gate",
+        "Execution Layer",
+        "Target Artifacts",
+        "Hard Failure Condition"
+      ],
+      "tableHeadersZh": [
+        "门禁编号",
+        "执行环境层",
+        "核验对象",
+        "硬性阻断条件"
+      ],
+      "tableRowsEn": [
+        [
+          "Gate 1",
+          "Python Static + Tarball Inspector",
+          "7 .tar.gz archives, install.sh, .valid",
+          "CRLF bytes, size >=10 MiB, bad .valid tag, missing sentinel"
+        ],
+        [
+          "Gate 2",
+          "AST / Token Symmetry Checker",
+          "mr_config.sh, install.sh, uninstall.sh",
+          "Asymmetric NAT/ipset/cron hooks, killall, /koolshare/bin touch"
+        ],
+        [
+          "Gate 3",
+          "QEMU User-Static + Python DNS",
+          "Packaged ARM & AArch64 xray + chinadns-ng",
+          "ABI mismatch, Go kernel mismatch, failed 7913->7914 DNS query"
+        ],
+        [
+          "Gate 4",
+          "Linux unshare + BusyBox ash",
+          "Real v1.0.0/v1.0.1 tarballs -> v1.0.2",
+          "Any of 11 fault injections or migrations leaving bad state"
+        ],
+        [
+          "Gate 5",
+          "DOM / XML / Hygiene Auditor",
+          "Module_merlinray.asp, SVGs, docs, site",
+          "External JS URLs, secrets, malformed SVG, forbidden punctuation"
+        ]
+      ],
+      "tableRowsZh": [
+        [
+          "Gate 1",
+          "Python 静态与归档字节检查",
+          "7 大 .tar.gz 包、install.sh、.valid",
+          "出现 CRLF、单包超 10 MiB、.valid 失配、缺完成哨兵"
+        ],
+        [
+          "Gate 2",
+          "网络规则对称性与隔离静态审计",
+          "mr_config.sh、install.sh、uninstall.sh",
+          "NAT/ipset/cron 钩子不对称、含 killall、触碰共享目录"
+        ],
+        [
+          "Gate 3",
+          "QEMU 用户态仿真 + 本地 DNS 靶场",
+          "包内真实 ARM/AArch64 双二进制",
+          "ELF 头失配、Go 版本越界、7913->7914 真实域名解析失败"
+        ],
+        [
+          "Gate 4",
+          "Linux 挂载命名空间 + BusyBox ash",
+          "真实已发版 v1.0.0/v1.0.1 升 v1.0.2",
+          "跨代配置迁移或 11 项故障注入任一出现丢数或伪健康"
+        ],
+        [
+          "Gate 5",
+          "面板零遥测与全仓卫生审计",
+          "Module_merlinray.asp、SVG、站点源码",
+          "脚本含外链请求、密钥泄露、SVG 语法错、违禁标点或内部词"
+        ]
+      ],
+      "sections": [
+        {
+          "headingEn": "1. Zero-Dependency POSIX Awk Multi-Protocol URI Translation",
+          "headingZh": "1. 零外部依赖的纯 POSIX Awk 多协议订阅解析器",
+          "bodyEn": [
+            "Router userlands strip Python, Perl, Node.js, and jq to conserve flash, offering only BusyBox ash, sed, and awk. MerlinV2Ray implements a self-contained RFC 3986 percent-decoder, URL-safe Base64 normalizer, and JSON string escaper in POSIX awk inside mr_sub.sh. It translates vless:// URIs (mapping security=reality, pbk, sid, spx, fp=chrome, flow=xtls-rprx-vision, and transport settings for tcp, ws, grpc, xhttp/splithttp, and httpupgrade), Base64-encoded vmess:// JSON objects, and both SIP002 and legacy Base64 ss:// URIs into tab-separated records (nodes.tsv).",
+            "Every candidate configuration generated from nodes.tsv must pass xray run -test -c and mr_verify_xray_schema before replacing the active xray.json, ensuring malformed subscription entries or truncated Reality public keys cannot corrupt a working gateway."
+          ],
+          "bodyZh": [
+            "华硕路由器的嵌入式用户态为节省闪存体积，默认不包含 Python、Node.js 或 jq，仅提供精简版 BusyBox ash、sed 与 awk。MerlinV2Ray 在 mr_sub.sh 内用纯 POSIX awk 实现了完整的百分号 URL 解码器、URL-Safe Base64 补齐解码器与 JSON 转义器，原生解析 vless://（完整映射 security=reality、pbk、sid、spx、fp=chrome、flow=xtls-rprx-vision 以及 tcp、ws、grpc、xhttp/splithttp、httpupgrade 传输层）、vmess:// Base64 JSON 以及 SIP002/传统双格式 ss:// 节点链接。",
+            "所有解析生成的候选配置在落盘替换前，必须先通过真实 Xray 核心的 xray run -test -c 语法及密钥长度校验（例如拦截损坏的 Reality Curve25519 公钥）与 mr_verify_xray_schema 结构核验，任何畸形订阅下发均在暂存区直接阻断，绝不污染线上运行配置。"
+          ]
+        },
+        {
+          "headingEn": "2. Five-Gate Software Verification Without Physical Router Testbeds",
+          "headingZh": "2. 无物理真机环境下的五道自动化门禁验证体系",
+          "bodyEn": [
+            "Testing router firmware plugins solely by manual inspection risks shipping subtle regressions across CPU architectures or upgrade paths. By combining reproducible container environments (Boettiger, 2015; Lamb & Zacchiroli, 2022) with QEMU user-mode syscall translation, MerlinV2Ray executes five deterministic verification gates on every push and tagged release (summarized in Table 1).",
+            "Crucially, Gate 5 also enforces zero remote telemetry inside Module_merlinray.asp: every <script> block is scanned to guarantee zero external http:// or https:// calls, eliminating the remote Gist ad-injection vector prevalent in legacy router proxy packages."
+          ],
+          "bodyZh": [
+            "在缺乏 67 款物理路由真机实验室的条件下，仅靠人工肉眼审阅极易遗漏跨架构二进制兼容与跨版本升级边界缺陷。结合可复现构建与容器隔离思想（Boettiger，2015；Lamb 与 Zacchiroli，2022）以及 QEMU 用户态系统调用转译，MerlinV2Ray 在每次代码推送与标签发版前强制串行执行表 1 所示的五道自动化门禁。",
+            "其中第五道门禁专门针对路由器后台页面 Module_merlinray.asp 实施零遥测静态扫描：强制校验所有 <script> 代码块内不得出现任何 http:// 或 https:// 外部网络请求，从代码层面彻底根除传统插件通过远程 Gist 动态注入横幅广告与追踪脚本的后门路径。"
+          ]
+        },
+        {
+          "headingEn": "3. Verification Scope and Non-Claims",
+          "headingZh": "3. 验证范围与非主张说明",
+          "bodyEn": [
+            "What is verified: Deterministic parsing of VLESS-Reality, VMess-WS-TLS, and Shadowsocks URIs validated by real ARM/AArch64 Xray binaries; live loopback UDP-to-TCP DNS forwarding; historical v1.0.0 and v1.0.1 migration safety; and zero external JavaScript network requests in the router admin panel.",
+            "What is not claimed: Client-side uTLS fingerprint mimicry reduces passive ClientHello distinguishability (Frolov & Wustrow, 2019) but does not guarantee immunity against volumetric traffic-analysis classifiers or IP-level endpoint blocking."
+          ],
+          "bodyZh": [
+            "已验证范围：VLESS-Reality、VMess-WS-TLS 与 Shadowsocks 三类协议订阅的确定性解析并经真实 ARM/AArch64 Xray 核心校验通过、本地 UDP 至 TCP DNS 隧道实跑连通、v1.0.0/v1.0.1 真实历史归档包平滑升级以及路由器管理面板零外部脚本请求。",
+            "非主张声明：客户端 uTLS 浏览器指纹伪装旨在降低被动 TLS 握手特征识别率（Frolov 与 Wustrow，2019），并不主张可免疫基于长连接包长时序统计的流量分析或目标 IP 封锁。"
+          ]
+        }
+      ],
+      "doi": "10.5281/zenodo.25311968",
+      "conceptDoi": "10.5281/zenodo.25311967",
+      "zenodoRecordId": 25311968,
+      "zenodoUrl": "https://zenodo.org/records/25311968",
+      "doiUrl": "https://doi.org/10.5281/zenodo.25311968",
+      "pdfMd5": "061c2fd73b2abc77a4b8f3de19c238cb",
+      "pdfSha256": "a8b7d74576dcad77d5d6e474e9b615d44de545e3a095bb3cc527c023a0b3a8bc",
+      "pdfBytes": 14247
+    }
+  ]
+}

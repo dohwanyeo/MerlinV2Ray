@@ -1,22 +1,22 @@
-# MerlinV2Ray v1.0.1 AI 工程书
+# MerlinV2Ray v1.0.2 AI 工程书
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK
 [TYPE:engineering_book]
 [ID:MERLINV2RAY-ROUTER-AGENT-BOOK]
-[VERSION:1.0.1]
+[VERSION:1.0.2]
 [DATE:2026-12-16]
 [LANG:zh]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 
-::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.1}
+::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.2}
 ::STATE{@USER, kind:person, role:router_owner, chooses:意图卡片上的动作与节点来源, never_asked_for:平台包名 内核架构 分区计算 聊天框内明文SSH密码}
 ::STATE{@AGENT, kind:model, role:desktop_operator, runs_on:user_computer_with_ssh_client, targets:router_lan_ssh}
 ::STATE{@SERVICE, site:https://merlinv2ray.com, script:https://merlinv2ray.com/sh, version_feed:https://merlinv2ray.com/dl/version.json, module:merlinray, private_bin:/koolshare/merlinray/bin, platforms:arm hnd hnd_v8 qca mtk ipq32 ipq64}
 ::STATE{@OPTIONS_OUTSIDE_PLUGIN, official_subscription:https://justmysocks.store, self_hosted_server:https://v2ray.now/}
 
-::OBJECTIVE{id:deliver_clean_v2ray_on_asus_merlin_router|owner:@USER|trust:trusted|version:2|status:active}
-  target: 按 @USER 勾选的意图 在局域网梅林改版或官改路由器上通过 SSH 自动完成 MerlinV2Ray 纯净插件的安装 订阅导入 历史回退或卸载 并对私有二进制 双进程存活与零共存污染做严格验收
+::OBJECTIVE{id:deliver_clean_v2ray_on_asus_merlin_router|owner:@USER|trust:trusted|version:3|status:active}
+  target: 按 @USER 勾选的意图 在局域网梅林改版或官改路由器上通过 SSH 自动完成 MerlinV2Ray 纯净插件的安装 订阅导入 历史回退或卸载 并对私有二进制 7914隧道配置一致性 双进程端口就绪与零共存污染做严格验收
   ACCEPT: RUBRIC M1 至 M4 对应所选动作的检查项退出码为 0
   NON_GOALS: 刷写路由器固件 更改路由器 SSH 登录方式与防火墙入站口 覆盖 /koolshare/bin 共享程序 在聊天框收集明文密码
   DONE_WHEN: 目标动作完成且 --doctor 输出 HEALTHY=1
@@ -43,10 +43,10 @@
 
 ::MODULE{P3|title:验收回读}
   [STEP] 1 安装 启用或回退后在路由器 SSH 执行 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
-  [STEP] 2 核对输出包含 HEALTHY=1 且当 ENABLED=1 时 XRAY_PID 与 CDNS_PID 均非 none 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION NODE_COUNT 与后台面板入口 Module_merlinray.asp
+  [STEP] 2 核对输出包含 HEALTHY=1 且当 ENABLED=1 时 XRAY_PID 与 CDNS_PID 均非 none 且 DISK_CFG_HAS_7914=1 且 LOADED_CFG_MATCH=1 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION NODE_COUNT 与后台面板入口 Module_merlinray.asp
 
 ::RUBRIC{M1: 纯净安装就绪|check:cmd|run:"test \"$(dbus get softcenter_module_merlinray_install)\" = \"1\" && test -x /koolshare/merlinray/bin/xray && test -x /koolshare/merlinray/bin/chinadns-ng"|expect:0}
-::RUBRIC{M2: 双核心与DNS启用就绪|check:cmd|run:"test \"$(dbus get mr_enable)\" = \"1\" && curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor | grep -q '^HEALTHY=1$' && /koolshare/merlinray/bin/xray run -test -c /koolshare/merlinray/xray.json >/dev/null"|expect:0}
+::RUBRIC{M2: 双核心与7914隧道启用就绪|check:cmd|run:"test \"$(dbus get mr_enable)\" = \"1\" && curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor | grep -q '^HEALTHY=1$' && /koolshare/merlinray/bin/xray run -test -c /koolshare/merlinray/xray.json >/dev/null"|expect:0}
 ::RUBRIC{M3: 版本回退对齐|check:cmd|run:"test \"$(dbus get mr_version)\" = \"${TARGET_VERSION}\""|expect:0}
 ::RUBRIC{M4: 卸载零残留且不伤共存程序|check:cmd|run:"test -z \"$(dbus get softcenter_module_merlinray_install)\" && test ! -d /koolshare/merlinray && ! iptables -t nat -L MERLINRAY -n >/dev/null 2>&1"|expect:0}
 

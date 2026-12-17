@@ -1,6 +1,32 @@
 const REPO_RELEASE_BASE = "https://github.com/dohwanyeo/MerlinV2Ray/releases";
 const CANONICAL_HOST = "merlinv2ray.com";
-const HTML_ROUTES = new Set(["/", "/en/", "/ai/", "/en/ai/"]);
+const REPORT_SLUGS = [
+  "split-horizon-dns-tcp-tunnel",
+  "kernel-abi-hardware-compatibility-matrix",
+  "transactional-jffs-upgrade-isolation",
+  "reality-tls-transparent-gateway-verification",
+];
+
+const HTML_ROUTES = new Set([
+  "/",
+  "/en/",
+  "/ai/",
+  "/en/ai/",
+  "/research/",
+  "/en/research/",
+  ...REPORT_SLUGS.map((s) => `/research/${s}/`),
+  ...REPORT_SLUGS.map((s) => `/en/research/${s}/`),
+]);
+
+const SLASHLESS_HTML_DIRS = new Set([
+  "/en",
+  "/ai",
+  "/en/ai",
+  "/research",
+  "/en/research",
+  ...REPORT_SLUGS.map((s) => `/research/${s}`),
+  ...REPORT_SLUGS.map((s) => `/en/research/${s}`),
+]);
 
 function isInAppChatUA(ua) {
   return /(MicroMessenger|QQ\/|TIM\/)/i.test(ua || "");
@@ -40,10 +66,6 @@ function renderBrowserGuardHtml(targetUrl) {
 }
 
 async function handleEdgeDownload(request, pathname, ctx) {
-  // Supported paths:
-  //   /dl/version.json           -> releases/latest/download/version.json (TTL 300s)
-  //   /dl/latest/<file>          -> releases/latest/download/<file>       (TTL 600s)
-  //   /dl/v<ver>/<file>          -> releases/download/v<ver>/<file>       (TTL 365d immutable)
   let upstreamUrl = null;
   let ttl = 600;
   let cacheControl = "public, max-age=600";
@@ -72,13 +94,13 @@ async function handleEdgeDownload(request, pathname, ctx) {
 
   const cache = caches.default;
   const cacheUrl = new URL(request.url);
-  cacheUrl.searchParams.set("_epoch", "1.0.1");
+  cacheUrl.searchParams.set("_epoch", "1.0.2");
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   let resp = await cache.match(cacheKey);
   if (!resp) {
     const upstreamResp = await fetch(upstreamUrl, {
       redirect: "follow",
-      headers: { "User-Agent": "MerlinV2Ray-EdgeMirror/1.0" },
+      headers: { "User-Agent": "MerlinV2Ray-EdgeMirror/1.0.2" },
       cf: { cacheEverything: true, cacheTtl: ttl },
     });
     if (!upstreamResp.ok) {
@@ -143,7 +165,7 @@ export default {
     }
 
     // 4. Permanent 301 trailing-slash normalization for HTML directories
-    if (pathname === "/en" || pathname === "/ai" || pathname === "/en/ai") {
+    if (SLASHLESS_HTML_DIRS.has(pathname)) {
       url.pathname = `${pathname}/`;
       return Response.redirect(url.toString(), 301);
     }
@@ -173,21 +195,24 @@ export default {
         return new Response(request.method === "HEAD" ? null : text, {
           status: 200,
           headers: {
-            "Content-Type": "text/markdown; charset=utf-8",
+            "Content-Type", "text/markdown; charset=utf-8",
             "x-markdown-tokens": String(estTokens),
             "Vary": "Accept",
-            "Cache-Control": "public, max-age=600",
+            "Cache-Control", "public, max-age=600",
             "X-Robots-Tag": "noindex",
           },
         });
       }
     }
 
-    // 7. Serve static assets with clean SEO & Agent-Ready RFC 8288 Link headers
+    // 7. Serve static assets with clean SEO, Scholar PDF headers, & Agent-Ready RFC 8288 Link headers
     const res = await env.ASSETS.fetch(request);
     const headers = new Headers(res.headers);
 
-    if (pathname.endsWith(".md") || pathname.startsWith("/.well-known/")) {
+    if (pathname.endsWith(".pdf") && res.ok) {
+      headers.set("Content-Type", "application/pdf");
+      headers.set("Cache-Control", "public, max-age=86400");
+    } else if (pathname.endsWith(".md") || pathname.startsWith("/.well-known/")) {
       headers.set("X-Robots-Tag", "noindex");
       if (pathname.endsWith(".md")) {
         headers.set("Content-Type", "text/markdown; charset=utf-8");

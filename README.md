@@ -9,7 +9,8 @@
 <br>
 
 [![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/)
-[![Protocol Spec](https://img.shields.io/badge/CLI%20%26%20SPEC-GITHUB.IO-3546DF?style=for-the-badge&logo=readthedocs&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/)
+[![Research Archive](https://img.shields.io/badge/RESEARCH%20%26%20DOIS-ZENODO%20ARCHIVE-3546DF?style=for-the-badge&logo=zenodo&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/)
+[![TR-2026-01 DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25311961-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25311961)
 [![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
 [![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205%20GATES&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
 [![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-七大平台离线包直链)
@@ -18,7 +19,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/LICENSE-GPL--3.0-334155?style=for-the-badge)](LICENSE)
 
 <p>
-  <strong>简体中文</strong> · <a href="README.en.md"><strong>English Documentation</strong></a> · <a href="https://merlinv2ray.com/"><strong>🌐 官方网站与 67 机型查包器 (merlinv2ray.com) ↗</strong></a> · <a href="https://dohwanyeo.github.io/MerlinV2Ray/"><strong>📐 离线包规范与 CLI 技术白皮书 ↗</strong></a>
+  <strong>简体中文</strong> · <a href="README.en.md"><strong>English Documentation</strong></a> · <a href="https://merlinv2ray.com/"><strong>🌐 官方网站与 67 机型查包器 (merlinv2ray.com) ↗</strong></a> · <a href="https://dohwanyeo.github.io/MerlinV2Ray/"><strong>📚 系统架构技术报告与 Zenodo DOI 归档 ↗</strong></a>
 </p>
 
 <p>
@@ -34,13 +35,13 @@
 
 ---
 
-# MerlinV2Ray: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包 (v1.0.1)
+# MerlinV2Ray: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包 (v1.0.2)
 
 为什么很多华硕梅林或官改路由器用户装完第三方透明代理插件后，路由器管理后台开始弹滚动广告，一升级或卸载就把同机其他插件搞崩，甚至出现界面显示“运行中”家里设备却集体断网打不开网页的情况？
 
-根源在于早期社区流传的插件包长期存在三处硬伤：后台面板直接拉取外部 Gist 未转义 HTML 渲染推广横幅；把二进制直接拍进共享 `/koolshare/bin/` 并用通用 `killall` 粗暴杀进程；启动脚本不校验防污染 DNS 子进程是否真正存活就直接向 `dnsmasq` 写入 `no-resolv`。
+根源在于早期社区流传的插件包长期存在三处硬伤：后台面板直接拉取外部 Gist 未转义 HTML 渲染推广横幅；把二进制直接拍进共享 `/koolshare/bin/` 并用通用 `killall` 粗暴杀进程；启动脚本不校验防污染 DNS 子进程是否真正监听端口就直接向 `dnsmasq` 写入 `no-resolv`。
 
-**MerlinV2Ray (`v1.0.1`)** 专为刷入梅林改版与官改固件（含 `/koolshare` 软件中心环境）的路由器打造：**管理面板零远程外联与零轮播广告、私有 `/koolshare/merlinray/bin/` 二进制与 PID 隔离共存、Xray 本地加密 DNS 隧道搭配 `ChinaDNS-NG` 双进程验活防断网、单包 `5.5 ~ 7.3 MiB` 轻量落地**，原生支持 `VLESS Reality`、`VMess` 与 `Shadowsocks` 标准 Base64 订阅，覆盖从 `RT-AC68U`（Linux `2.6.36` 老内核）到 `GT-BE98 PRO` / `TUF-BE6500`（Wi-Fi 7）共 **7 大硬件平台、67 条机型目录（63 款华硕与 4 款网件改版固件）**。
+**MerlinV2Ray (`v1.0.2`)** 专为刷入梅林改版与官改固件（含 `/koolshare` 软件中心环境）的路由器打造：**管理面板零远程外联与零轮播广告、私有 `/koolshare/merlinray/bin/` 二进制与 PID 隔离共存、Xray 本地 `7914` DNS 隧道加 `ChinaDNS-NG` 端口与已加载摘要对账及每 2 分钟自愈巡检、单包 `6.11 ~ 7.23 MiB` 轻量落地**，原生支持 `VLESS Reality`、`VMess` 与 `Shadowsocks` 标准 Base64 订阅，覆盖从 `RT-AC68U`（Linux `2.6.36` 老内核）到 `GT-BE98 PRO` / `TUF-BE6500`（Wi-Fi 7）共 **7 大硬件平台、67 条机型目录（63 款华硕与 4 款网件改版固件）**，并附 **4 篇 Zenodo 永久 DOI 归档技术报告**。
 
 ---
 
@@ -63,16 +64,16 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 # 2. 安装并同步导入 Base64 订阅链接，立即开启 GFWList 透明分流
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://你的订阅地址" --mode gfw
 
-# 3. 保留节点配置，一键回退至指定不可变历史版本
-curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.0"
+# 3. 保留节点配置，一键回退至指定历史版本
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.1"
 
-# 4. 执行硬件平台与双进程（Xray + ChinaDNS-NG）确定性体检
+# 4. 执行硬件平台、7914 隧道配置一致性与双进程端口确定性体检
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 ```
 
 > [!IMPORTANT]
 > **安装前只需确认两项路由器开关**：
-> 1. 路由器已刷带**“软件中心 (`/koolshare`)”**的华硕官改或梅林改版固件，且 `/jffs` 分区剩余可用空间不少于 **`10 MiB`**。
+> 1. 路由器已刷带**“软件中心 (`/koolshare`)”**的华硕官改或梅林改版固件，且 `/jffs` 分区剩余可用空间不少于 **`15 MiB`**（单包 `6.11 ~ 7.23 MiB`，余量用于升级前完整快照校验）。
 > 2. 若使用上方一键 SSH 或桌面 AI 部署，请在路由器后台“系统管理 -> 系统设置”中将 **Enable SSH** 设为 **`LAN Only`（仅局域网）**。若不想开 SSH，也可直接在下方下载对应 `.tar.gz` 包，进“软件中心 -> 离线安装”网页上传。
 
 ---
@@ -123,13 +124,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 为什么家用主路由跑透明代理最忌讳“野路子脚本直接改共享目录和 DNS”？因为主路由一旦 DNS 挂死或升级半途失败，全屋电脑、手机和智能家居会瞬间断网。本仓库在架构层做了五项硬隔离：
 
-| 核心工程维度 | 传统第三方改版插件常见做法 | MerlinV2Ray v1.0.1 纯净隔离架构 |
+| 核心工程维度 | 传统第三方改版插件常见做法 | MerlinV2Ray v1.0.2 纯净隔离架构 |
 | :--- | :--- | :--- |
 | **管理面板纯净度** | 打开面板即异步拉取外部 Gist 或远端脚本渲染机场滚动广告，存在路由器后台 DOM 注入隐患 | `Module_merlinray.asp` 面板 JS **零外部 HTTP 请求、零轮播推广横幅、零遥测上报**（CI Gate 5 硬拦截） |
 | **同机插件共存隔离** | 直接往共享 `/koolshare/bin/` 覆盖同名 `xray` 并执行 `killall`，装卸时极易把同机其他插件打挂 | 核心程序完全隔离在 `/koolshare/merlinray/bin/`，仅按私有 PID 文件与 `/proc/<pid>/cmdline` 启停自有进程 |
-| **防污染 DNS 防断网** | 不检查 DNS 子进程参数是否报错退出就直接往 `dnsmasq` 写 `no-resolv`，导致后台显示绿灯却全屋断网 | Xray 内置 `127.0.0.1:7914` 加密 DNS 隧道对接 `ChinaDNS-NG` TCP 上游，**双进程均存活才切 `dnsmasq`，异常立即回退直连** |
+| **防污染 DNS 防断网** | 不检查 DNS 子进程参数是否报错退出就直接往 `dnsmasq` 写 `no-resolv`，导致后台显示绿灯却全屋断网 | Xray 内置 `127.0.0.1:7914` 隧道对接 `ChinaDNS-NG` TCP 上游，**核对端口监听与已加载摘要，每 2 分钟巡检在持续崩溃时自动撤除 `no-resolv` 恢复直连** |
 | **老内核与新旗舰兼容** | 新版 Go 1.24+ 二进制直接打包给 `RT-AC68U` 等 Linux `2.6.36` 老机型，上机即触发内核系统调用崩溃 | `arm` 老平台锁定 **Go 1.23 编译 `Xray v25.1.30`**（官方支持 Linux `2.6.32+`），现代 4.x/5.4 内核平台编译 **`Xray v26.11.9`** |
-| **升级与订阅容错** | 先覆盖正式节点表再重启，遇坏节点或拷贝失败直接留在半残状态无法回退 | 订阅先在 `/tmp` 跑通 `xray run -test` 才落盘，升级前自动备份旧版，重启未过健康门禁自动回滚上一版 |
+| **升级与订阅容错** | 先覆盖正式节点表再重启，遇坏节点或拷贝失败直接留在半残状态无法回退 | 升级前完成全量文件 SHA-256 快照核验再停机写盘，同分区暂存原子提交与回滚，热重载失败自动保留定时自愈任务 |
 
 ---
 
@@ -140,11 +141,19 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 * **省心直营订阅方案（无自建服务器）**：可选用 **[Just My Socks](https://justmysocks.store)**（IT7 / 搬瓦工官方直营 CN2 GIA 与香港 CMI 线路，IP 被封后台免费自动更换，主力套餐直接提供 `VLESS Reality` + `Shadowsocks` 标准 Base64 订阅链接，粘贴到面板点同步即可自动跟换新 IP）。
 * **自有海外 VPS 一键自建方案（同账号开源姊妹项目）**：已有海外 Ubuntu / Debian 服务器的用户，推荐配合 **[v2ray.now](https://v2ray.now/)**（开源仓库 [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray)），一句话部署真证书学术站伪装服务端与 Cloudflare `cf` CLI 10 秒应急复活通道。
 
-### 底层协议规范与 AI 工程白皮书 (`dohwanyeo.github.io/MerlinV2Ray`)
+### 系统工程技术报告与 Zenodo DOI 学术归档 (`dohwanyeo.github.io/MerlinV2Ray`)
 
-* **[MerlinV2Ray 离线包硬件平台映射、SHA-256 校验清单与架构总览](https://dohwanyeo.github.io/MerlinV2Ray/)**
-* **[`::ILANG::v5.0::ENGINEERING_BOOK` 路由器局域网 SSH 脱敏自动化交付协议 (`BOOK.md`)](https://dohwanyeo.github.io/MerlinV2Ray/ai/)**
-* **[English Protocol Specification & Credential-Safe Agent Delivery Guide](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+本项目全部核心架构设计均已撰写为正式系统技术报告（作者：`Yeo, Dohwan`，CC BY 4.0，锚定 20 篇 IETF RFC 与系统文献，详见仓库 [`CITATION.cff`](CITATION.cff)）：
+
+| 报告编号 | 技术报告标题 | Zenodo 永久 DOI | 全文与 PDF |
+| :--- | :--- | :--- | :--- |
+| **`TR-2026-01`** | 嵌入式 Linux 网关上基于本地 TCP 代理隧道的分域防污染 DNS 架构 | [`10.5281/zenodo.25311961`](https://doi.org/10.5281/zenodo.25311961) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/research/split-horizon-dns-tcp-tunnel/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/research/split-horizon-dns-tcp-tunnel/paper.pdf) |
+| **`TR-2026-02`** | 面向 67 款华硕梅林与 KoolCenter 固件路由器的跨代内核与 ELF ABI 兼容矩阵 | [`10.5281/zenodo.25311963`](https://doi.org/10.5281/zenodo.25311963) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/research/kernel-abi-hardware-compatibility-matrix/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/research/kernel-abi-hardware-compatibility-matrix/paper.pdf) |
+| **`TR-2026-03`** | 路由器 JFFS2 闪存上的事务化升级、私有命名空间隔离与故障安全回滚机制 | [`10.5281/zenodo.25311966`](https://doi.org/10.5281/zenodo.25311966) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/research/transactional-jffs-upgrade-isolation/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/research/transactional-jffs-upgrade-isolation/paper.pdf) |
+| **`TR-2026-04`** | 面向透明网关的 VLESS-XTLS-Reality 客户端指纹伪装与五道自动化门禁验证 | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/paper.pdf) |
+
+* **[学术研究门户与 20 篇核验参考文献总表](https://dohwanyeo.github.io/MerlinV2Ray/)**
+* **[`::ILANG::v5.0::ENGINEERING_BOOK` 路由器局域网 SSH 脱敏自动化交付协议 (`BOOK.md` v1.0.2)](https://dohwanyeo.github.io/MerlinV2Ray/ai/)**
 
 ---
 
@@ -184,7 +193,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 <summary><strong>3. 路由器上原本装了其他插件，安装或卸载 MerlinV2Ray 会不会冲突误删？</strong></summary>
 <br>
 
-不会。`v1.0.1` 将 `xray` 与 `chinadns-ng` 100% 放置在插件私有目录 `/koolshare/merlinray/bin/` 下，不向共享 `/koolshare/bin/` 写入任何文件；进程启停严格读取自有 PID 文件并核对 `/proc/<pid>/cmdline` 路径归属，全仓脚本零 `killall` 调用，安装、重启与卸载均不会误伤同机共存插件。
+不会。`v1.0.2` 将 `xray` 与 `chinadns-ng` 100% 放置在插件私有目录 `/koolshare/merlinray/bin/` 下，不向共享 `/koolshare/bin/` 写入任何文件；进程启停严格读取自有 PID 文件并核对 `/proc/<pid>/cmdline` 路径归属，全仓脚本零 `killall` 调用，安装、跨代升级、重启与卸载均不会误伤同机共存插件。
 
 </details>
 
@@ -192,7 +201,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 <summary><strong>4. 路由器 `/jffs` 分区空间只剩几 MB 装不进去怎么办？</strong></summary>
 <br>
 
-MerlinV2Ray 单包经 `UPX --lzma` 压缩后约为 `5.5 ~ 7.3 MiB`，安装脚本自带 JFFS 空间预检，建议保留不少于 `10 MiB` 空闲空间。若老机型（如部分 `RT-AX56U` 早期固件）`/jffs` 剩余不足，可在软件中心卸载不再使用的闲置大体积插件，或刷入带 `JFFS` 扩容分区的官改/梅林固件后再安装。
+MerlinV2Ray 七大平台单包实测体积为 `6.11 ~ 7.23 MiB`，安装脚本自带 JFFS 空间动态核算预检。考虑到升级事务需先建立校验快照再替换旧二进制，建议保留不少于 `15 MiB` 可用空间。若老机型（如部分 `RT-AX56U` 早期固件）`/jffs` 剩余不足，可在软件中心卸载不再使用的闲置大体积插件后再安装。
 
 </details>
 
@@ -200,18 +209,20 @@ MerlinV2Ray 单包经 `UPX --lzma` 压缩后约为 `5.5 ~ 7.3 MiB`，安装脚�
 <summary><strong>5. 如何在本地或 Linux 环境复现本仓库的五道自动化验证门禁？</strong></summary>
 <br>
 
-本仓库内置从静态契约、QEMU 跨架构真二进制执行到 BusyBox `ash` 故障注入沙箱的完整测试套件：
+本仓库内置从静态契约、QEMU 跨架构真二进制回环解析到 BusyBox `ash` 真实历史包升级与 11 项故障注入沙箱的完整测试套件：
 
 ```sh
 MerlinV2Ray/
-├── books/BOOK.md                 # 正规 ::ILANG::v5.0::ENGINEERING_BOOK v1.0.1 路由器自动化工程书
-├── skills/merlinv2ray/SKILL.md   # Agent Skills 自动发现清单 (v1.0.1)
+├── CITATION.cff / .zenodo.json   # 学术引用元数据与 Zenodo 26 条关联标识符图谱
+├── books/BOOK.md                 # 正规 ::ILANG::v5.0::ENGINEERING_BOOK v1.0.2 路由器自动化工程书
+├── skills/merlinv2ray/SKILL.md   # Agent Skills 自动发现清单 (v1.0.2)
 ├── data/models.json              # 67 条梅林与改版固件机型目录 (63 华硕 + 4 网件改版)
-├── sh/install.sh                 # 路由器 SSH 单行自动识机型安装、双进程体检与回退脚本 (/sh)
-├── plugin/merlinray/             # 路由器插件源码 (事务 install.sh / 私有 bin 隔离 / scripts / webs)
+├── data/research_reports.json    # 4 篇 Zenodo DOI 系统工程技术报告与核验文献库
+├── sh/install.sh                 # 路由器 SSH 单行自动识机型安装、7914 对账体检与回退脚本 (/sh)
+├── plugin/merlinray/             # 路由器插件源码 (清单核验 install.sh / 私有 bin 隔离 / watchdog)
 ├── scripts/build_packages.sh     # 分级构建 Go 1.23 (arm 2.6) 与 Go 1.27 (现代内核) 7 平台离线包
-├── tests/                        # 七包真二进制 QEMU 门禁与 6 项故障注入沙箱回归测试
-└── site/                         # Astro 双语官网 + Cloudflare cf CLI 边缘加速 Worker
+├── tests/                        # 七包 QEMU DNS 真回环门禁与 11 项故障注入沙箱回归测试
+└── site/                         # Astro 学术归档门户 + 双语查包官网 + Cloudflare cf CLI Worker
 ```
 
 在 Ubuntu / Debian 环境中顺序执行即可完整复现：

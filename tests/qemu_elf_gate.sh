@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Gate 3: Unpack ALL 7 final dist/merlinray_<plat>.tar.gz packages and execute BOTH packaged binaries
-# (`merlinray/bin/chinadns-ng` with all 3 production CLI flag sets + negative control, and UPX-verified
-# `merlinray/bin/xray` across VLESS-Reality+DNS-Tunnel, VMess-WS-TLS, and Shadowsocks) under QEMU user-static!
+# Gate 3: Unpack ALL 7 final dist/merlinray_<plat>.tar.gz packages, execute BOTH packaged binaries
+# under QEMU user-static across all CLI flag sets & 3 protocol configs, AND run a live end-to-end
+# loopback socket + DNS query test (UDP :7913 chinadns-ng -> TCP :7914 Xray dns-tunnel -> authoritative responder)!
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "${TMP_DIR}"' EXIT
+cleanup() {
+	pkill -P $$ >/dev/null 2>&1 || true
+	rm -rf "${TMP_DIR}"
+}
+trap cleanup EXIT
 
 cat > "${TMP_DIR}/vless_reality_dns.json" <<'EOF'
 {
@@ -74,8 +78,151 @@ cat > "${TMP_DIR}/ss_s1.json" <<'EOF'
 }
 EOF
 
+cat > "${TMP_DIR}/loopback_dns_e2e.py" <<'EOF'
+import socket, struct, subprocess, sys, threading, time
+
+qemu_bin, xray_bin, cdns_bin, gfw_file, tmp_dir, base_port = sys.argv[1:7]
+base = int(base_port)
+redir_port = base
+socks_port = base + 1
+cdns_port = base + 2
+trust_port = base + 3
+auth_tcp_port = base + 4
+auth_udp_port = base + 5
+
+stop_evt = threading.Event()
+
+def build_reply(req: bytes, ip_bytes: bytes) -> bytes:
+    txid = req[:2]
+    # Find end of QNAME
+    idx = 12
+    while idx < len(req) and req[idx] != 0:
+        idx += 1 + req[idx]
+    qend = idx + 5
+    question = req[12:qend]
+    hdr = txid + struct.pack("!HHHHH", 0x8180, 1, 1, 0, 0)
+    ans = b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + ip_bytes
+    return hdr + question + ans
+
+def tcp_dns_server():
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", auth_tcp_port))
+    srv.listen(8)
+    srv.settimeout(0.3)
+    while not stop_evt.is_set():
+        try:
+            conn, _ = srv.accept()
+        except socket.timeout:
+            continue
+        with conn:
+            conn.settimeout(2.0)
+            hdr = conn.recv(2)
+            if len(hdr) < 2:
+                continue
+            qlen = struct.unpack("!H", hdr)[0]
+            body = b""
+            while len(body) < qlen:
+                chunk = conn.recv(qlen - len(body))
+                if not chunk:
+                    break
+                body += chunk
+            rep = build_reply(body, socket.inet_aton("192.0.2.111"))
+            conn.sendall(struct.pack("!H", len(rep)) + rep)
+    srv.close()
+
+def udp_dns_server():
+    srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", auth_udp_port))
+    srv.settimeout(0.3)
+    while not stop_evt.is_set():
+        try:
+            data, addr = srv.recvfrom(2048)
+        except socket.timeout:
+            continue
+        rep = build_reply(data, socket.inet_aton("198.51.100.222"))
+        srv.sendto(rep, addr)
+    srv.close()
+
+t1 = threading.Thread(target=tcp_dns_server, daemon=True)
+t2 = threading.Thread(target=udp_dns_server, daemon=True)
+t1.start()
+t2.start()
+
+cfg_path = f"{tmp_dir}/live_xray_{base}.json"
+with open(cfg_path, "w", encoding="utf-8") as fh:
+    fh.write(f"""{{
+  "log": {{"loglevel": "warning"}},
+  "inbounds": [
+    {{"tag": "tproxy-redir", "listen": "127.0.0.1", "port": {redir_port}, "protocol": "dokodemo-door", "settings": {{"network": "tcp,udp", "followRedirect": true}}}},
+    {{"tag": "local-socks", "listen": "127.0.0.1", "port": {socks_port}, "protocol": "socks", "settings": {{"auth": "noauth", "udp": true}}}},
+    {{"tag": "dns-tunnel", "listen": "127.0.0.1", "port": {trust_port}, "protocol": "dokodemo-door", "settings": {{"address": "127.0.0.1", "port": {auth_tcp_port}, "network": "tcp,udp"}}}}
+  ],
+  "outbounds": [
+    {{"tag": "proxy", "protocol": "freedom", "settings": {{}}}},
+    {{"tag": "direct", "protocol": "freedom", "settings": {{}}}}
+  ],
+  "routing": {{
+    "domainStrategy": "AsIs",
+    "rules": [{{"type": "field", "inboundTag": ["dns-tunnel"], "outboundTag": "proxy"}}]
+  }}
+}}""")
+
+xray_proc = subprocess.Popen([qemu_bin, xray_bin, "run", "-c", cfg_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+cdns_proc = subprocess.Popen([
+    qemu_bin, cdns_bin,
+    "-b", "127.0.0.1",
+    "-l", str(cdns_port),
+    "-c", f"127.0.0.1#{auth_udp_port}",
+    "-t", f"tcp://127.0.0.1#{trust_port}",
+    "-g", gfw_file,
+    "-d", "gfw",
+    "-N"
+], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def make_query(domain: str) -> bytes:
+    q = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+    for label in domain.split("."):
+        q += bytes([len(label)]) + label.encode("ascii")
+    q += b"\x00\x00\x01\x00\x01"
+    return q
+
+try:
+    # Wait up to 8s for Xray TCP ports & ChinaDNS-NG UDP port to respond
+    deadline = time.time() + 8.0
+    resolved_ip = None
+    while time.time() < deadline:
+        assert xray_proc.poll() is None, "Xray exited prematurely under QEMU"
+        assert cdns_proc.poll() is None, "ChinaDNS-NG exited prematurely under QEMU"
+        try:
+            for p in (redir_port, socks_port, trust_port):
+                with socket.create_connection(("127.0.0.1", p), timeout=0.5):
+                    pass
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(1.0)
+            s.sendto(make_query("google.com"), ("127.0.0.1", cdns_port))
+            resp, _ = s.recvfrom(2048)
+            s.close()
+            if len(resp) >= 16:
+                resolved_ip = socket.inet_ntoa(resp[-4:])
+                break
+        except Exception:
+            time.sleep(0.3)
+    if resolved_ip != "192.0.2.111":
+        raise RuntimeError(f"Expected trusted TCP tunnel DNS reply 192.0.2.111, got {resolved_ip}")
+finally:
+    stop_evt.set()
+    for proc in (cdns_proc, xray_proc):
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
+EOF
+
 verify_packaged_tarball() {
-	local plat="$1" qemu_bin="$2" elf_machine="$3" expected_go_prefix="$4"
+	local plat="$1" qemu_bin="$2" elf_machine="$3" expected_go_prefix="$4" base_port="$5"
 	local pkg="${DIST_DIR}/merlinray_${plat}.tar.gz"
 	local unpack="${TMP_DIR}/pkg_${plat}"
 	mkdir -p "${unpack}"
@@ -89,7 +236,7 @@ verify_packaged_tarball() {
 	echo ">>> [Gate 3] Auditing final package merlinray_${plat}.tar.gz (${qemu_bin})..."
 	readelf -h "${cdns}" | grep -q "Machine:.*${elf_machine}"
 
-	# 1. Execute real packaged chinadns-ng binary across version, all 3 production mode CLI sets, and negative socks5:// check!
+	# 1. Execute real packaged chinadns-ng binary across version, all 3 production mode CLI sets, and negative socks5:// check
 	"${qemu_bin}" "${cdns}" -V >/dev/null
 	"${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d chn -N --help >/dev/null
 	"${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -4 mr_chnroute -N --help >/dev/null
@@ -112,14 +259,18 @@ verify_packaged_tarball() {
 	for cfg in vless_reality_dns.json vmess_ws_tls.json ss_s1.json; do
 		"${qemu_bin}" "${xray_exec}" run -test -c "${TMP_DIR}/${cfg}" >/dev/null
 	done
+
+	# 3. Live socket binding + end-to-end DNS UDP->TCP tunnel query check under QEMU!
+	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${gfw}" "${TMP_DIR}" "${base_port}"
+	echo "  -> [PASS] ${plat}: live QEMU TCP ports + UDP->TCP 7914 DNS query resolved 192.0.2.111."
 }
 
-verify_packaged_tarball "arm"    "qemu-arm-static"     "ARM"     "go1.23"
-verify_packaged_tarball "hnd"    "qemu-arm-static"     "ARM"     "Xray 26.11.9"
-verify_packaged_tarball "hnd_v8" "qemu-aarch64-static" "AArch64" "Xray 26.11.9"
-verify_packaged_tarball "qca"    "qemu-arm-static"     "ARM"     "Xray 26.11.9"
-verify_packaged_tarball "mtk"    "qemu-aarch64-static" "AArch64" "Xray 26.11.9"
-verify_packaged_tarball "ipq32"  "qemu-arm-static"     "ARM"     "Xray 26.11.9"
-verify_packaged_tarball "ipq64"  "qemu-aarch64-static" "AArch64" "Xray 26.11.9"
+verify_packaged_tarball "arm"    "qemu-arm-static"     "ARM"     "go1.23"       "18100"
+verify_packaged_tarball "hnd"    "qemu-arm-static"     "ARM"     "Xray 26.11.9" "18120"
+verify_packaged_tarball "hnd_v8" "qemu-aarch64-static" "AArch64" "Xray 26.11.9" "18140"
+verify_packaged_tarball "qca"    "qemu-arm-static"     "ARM"     "Xray 26.11.9" "18160"
+verify_packaged_tarball "mtk"    "qemu-aarch64-static" "AArch64" "Xray 26.11.9" "18180"
+verify_packaged_tarball "ipq32"  "qemu-arm-static"     "ARM"     "Xray 26.11.9" "18200"
+verify_packaged_tarball "ipq64"  "qemu-aarch64-static" "AArch64" "Xray 26.11.9" "18220"
 
-echo "[PASS] Gate 3: All 7 final .tar.gz packages passed ELF ABI, Go 1.23/1.27 kernel target check, 21 real chinadns-ng CLI runs, and 21 QEMU Xray runs."
+echo "[PASS] Gate 3: All 7 final .tar.gz packages passed ELF ABI, Go 1.23/1.27 target check, CLI matrix, and live QEMU DNS tunnel loopback."

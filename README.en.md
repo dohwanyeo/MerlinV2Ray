@@ -9,7 +9,8 @@
 <br>
 
 [![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/en/)
-[![Protocol Spec](https://img.shields.io/badge/CLI%20%26%20SPEC-GITHUB.IO-3546DF?style=for-the-badge&logo=readthedocs&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/en/)
+[![Research Archive](https://img.shields.io/badge/RESEARCH%20%26%20DOIS-ZENODO%20ARCHIVE-3546DF?style=for-the-badge&logo=zenodo&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/en/)
+[![TR-2026-01 DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25311961-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25311961)
 [![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
 [![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205%20GATES&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
 [![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-7-platform-direct-offline-packages)
@@ -18,7 +19,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/LICENSE-GPL--3.0-334155?style=for-the-badge)](LICENSE)
 
 <p>
-  <a href="README.md"><strong>简体中文文档</strong></a> · <strong>English</strong> · <a href="https://merlinv2ray.com/en/"><strong>🌐 Official Website &amp; 67-Model Matcher (merlinv2ray.com) ↗</strong></a> · <a href="https://dohwanyeo.github.io/MerlinV2Ray/en/"><strong>📐 Protocol Spec &amp; CLI Technical Whitepaper ↗</strong></a>
+  <a href="README.md"><strong>简体中文文档</strong></a> · <strong>English</strong> · <a href="https://merlinv2ray.com/en/"><strong>🌐 Official Website &amp; 67-Model Matcher (merlinv2ray.com) ↗</strong></a> · <a href="https://dohwanyeo.github.io/MerlinV2Ray/en/"><strong>📚 Systems Research &amp; Zenodo DOI Archive ↗</strong></a>
 </p>
 
 <p>
@@ -34,11 +35,11 @@
 
 ---
 
-# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.1)
+# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.2)
 
 Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
 
-**MerlinV2Ray (`v1.0.1`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, an encrypted loopback Xray DNS tunnel paired with `ChinaDNS-NG` dual-daemon liveness checks, and compact `5.5 ~ 7.3 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`).
+**MerlinV2Ray (`v1.0.2`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.11 ~ 7.23 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
 
 ---
 
@@ -59,16 +60,16 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 # 2. Install + import Base64 subscription and start GFWList transparent routing
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://your-subscription-url" --mode gfw
 
-# 3. Config-preserving rollback to an immutable historical version
-curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.0"
+# 3. Config-preserving rollback to a historical version
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback "1.0.1"
 
-# 4. Run deterministic dual-daemon (Xray + ChinaDNS-NG) health diagnostics (HEALTHY=1)
+# 4. Run deterministic dual-daemon, socket, & 7914 config-parity diagnostics (HEALTHY=1)
 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 ```
 
 > [!IMPORTANT]
 > **Two Router Prerequisites Before Installing**:
-> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`10 MiB`** free `/jffs` space.
+> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.11 ~ 7.23 MiB` tarball plus backup snapshot headroom).
 > 2. For 1-line SSH or desktop AI installation, set **Administration -> System -> Enable SSH** to **`LAN Only`**. Prefer WebUI upload? Download your matching `.tar.gz` below and upload it directly in **Software Center -> Offline Install**.
 
 ---
@@ -115,13 +116,13 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 
 <br>
 
-| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.1 Clean Isolation |
+| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.2 Clean Isolation |
 | :--- | :--- | :--- |
 | **Admin UI Integrity** | Loads remote Gist scripts and unescaped HTML banners inside authenticated router admin pages | `Module_merlinray.asp` makes **0 external HTTP requests, shows 0 ad banners, and sends 0 telemetry** (enforced by CI Gate 5) |
 | **Plugin Coexistence** | Overwrites `/koolshare/bin/xray` and calls `killall`, breaking other installed router tools | Isolates binaries inside `/koolshare/merlinray/bin/` and manages daemons strictly via owned PID files + `/proc/<pid>/cmdline` |
-| **Anti-Blackhole DNS Gate** | Writes `no-resolv` into `dnsmasq` without checking whether DNS split-routing actually started | Routes `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) through Xray's loopback DNS tunnel; touches `dnsmasq` **only after both PIDs pass liveness checks** |
+| **Anti-Blackhole DNS Gate** | Writes `no-resolv` into `dnsmasq` without checking whether DNS split-routing actually started | Routes `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) through Xray's loopback DNS tunnel with socket & SHA-256 loaded-config checks plus a 2-minute fail-open watchdog |
 | **Legacy Linux 2.6.36 ABI** | Ships Go 1.24+ binaries (requiring Linux `>= 3.2`) that crash on `RT-AC68U` 384/386 routers | Compiles `merlinray_arm.tar.gz` with **Go 1.23 (`Xray v25.1.30`, Linux `2.6.32+`)** and modern 4.x/5.4 targets with **`Xray v26.11.9`** |
-| **Transactional Upgrades** | Overwrites live node tables before validation and leaves broken half-upgraded installs behind | Preflights subscriptions in `/tmp` via `xray run -test` and automatically rolls back to the backed-up prior version if post-upgrade startup fails |
+| **Transactional Upgrades** | Overwrites live node tables before validation and leaves broken half-upgraded installs behind | Verifies SHA-256 backup manifests before mutating `/koolshare`, commits files via same-filesystem `rename(2)`, and preserves cron recovery hooks |
 
 ---
 
@@ -132,10 +133,19 @@ MerlinV2Ray is a clean router-side client and works with any standard `VLESS Rea
 * **Managed VLESS Reality Subscription**: **[Just My Socks](https://justmysocks.store)** (IT7 / BandwagonHost official CN2 GIA & Hong Kong CMI service with free automatic IP replacement and standard Base64 `VLESS Reality` subscriptions).
 * **Self-Hosted VPS Server Toolkit**: **[v2ray.now](https://v2ray.now/)** (sister open-source project [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray) for 1-line TLS-camouflaged server setup and 10-second Cloudflare `cf` CLI rescue).
 
-### Protocol Specification & Technical Whitepaper (`dohwanyeo.github.io/MerlinV2Ray`)
+### Systems Technical Reports & Zenodo DOI Archive (`dohwanyeo.github.io/MerlinV2Ray`)
 
-* **[MerlinV2Ray 7-Platform Hardware Matrix, Checksums & Architecture Overview](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
-* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md`)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+All core engineering invariants are published as citable technical notes authored by `Yeo, Dohwan` under CC BY 4.0 and anchored to 20 verified RFC and systems DOIs (see [`CITATION.cff`](CITATION.cff)):
+
+| Report | Title | Zenodo DOI | Artifacts |
+| :--- | :--- | :--- | :--- |
+| **`TR-2026-01`** | Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways | [`10.5281/zenodo.25311961`](https://doi.org/10.5281/zenodo.25311961) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/split-horizon-dns-tcp-tunnel/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/split-horizon-dns-tcp-tunnel/paper.pdf) |
+| **`TR-2026-02`** | Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models | [`10.5281/zenodo.25311963`](https://doi.org/10.5281/zenodo.25311963) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/kernel-abi-hardware-compatibility-matrix/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf) |
+| **`TR-2026-03`** | Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage | [`10.5281/zenodo.25311966`](https://doi.org/10.5281/zenodo.25311966) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/transactional-jffs-upgrade-isolation/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/transactional-jffs-upgrade-isolation/paper.pdf) |
+| **`TR-2026-04`** | VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/paper.pdf) |
+
+* **[Systems Research Archive & 20-DOI Master Bibliography](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
+* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.2)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
 
 ---
 

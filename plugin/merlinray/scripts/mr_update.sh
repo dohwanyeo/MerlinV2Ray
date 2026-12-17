@@ -3,7 +3,7 @@
 
 . /koolshare/scripts/mr_base.sh
 
-DL_BASE="https://merlinv2ray.com/dl"
+DL_BASE="${MERLINV2RAY_DL_BASE:-https://merlinv2ray.com/dl}"
 
 install_release_version() {
 	target_ver="$1"

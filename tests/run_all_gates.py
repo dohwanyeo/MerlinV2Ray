@@ -28,9 +28,10 @@ def fail(msg: str) -> None:
 
 
 def gate1_softcenter_contract(check_dist: bool) -> None:
+    for sh_p in [*list((ROOT / "plugin/merlinray").rglob("*.sh")), ROOT / "sh/install.sh", *list((ROOT / "tests").rglob("*.sh"))]:
+        if b"\r" in sh_p.read_bytes():
+            fail(f"{sh_p.relative_to(ROOT)} contains CRLF")
     inst = (ROOT / "plugin/merlinray/install.sh").read_bytes()
-    if b"\r" in inst:
-        fail("install.sh contains CRLF")
     inst_txt = inst.decode("utf-8")
     for evil in ("detect_package", "ks_tar_install"):
         if evil in inst_txt:
@@ -88,7 +89,7 @@ def gate2_network_symmetry() -> None:
     cfg = (ROOT / "plugin/merlinray/scripts/mr_config.sh").read_text(encoding="utf-8")
     inst = (ROOT / "plugin/merlinray/install.sh").read_text(encoding="utf-8")
     uninst = (ROOT / "plugin/merlinray/uninstall.sh").read_text(encoding="utf-8")
-    for token in ("MERLINRAY", "mr_whitelist", "mr_blacklist", "mr_gfwlist", "mr_chnroute", "MERLINRAY_HOOK", "mr_sub_sync"):
+    for token in ("MERLINRAY", "mr_whitelist", "mr_blacklist", "mr_gfwlist", "mr_chnroute", "MERLINRAY_HOOK", "mr_sub_sync", "mr_watchdog"):
         if cfg.count(token) < 2:
             fail(f"mr_config.sh lacks symmetric setup/teardown for {token}")
     if "mr_config.sh stop" not in uninst:
@@ -123,6 +124,7 @@ def gate5_zero_ad_secret_deai() -> None:
     banned_tokens = (
         "hq450", "fancyss", "sslinks", "nexitally", "nxboom", "nf.video",
         "123s.co", "36d.biz", "fanqiang.guide", "jasperyubo", "ilang.cn",
+        "ilang.ai", "0009-0004-4540-8082", "eastsoft", "adsorgcn",
         "伴生", "companion site", "companion-pages", "companion ",
     )
     secret_re = re.compile(r"(ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")
@@ -133,7 +135,7 @@ def gate5_zero_ad_secret_deai() -> None:
             continue
         if p.resolve() == Path(__file__).resolve():
             continue
-        if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".gz", ".zip"}:
+        if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".gz", ".zip", ".pdf"}:
             continue
         txt = p.read_text(encoding="utf-8", errors="ignore")
         low = txt.lower()
@@ -144,7 +146,7 @@ def gate5_zero_ad_secret_deai() -> None:
             fail(f"Potential secret/key material detected in {p.relative_to(ROOT)}")
 
         # DeAI & punctuation hard check on all user-facing docs, web pages, SVGs, and panel (including BOOK.md!)
-        if p.suffix.lower() in {".md", ".astro", ".asp", ".html", ".svg"}:
+        if p.suffix.lower() in {".md", ".astro", ".asp", ".html", ".svg", ".cff"}:
             for bad_char in ("\u2014", "\u2013", "\u300c", "\u300d"):
                 if bad_char in txt:
                     fail(f"Forbidden punctuation {bad_char!r} found in {p.relative_to(ROOT)}")

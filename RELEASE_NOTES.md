@@ -1,28 +1,37 @@
-## MerlinV2Ray v1.0.1 (Private Binary Isolation, Dual-Daemon DNS Gate & Linux 2.6 Compatibility)
+## MerlinV2Ray v1.0.2 (7914 Schema Migration, Verified Staged Rollback, Fail-Open Watchdog & Zenodo DOIs)
 
-针对独立交付审计反馈完成的 **v1.0.1** 安全与可靠性正式版更新（原 `v1.0.0` 保持不可变归档，已安装用户可直接在线升级至 `v1.0.1`）：
+面向华硕梅林与 KoolCenter 软件中心路由器的 **v1.0.2** 系统可靠性加固与学术技术报告归档版本（历史版本 `v1.0.0` 与 `v1.0.1` 归档原样保留）：
 
-### v1.0.1 核心修复与加固
+### v1.0.2 核心修复与系统加固
 
-1. **修复 ChinaDNS-NG TCP 上游链路并增加双进程验活门禁**：Xray 新增本机 `127.0.0.1:7914` 加密 DNS 转发入站，`chinadns-ng` 改用标准 `-t tcp://127.0.0.1#7914`（按 `gfw` / `chn` / `global` 模式分别配 `-d chn` / `-4 mr_chnroute` / `-d gfw`）；必须同时验活自有 `xray` 与 `chinadns-ng` 进程后才切 `dnsmasq`，任一异常自动回退原厂直连 DNS 并拒绝假绿。
-2. **私有目录 `/koolshare/merlinray/bin/` 与 PID 归属隔离**：核心二进制不再写入共享 `/koolshare/bin/`，启停改走私有 PID 文件加 `/proc/<pid>/cmdline` 路径校验，彻底移除通用 `killall`，与其他共存插件互不覆盖、互不误杀。
-3. **事务级安装升级自动回滚与原子订阅预检**：拷贝失败或升级后重启失败均自动回滚上一版并以非零码退出；`mr_sub.sh` 在 `/tmp` 完成 `xray run -test` 后才更新节点表，热重载失败不刷掉重试摘要。
-4. **Linux 2.6.36 老内核 Go 1.23 专版兼容编译**：`merlinray_arm.tar.gz` 采用 Go 1.23 编译 `Xray v25.1.30`（符合官方 Linux 2.6.32+ 内核要求，包体积约 5.6 MiB），其余 6 个现代 4.x/5.4 内核平台采用 `Xray v26.11.9`（约 7.2 MiB）。
+1. **跨代升级 `7914` DNS 隧道配置自动迁移与已加载摘要对账**：升级与启动前自动校验 `xray.json` 是否具备 `127.0.0.1:7914`（`dns-tunnel` -> `proxy`）入站结构，旧版 `v1.0.0` 标准配置自动无感重建迁移，未知手工自定义配置安全备份至 `xray.json.pre_v102.bak` 并拒绝伪健康启动；新增 `mr_loaded_cfg_hash` 与内核 `/proc/net/{tcp,udp}` 端口监听核验，同订阅同步时若运行中进程加载摘要不一致亦强制热重载，`--doctor` 同步输出 `DISK_CFG_HAS_7914`、`LOADED_CFG_MATCH` 与 `PORTS_LISTENING`。
+2. **变更前 SHA-256 清单锁死备份与同分区原子暂存回滚**：`install.sh` 在停用旧进程或写入 `/koolshare` 前先对全部既有文件计算 SHA-256 写入 `manifest.tsv`（`BACKUP_VERIFIED=1`），备份异常直接无损中止；回滚时先在同分区 `.merlinray_restore.$$` 完成全量摘要复核再原子切换目录，无核验备份时严禁清理用户配置目录；`mr_sub.sh` 全部暂存改至 `/koolshare/merlinray` 同分区内并逐步校验落盘摘要。
+3. **数据面卸载与定时自愈解耦 + 每 2 分钟巡检防断网保护**：热重载失败时仅卸载 NAT 与 `no-resolv` 数据面，完整保留 `mr_sub_sync` 与新增的 `mr_watchdog`（每 2 分钟巡检）定时任务；启动后若任一守护进程意外崩溃，巡检单次自愈未过立即撤除 `no-resolv` 并重启 `dnsmasq` 恢复宽带直连 DNS，严格校验 `ipset`、`iptables` 与 `restart_dnsmasq` 返回码。
+4. **零跨插件干扰**：从运行中的 `v1.0.0` 在线升级时不再调用旧版 `mr_config.sh`，仅按 `/proc/<pid>/cmdline` 精准停用 `/koolshare/merlinray/` 专属进程，同机其他插件运行中的共享 `/koolshare/bin/xray` 进程与文件毫发无损；检测到第三方代理链占用 `PREROUTING` 时仅提示冲突而不跨插件调用第三方停机脚本。
+5. **QEMU 真回环与 11 项故障注入门禁 + 4 篇 Zenodo 永久 DOI 技术报告**：CI Gate 3 新增全部 7 个离线包在 QEMU 下的 `UDP :7913 -> TCP :7914` 真实域名解析闭环测试；Gate 4 直接拉取真实已发版 `v1.0.0`/`v1.0.1` 归档完成跨代升级与 11 项故障注入回归。
 
-### 一句话脱敏 AI 部署 / 路由器 SSH 单行安装或升级
+### 系统工程技术报告（Zenodo 永久 DOI，CC BY 4.0）
+
+- **`TR-2026-01`**：嵌入式 Linux 网关上基于本地 TCP 代理隧道的分域防污染 DNS 架构（DOI: [`10.5281/zenodo.25311961`](https://doi.org/10.5281/zenodo.25311961)）
+- **`TR-2026-02`**：面向 67 款华硕梅林与 KoolCenter 固件路由器的跨代内核与 ELF ABI 兼容矩阵（DOI: [`10.5281/zenodo.25311963`](https://doi.org/10.5281/zenodo.25311963)）
+- **`TR-2026-03`**：路由器 JFFS2 闪存上的事务化升级、私有命名空间隔离与故障安全回滚机制（DOI: [`10.5281/zenodo.25311966`](https://doi.org/10.5281/zenodo.25311966)）
+- **`TR-2026-04`**：面向透明网关的 VLESS-XTLS-Reality 客户端指纹伪装与五道自动化门禁验证（DOI: [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968)）
+
+### 路由器 SSH 单行安装或在线升级
 
 ```sh
 curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
-### 7 大平台离线安装包（与 `data/models.json` 严格一致）
+### 7 大平台离线安装包（单包 `6.11 ~ 7.23 MiB`，建议可用 JFFS `>= 15 MiB`）
 
-- `merlinray_hnd_v8.tar.gz` : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
-- `merlinray_hnd.tar.gz` : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
-- `merlinray_mtk.tar.gz` : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
-- `merlinray_ipq64.tar.gz` : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
-- `merlinray_ipq32.tar.gz` : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
-- `merlinray_qca.tar.gz` : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
-- `merlinray_arm.tar.gz` : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
+- `merlinray_hnd_v8.tar.gz` (`6.99 MiB`) : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
+- `merlinray_hnd.tar.gz` (`7.23 MiB`) : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
+- `merlinray_mtk.tar.gz` (`6.99 MiB`) : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
+- `merlinray_ipq64.tar.gz` (`6.99 MiB`) : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
+- `merlinray_ipq32.tar.gz` (`7.23 MiB`) : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
+- `merlinray_qca.tar.gz` (`7.23 MiB`) : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
+- `merlinray_arm.tar.gz` (`6.11 MiB`) : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
 
-官网 67 条机型目录检索与校验清单：<https://merlinv2ray.com/>
+- 官方网站与 67 条机型查包器：<https://merlinv2ray.com/>
+- 学术技术报告与 DOI 归档门户：<https://dohwanyeo.github.io/MerlinV2Ray/>

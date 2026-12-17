@@ -1,0 +1,18 @@
+---
+import ResearchReportPage from "@/components/ResearchReportPage.astro";
+import { RESEARCH_REPORTS, type ResearchReport } from "@/data/research";
+
+export function getStaticPaths() {
+  return RESEARCH_REPORTS.map((report) => ({
+    params: { slug: report.slug },
+    props: { report },
+  }));
+}
+
+interface Props {
+  report: ResearchReport;
+}
+
+const { report } = Astro.props;
+---
+<ResearchReportPage report={report} lang="en" />

@@ -1,0 +1,58 @@
+cff-version: 1.2.0
+message: "If you reference MerlinV2Ray or its embedded router verification architecture in research or documentation, please cite the software and technical reports below."
+title: "MerlinV2Ray: Clean Ad-Free Transparent Proxy Architecture for Asuswrt-Merlin and KoolCenter Routers"
+type: software
+version: "1.0.2"
+date-released: "2026-12-16"
+license: GPL-3.0-only
+repository-code: "https://github.com/dohwanyeo/MerlinV2Ray"
+url: "https://merlinv2ray.com/"
+repository-artifact: "https://dohwanyeo.github.io/MerlinV2Ray/"
+authors:
+  - family-names: "Yeo"
+    given-names: "Dohwan"
+    affiliation: "MerlinV2Ray Project"
+keywords:
+  - Asuswrt-Merlin
+  - KoolCenter
+  - Split-Horizon DNS
+  - DNS over TCP
+  - Xray-core
+  - VLESS Reality
+  - ChinaDNS-NG
+  - Embedded Linux
+  - Reproducible Builds
+  - QEMU Verification
+references:
+  - type: report
+    title: "Split-Horizon Anti-Poisoning DNS Architecture over Local TCP Proxy Tunnels on Embedded Linux Gateways"
+    authors:
+      - family-names: "Yeo"
+        given-names: "Dohwan"
+    year: 2026
+    doi: "10.5281/zenodo.25311961"
+    url: "https://dohwanyeo.github.io/MerlinV2Ray/research/split-horizon-dns-tcp-tunnel/"
+  - type: report
+    title: "Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models"
+    authors:
+      - family-names: "Yeo"
+        given-names: "Dohwan"
+    year: 2026
+    doi: "10.5281/zenodo.25311963"
+    url: "https://dohwanyeo.github.io/MerlinV2Ray/research/kernel-abi-hardware-compatibility-matrix/"
+  - type: report
+    title: "Transactional Flash Upgrades, Private Namespace Isolation, and Fail-Safe Rollback on JFFS2 Router Storage"
+    authors:
+      - family-names: "Yeo"
+        given-names: "Dohwan"
+    year: 2026
+    doi: "10.5281/zenodo.25311966"
+    url: "https://dohwanyeo.github.io/MerlinV2Ray/research/transactional-jffs-upgrade-isolation/"
+  - type: report
+    title: "VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways"
+    authors:
+      - family-names: "Yeo"
+        given-names: "Dohwan"
+    year: 2026
+    doi: "10.5281/zenodo.25311968"
+    url: "https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/"

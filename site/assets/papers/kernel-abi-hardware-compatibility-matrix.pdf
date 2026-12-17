@@ -1,0 +1,183 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [ 7 0 R 9 0 R 11 0 R ] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 6309 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-02  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311963) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 1 of 3) Tj ET
+0.06 0.38 0.58 rg BT /F2 8 Tf 52 776.0 Td (MERLINV2RAY SYSTEMS TECHNICAL REPORT  |  TR-2026-02  |  VERSION 1.0.2) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 763.0 Td (Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 743.0 Td (Asuswrt-Merlin and KoolCenter Router Models) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 721.0 Td (Bridging Linux 2.6.36 ARMv7 Legacy Gateways to Linux 5.4 ARMv8 Wi-Fi 7) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 707.0 Td (Platforms with Source-Bound Package Provenance) Tj ET
+0.15 0.18 0.23 rg BT /F2 9 Tf 52 689.0 Td (Author: Yeo, Dohwan \(MerlinV2Ray Project\)   |   Published: 2026-12-16   |   License: CC BY 4.0) Tj ET
+0.06 0.35 0.52 rg BT /F4 8 Tf 52 675.5 Td (DOI: 10.5281/zenodo.25311963   |   URL: https://doi.org/10.5281/zenodo.25311963) Tj ET
+0.25 0.30 0.37 rg BT /F4 8 Tf 52 663.0 Td (Canonical HTML: https://dohwanyeo.github.io/MerlinV2Ray/research/kernel-abi-hardware-compatibility-matrix/) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 644.5 m 543 644.5 l S
+0.06 0.38 0.58 rg BT /F2 10 Tf 52 634.5 Td (ABSTRACT) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 620.5 Td (Router firmware distributions derived from Asuswrt-Merlin and KoolCenter span nearly) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 607.3 Td (fifteen years of Linux kernel and CPU userspace ABI evolution, ranging from Broadcom) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 594.1 Td (BCM4708/4709 boards stuck on Linux 2.6.36.4 \(ARMv7\) to MediaTek Filogic and Qualcomm) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 580.9 Td (IPQ5322 Wi-Fi 7 routers running Linux 5.4 \(AArch64 and 32-bit ARMv7\). Shipping a single) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 567.7 Td (Go runtime binary across these generations fails because Go 1.24+ removed compatibility) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 554.5 Td (with Linux 2.6.36 syscalls and VDSO structures, triggering immediate kernel-too-old) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 541.3 Td (aborts on RT-AC68U and RT-AC88U class devices. This report documents MerlinV2Ray's) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 528.1 Td (seven-package hardware matrix covering 67 cataloged entries \(63 native ASUS models and 4) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 514.9 Td (Netgear KoolCenter firmware ports\), pairing Go 1.23 Xray-core v25.1.30 for arm with Go) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 501.7 Td (1.27 Xray-core v26.11.9 for Linux 4.1 through 5.4 targets while maintaining 6.11 to 7.23) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 488.5 Td (MiB offline tarball budgets.) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 471.3 Td (Keywords: Linux Kernel ABI, ARMv7, AArch64, Go Runtime Compatibility, Asuswrt-Merlin,) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 458.8 Td (KoolCenter, ELF Verification, FAIR Hardware Catalog) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 440.3 m 543 440.3 l S
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 428.3 Td (1. Kernel Generation Boundaries and the Go 1.23 / Linux 2.6.36 Cliff) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 411.8 Td (First-generation ARMv7 Asuswrt-Merlin routers \(BCM4708 and BCM4709, including RT-AC68U,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 398.2 Td (RT-AC66U B1, RT-AC88U, RT-AC3100, RT-AC5300, and documented KoolCenter Netgear ports) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 384.6 Td (R6300V2, R6400, R7000, and R8000\) remain anchored on Broadcom SDK6 with Linux kernel) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 371.0 Td (2.6.36.4. Starting with Go 1.24, the standard Go runtime requires Linux kernel >= 3.2) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 357.4 Td (\(and >= 3.17 for unfallback getrandom assumptions\), causing modern Xray builds to abort) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 343.8 Td (during runtime initialization before main\(\) executes.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 326.2 Td (Rather than abandoning legacy hardware or downgrading modern Wi-Fi 6/7 routers,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 312.6 Td (MerlinV2Ray splits compilation deterministically in CI: arm packages compile Xray-core) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 299.0 Td (v25.1.30 under Go 1.23 \(retaining full VLESS-XTLS-Reality, VMess, and Shadowsocks) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 285.4 Td (support on Linux 2.6.36\), while hnd, hnd_v8, qca, mtk, ipq32, and ipq64 compile) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 271.8 Td (Xray-core v26.11.9 under Go 1.27.) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 251.2 Td (2. Userspace Bit-Width Disambiguation and SoftCenter Gate Contract) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 234.7 Td (Model names alone are insufficient when firmware variants run 32-bit userspace atop a) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 221.1 Td (64-bit SoC. On Broadcom HND \(RT-AC86U uses 32-bit armv7l userspace despite an ARMv8) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 207.5 Td (CPU, whereas GT-AC5300, RT-AX88U, and GT-AX6000 run full 64-bit aarch64\) and Qualcomm) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 193.9 Td (Wi-Fi 7 \(TUF-BE3600 and RT-BE58U use 32-bit ipq32soft userspace on IPQ5018/5322,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 180.3 Td (whereas RT-BE88U and GT-BE98 use 64-bit HND/IPQ64\), installing a 64-bit ELF binary on) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 166.7 Td (32-bit userspace fails with Exec format error.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 149.1 Td (MerlinV2Ray combines two independent safeguards: \(1\) data/models.json catalogs all 67) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 135.5 Td (entries following FAIR provenance principles \(Wilkinson et al., 2016\) with explicit) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 121.9 Td (firmwareVendor, soc, kernel, arch, and UI skin fields; and \(2\) both sh/install.sh and) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 108.3 Td (plugin/merlinray/install.sh query /koolshare/bin/sc-endpoint platform alongside uname) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 94.7 Td (-m and uname -r at runtime, rejecting mismatched tarballs prior to modifying) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 81.1 Td (/koolshare.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6975 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-02  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311963) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 2 of 3) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 776.0 Td (3. JFFS Storage Budget, UPX Integrity, and Scope Limitations) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 759.5 Td (Legacy routers frequently expose only 16 to 32 MiB of free /jffs flash. Through) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 745.9 Td (dead-symbol stripping \(-s -w\) and verified UPX compression \(tested via upx -t and full) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 732.3 Td (upx -d decompression followed by QEMU execution in CI Gate 3\), all seven offline) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 718.7 Td (packages remain between 6.11 and 7.23 MiB. Because transactional upgrades temporarily) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 705.1 Td (stage a verified backup snapshot before replacing binaries, we recommend at least 15) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 691.5 Td (MiB of free /jffs space \(and install.sh dynamically computes effective reclaimable) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 677.9 Td (space from /koolshare/merlinray/bin before proceeding\).) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 660.3 Td (Scope note: Official upstream Asuswrt-Merlin and stock ASUS firmware do not bundle) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 646.7 Td (KoolCenter skipd/softcenter; users on stock Merlin must either have the KoolCenter) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 633.1 Td (software center environment present \(/koolshare and /usr/bin/skipd\) or flash the) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 619.5 Td (corresponding KoolCenter Merlin-based build.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 594.9 m 543 594.9 l S
+0.06 0.38 0.58 rg BT /F2 9 Tf 52 586.9 Td (Table 1. Seven-Platform ELF ABI, Kernel Floor, Toolchain Pinning, and Archive Size Matrix) Tj ET
+0.08 0.11 0.16 rg BT /F4 7 Tf 52 572.9 Td (Package | ELF Machine | Kernel Floor | Xray / Go Runtime | .valid Tags | Archive Size) Tj ET
+0.55 0.60 0.67 rg BT /F4 7 Tf 52 562.1 Td (--------------------------------------------------------------------------------------------) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 552.6 Td (arm | ARM \(32-bit EABI5\) | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | arm384 arm | 6.11 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 542.0 Td (hnd | ARM \(32-bit EABI5\) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | hnd hnd_v7 | 7.23 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 531.4 Td (hnd_v8 | AArch64 \(64-bit\) | Linux 4.1 / 4.19 | Xray v26.11.9 / Go 1.27 | hnd hnd_v8 | 6.99 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 520.8 Td (qca | ARM \(32-bit EABI5\) | Linux 4.4 | Xray v26.11.9 / Go 1.27 | qca | 7.23 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 510.2 Td (mtk | AArch64 \(64-bit\) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | mtk | 6.99 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 499.6 Td (ipq32 | ARM \(32-bit EABI5\) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | ipq32 | 7.23 MiB) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 489.0 Td (ipq64 | AArch64 \(64-bit\) | Linux 5.4 | Xray v26.11.9 / Go 1.27 | ipq64 | 6.99 MiB) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 468.4 m 543 468.4 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 460.4 Td (DEFINED TERMS AND ENTITY GROUNDING) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 445.4 Td (MR-TERM-ELF-GATE: Split-Toolchain Kernel-Bounded ELF Packaging \(Wikidata: Q1343830 / Executable and Linkable Format\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 432.4 Td (Compiling arm \(Linux 2.6.36\) executables with Go 1.23 while compiling Linux >= 4.1) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 420.2 Td (armv7l and aarch64 targets with Go 1.27, validated via readelf headers and QEMU syscall) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 408.0 Td (execution.) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 392.8 Td (MR-TERM-LINUX-USERSPACE: Asymmetric 64-Bit Kernel / 32-Bit Userspace Firmware Split \(Wikidata: Q388 / Linux\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 379.8 Td (Hardware platforms such as Broadcom BCM4906/4908 and Qualcomm IPQ5018 where 64-bit) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 367.6 Td (ARMv8 Cortex-A53 cores execute either 32-bit armv7l userspace \(hnd, ipq32\) or 64-bit) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 355.4 Td (aarch64 userspace \(hnd_v8, ipq64\).) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 334.2 m 543 334.2 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 324.2 Td (REFERENCES \(VERIFIED DOIS\)) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 309.2 Td ([1] Wilkinson, Mark D., Dumontier, Michel, Aalbersberg, IJsbrand Jan, Appleton, Gabrielle) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 297.4 Td (et al. \(2016\). The FAIR Guiding Principles for scientific data management and stewardship.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 285.6 Td (Scientific Data. https://doi.org/10.1038/sdata.2016.18) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 271.8 Td ([2] Lamb, Chris, Zacchiroli, Stefano \(2022\). Reproducible Builds: Increasing the Integrity) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 260.0 Td (of Software Supply Chains. IEEE Software. https://doi.org/10.1109/MS.2021.3073045) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 246.2 Td ([3] Lu, Shuaibing, Pang, Jianmin, Pan, Yaomin, Tan, Jie et al. \(2015\). A MPI-Friendly) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 234.4 Td (Efficient Static Binary Translator Based on QEMU. 2015 International Conference on) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 222.6 Td (Computer Science and Mechanical Automation \(CSMA\). https://doi.org/10.1109/csma.2015.14) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 208.8 Td ([4] Eastlake, D., Hansen, T. \(2011\). US Secure Hash Algorithms \(SHA and SHA-based HMAC and) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 197.0 Td (HKDF\). RFC Editor. https://doi.org/10.17487/RFC6234) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 183.2 Td ([5] Rescorla, E. \(2018\). The Transport Layer Security \(TLS\) Protocol Version 1.3. RFC) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 171.4 Td (Editor. https://doi.org/10.17487/RFC8446) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 157.6 Td ([6] Wilson, Greg, Bryan, Jennifer, Cranston, Karen, Kitzes, Justin et al. \(2017\). Good) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 145.8 Td (enough practices in scientific computing. PLOS Computational Biology.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 134.0 Td (https://doi.org/10.1371/journal.pcbi.1005510) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 120.2 Td ([7] Sandve, Geir Kjetil, Nekrutenko, Anton, Taylor, James, Hovig, Eivind \(2013\). Ten) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 108.4 Td (Simple Rules for Reproducible Computational Research. PLoS Computational Biology.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 96.6 Td (https://doi.org/10.1371/journal.pcbi.1003285) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 82.8 Td ([8] Boettiger, Carl \(2015\). An introduction to Docker for reproducible research. ACM) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 453 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-02  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311963) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 3 of 3) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 776.0 Td (SIGOPS Operating Systems Review. https://doi.org/10.1145/2723872.2723882) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Title (Multi-Architecture ELF ABI and Kernel Boundary Matrix for 67 Asuswrt-Merlin and KoolCenter Router Models) /Author (Yeo, Dohwan) /Subject (TR-2026-02 DOI 10.5281/zenodo.25311963) /Creator (MerlinV2Ray Academic Publisher v1.0.2) /CreationDate (D:20261216000000Z) >>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000130 00000 n 
+0000000227 00000 n 
+0000000329 00000 n 
+0000000434 00000 n 
+0000000529 00000 n 
+0000000685 00000 n 
+0000007045 00000 n 
+0000007202 00000 n 
+0000014229 00000 n 
+0000014387 00000 n 
+0000014891 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R /Info 13 0 R >>
+startxref
+15182
+%%EOF

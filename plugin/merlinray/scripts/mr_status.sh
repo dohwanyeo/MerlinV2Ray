@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray live dual-process status & DNS/outbound connectivity probe
+# MerlinV2Ray live dual-process status, schema/loaded-hash sync & connectivity probe
 
 . /koolshare/scripts/mr_base.sh
 
@@ -11,8 +11,16 @@ probe_status() {
 		xray_ver=$("$MR_XRAY_BIN" version 2>/dev/null | awk 'NR==1 {print $2}')
 	fi
 
+	schema_ok="false"
+	mr_verify_xray_schema "$MR_XRAY_JSON" && schema_ok="true"
+
+	disk_hash=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null || true)
+	loaded_hash=$(mr_get mr_loaded_cfg_hash)
+	cfg_synced="false"
+	[ -n "$disk_hash" ] && [ "$disk_hash" = "$loaded_hash" ] && cfg_synced="true"
+
 	both_up="false"
-	if [ -n "$xray_pid" ] && [ -n "$cdns_pid" ]; then
+	if mr_check_runtime_health; then
 		both_up="true"
 	fi
 
@@ -35,8 +43,8 @@ probe_status() {
 		[ "$both_up" = "true" ] && intl_ok="running"
 	fi
 
-	status_json=$(printf '{"running":%s,"degraded":%s,"xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
-		"$both_up" "$degraded" \
+	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
+		"$both_up" "$degraded" "$schema_ok" "$cfg_synced" \
 		"$xray_pid" "$cdns_pid" "$xray_ver" "$cn_ok" "$intl_ok" \
 		"$(mr_get mr_active_name)" "$(mr_get mr_mode)")
 

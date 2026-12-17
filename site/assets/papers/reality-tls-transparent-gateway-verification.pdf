@@ -1,0 +1,165 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [ 7 0 R 9 0 R ] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 6135 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-04  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311968) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 1 of 2) Tj ET
+0.06 0.38 0.58 rg BT /F2 8 Tf 52 776.0 Td (MERLINV2RAY SYSTEMS TECHNICAL REPORT  |  TR-2026-04  |  VERSION 1.0.2) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 763.0 Td (VLESS-XTLS-Reality Client Fingerprinting and Automated) Tj ET
+0.05 0.08 0.13 rg BT /F2 15 Tf 52 743.0 Td (Five-Gate Verification for Transparent Gateways) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 721.0 Td (Zero-Dependency POSIX Subscription Parsing, uTLS Handshake Parameters, and CI) Tj ET
+0.28 0.33 0.40 rg BT /F3 10 Tf 52 707.0 Td (Emulation Without Physical Router Hardware) Tj ET
+0.15 0.18 0.23 rg BT /F2 9 Tf 52 689.0 Td (Author: Yeo, Dohwan \(MerlinV2Ray Project\)   |   Published: 2026-12-16   |   License: CC BY 4.0) Tj ET
+0.06 0.35 0.52 rg BT /F4 8 Tf 52 675.5 Td (DOI: 10.5281/zenodo.25311968   |   URL: https://doi.org/10.5281/zenodo.25311968) Tj ET
+0.25 0.30 0.37 rg BT /F4 8 Tf 52 663.0 Td (Canonical HTML: https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 644.5 m 543 644.5 l S
+0.06 0.38 0.58 rg BT /F2 10 Tf 52 634.5 Td (ABSTRACT) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 620.5 Td (Modern active probing and passive TLS fingerprinting distinguish naive proxy handshakes) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 607.3 Td (from standard browser traffic by inspecting ClientHello cipher suites, extension) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 594.1 Td (ordering, and ALPN negotiation \(Frolov & Wustrow, 2019\). While Xray-core implements) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 580.9 Td (VLESS-XTLS-Reality with uTLS browser mimicry, consumer router plugins often fail to) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 567.7 Td (parse Reality URI parameters \(pbk, sid, spx, fp, flow\) cleanly in minimal BusyBox) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 554.5 Td (environments or ship hidden telemetry and commercial ad injections inside router admin) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 541.3 Td (panels. This report details MerlinV2Ray's zero-dependency POSIX awk multi-protocol) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 528.1 Td (parser \(supporting VLESS Reality/TLS, VMess WS/gRPC/TLS, and Shadowsocks Base64) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 514.9 Td (subscriptions\) and evaluates a five-gate pre-release CI pipeline combining static) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 501.7 Td (contract checks, QEMU cross-architecture execution, BusyBox ash fault injection, and) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 488.5 Td (structural DOM/telemetry audits.) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 471.3 Td (Keywords: TLS 1.3, VLESS Reality, uTLS Fingerprinting, QEMU User-Mode, Reproducible CI) Tj ET
+0.28 0.33 0.40 rg BT /F3 8 Tf 52 458.8 Td (Gates, Zero Telemetry, POSIX Awk Parser) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 440.3 m 543 440.3 l S
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 428.3 Td (1. Zero-Dependency POSIX Awk Multi-Protocol URI Translation) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 411.8 Td (Router userlands strip Python, Perl, Node.js, and jq to conserve flash, offering only) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 398.2 Td (BusyBox ash, sed, and awk. MerlinV2Ray implements a self-contained RFC 3986) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 384.6 Td (percent-decoder, URL-safe Base64 normalizer, and JSON string escaper in POSIX awk) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 371.0 Td (inside mr_sub.sh. It translates vless:// URIs \(mapping security=reality, pbk, sid, spx,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 357.4 Td (fp=chrome, flow=xtls-rprx-vision, and transport settings for tcp, ws, grpc,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 343.8 Td (xhttp/splithttp, and httpupgrade\), Base64-encoded vmess:// JSON objects, and both) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 330.2 Td (SIP002 and legacy Base64 ss:// URIs into tab-separated records \(nodes.tsv\).) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 312.6 Td (Every candidate configuration generated from nodes.tsv must pass xray run -test -c and) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 299.0 Td (mr_verify_xray_schema before replacing the active xray.json, ensuring malformed) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 285.4 Td (subscription entries or truncated Reality public keys cannot corrupt a working gateway.) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 264.8 Td (2. Five-Gate Software Verification Without Physical Router Testbeds) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 248.3 Td (Testing router firmware plugins solely by manual inspection risks shipping subtle) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 234.7 Td (regressions across CPU architectures or upgrade paths. By combining reproducible) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 221.1 Td (container environments \(Boettiger, 2015; Lamb & Zacchiroli, 2022\) with QEMU user-mode) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 207.5 Td (syscall translation, MerlinV2Ray executes five deterministic verification gates on) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 193.9 Td (every push and tagged release \(summarized in Table 1\).) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 176.3 Td (Crucially, Gate 5 also enforces zero remote telemetry inside Module_merlinray.asp:) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 162.7 Td (every <script> block is scanned to guarantee zero external http:// or https:// calls,) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 149.1 Td (eliminating the remote Gist ad-injection vector prevalent in legacy router proxy) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 135.5 Td (packages.) Tj ET
+0.05 0.08 0.13 rg BT /F2 11 Tf 52 114.9 Td (3. Verification Scope and Non-Claims) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 98.4 Td (What is verified: Deterministic parsing of VLESS-Reality, VMess-WS-TLS, and Shadowsocks) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 84.8 Td (URIs validated by real ARM/AArch64 Xray binaries; live loopback UDP-to-TCP DNS) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6565 >>
+stream
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 806 Td (TR-2026-04  |  MerlinV2Ray Technical Report  |  DOI: 10.5281/zenodo.25311968) Tj ET
+0.85 0.88 0.91 RG 0.5 w 52 800 m 543 800 l S
+0.85 0.88 0.91 RG 0.5 w 52 46 m 543 46 l S
+0.42 0.47 0.54 rg BT /F1 7.5 Tf 52 34 Td (Yeo, Dohwan \(2026\). MerlinV2Ray Project. CC BY 4.0. Page 2 of 2) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 776.0 Td (forwarding; historical v1.0.0 and v1.0.1 migration safety; and zero external JavaScript) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 762.4 Td (network requests in the router admin panel.) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 744.8 Td (What is not claimed: Client-side uTLS fingerprint mimicry reduces passive ClientHello) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 731.2 Td (distinguishability \(Frolov & Wustrow, 2019\) but does not guarantee immunity against) Tj ET
+0.11 0.14 0.19 rg BT /F1 9 Tf 52 717.6 Td (volumetric traffic-analysis classifiers or IP-level endpoint blocking.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 693.0 m 543 693.0 l S
+0.06 0.38 0.58 rg BT /F2 9 Tf 52 685.0 Td (Table 1. Five-Gate Pre-Release CI Verification Architecture for MerlinV2Ray v1.0.2) Tj ET
+0.08 0.11 0.16 rg BT /F4 7 Tf 52 671.0 Td (Gate | Execution Layer | Target Artifacts | Hard Failure Condition) Tj ET
+0.55 0.60 0.67 rg BT /F4 7 Tf 52 660.2 Td (--------------------------------------------------------------------------------------------) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 650.7 Td (Gate 1 | Python Static + Tarball Inspector | 7 .tar.gz archives, install.sh, .valid | CRLF) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 640.1 Td (bytes, size >=10 MiB, bad .valid tag, missing sentinel) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 629.5 Td (Gate 2 | AST / Token Symmetry Checker | mr_config.sh, install.sh, uninstall.sh | Asymmetric) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 618.9 Td (NAT/ipset/cron hooks, killall, /koolshare/bin touch) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 608.3 Td (Gate 3 | QEMU User-Static + Python DNS | Packaged ARM & AArch64 xray + chinadns-ng | ABI) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 597.7 Td (mismatch, Go kernel mismatch, failed 7913->7914 DNS query) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 587.1 Td (Gate 4 | Linux unshare + BusyBox ash | Real v1.0.0/v1.0.1 tarballs -> v1.0.2 | Any of 11 fault) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 576.5 Td (injections or migrations leaving bad state) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 565.9 Td (Gate 5 | DOM / XML / Hygiene Auditor | Module_merlinray.asp, SVGs, docs, site | External JS) Tj ET
+0.16 0.20 0.26 rg BT /F4 7 Tf 52 555.3 Td (URLs, secrets, malformed SVG, forbidden punctuation) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 534.7 m 543 534.7 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 526.7 Td (DEFINED TERMS AND ENTITY GROUNDING) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 511.7 Td (MR-TERM-UTLS-REALITY: uTLS Browser-Mimicked VLESS-Reality Outbound \(Wikidata: Q206494 / Transport Layer Security\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 498.7 Td (A TLS 1.3 transport configuration using Chrome uTLS ClientHello fingerprinting,) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 486.5 Td (Curve25519 public-key authentication \(pbk/sid\), and xtls-rprx-vision flow control) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 474.3 Td (without exposing a static server certificate.) Tj ET
+0.11 0.14 0.19 rg BT /F2 9 Tf 52 459.1 Td (MR-TERM-QEMU-GATE: Cross-Architecture QEMU User-Mode Binary & Loopback Gate \(Wikidata: Q624699 / QEMU\)) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 446.1 Td (Pre-release CI verification executing packaged ARMv7 and AArch64 ELF binaries via) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 433.9 Td (qemu-arm-static and qemu-aarch64-static across real Xray protocol tests and live) Tj ET
+0.20 0.24 0.30 rg BT /F1 8 Tf 52 421.7 Td (UDP-to-TCP DNS queries.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 52 400.5 m 543 400.5 l S
+0.05 0.08 0.13 rg BT /F2 10 Tf 52 390.5 Td (REFERENCES \(VERIFIED DOIS\)) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 375.5 Td ([1] Frolov, Sergey, Wustrow, Eric \(2019\). The use of TLS in Censorship Circumvention.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 363.7 Td (Proceedings 2019 Network and Distributed System Security Symposium.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 351.9 Td (https://doi.org/10.14722/ndss.2019.23511) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 338.1 Td ([2] Rescorla, E. \(2018\). The Transport Layer Security \(TLS\) Protocol Version 1.3. RFC) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 326.3 Td (Editor. https://doi.org/10.17487/RFC8446) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 312.5 Td ([3] Srisuresh, P., Egevang, K. \(2001\). Traditional IP Network Address Translator) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 300.7 Td (\(Traditional NAT\). RFC Editor. https://doi.org/10.17487/RFC3022) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 286.9 Td ([4] Leech, M., Ganis, M., Lee, Y., Kuris, R. et al. \(1996\). SOCKS Protocol Version 5. RFC) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 275.1 Td (Editor. https://doi.org/10.17487/RFC1928) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 261.3 Td ([5] Dickinson, J., Dickinson, S., Bellis, R., Mankin, A. et al. \(2016\). DNS Transport over) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 249.5 Td (TCP - Implementation Requirements. RFC Editor. https://doi.org/10.17487/RFC7766) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 235.7 Td ([6] Lu, Shuaibing, Pang, Jianmin, Pan, Yaomin, Tan, Jie et al. \(2015\). A MPI-Friendly) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 223.9 Td (Efficient Static Binary Translator Based on QEMU. 2015 International Conference on) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 212.1 Td (Computer Science and Mechanical Automation \(CSMA\). https://doi.org/10.1109/csma.2015.14) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 198.3 Td ([7] Boettiger, Carl \(2015\). An introduction to Docker for reproducible research. ACM) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 186.5 Td (SIGOPS Operating Systems Review. https://doi.org/10.1145/2723872.2723882) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 172.7 Td ([8] Lamb, Chris, Zacchiroli, Stefano \(2022\). Reproducible Builds: Increasing the Integrity) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 160.9 Td (of Software Supply Chains. IEEE Software. https://doi.org/10.1109/MS.2021.3073045) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 147.1 Td ([9] Wilkinson, Mark D., Dumontier, Michel, Aalbersberg, IJsbrand Jan, Appleton, Gabrielle) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 135.3 Td (et al. \(2016\). The FAIR Guiding Principles for scientific data management and stewardship.) Tj ET
+0.15 0.19 0.25 rg BT /F1 8 Tf 52 123.5 Td (Scientific Data. https://doi.org/10.1038/sdata.2016.18) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Title (VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways) /Author (Yeo, Dohwan) /Subject (TR-2026-04 DOI 10.5281/zenodo.25311968) /Creator (MerlinV2Ray Academic Publisher v1.0.2) /CreationDate (D:20261216000000Z) >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000123 00000 n 
+0000000220 00000 n 
+0000000322 00000 n 
+0000000427 00000 n 
+0000000522 00000 n 
+0000000678 00000 n 
+0000006864 00000 n 
+0000007021 00000 n 
+0000013638 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 11 0 R >>
+startxref
+13927
+%%EOF

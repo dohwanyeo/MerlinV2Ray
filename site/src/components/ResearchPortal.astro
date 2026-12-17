@@ -1,0 +1,303 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Wrapper from "@/components/fundations/containers/Wrapper.astro";
+import Text from "@/components/fundations/elements/Text.astro";
+import SectionTitle from "@/components/global/SectionTitle.astro";
+import { COPY } from "@/data/copy";
+import {
+  RESEARCH_REPORTS,
+  ACADEMIC_REFERENCES,
+  getWikidataEntity,
+} from "@/data/research";
+
+interface Props {
+  lang: "zh" | "en";
+  pathSuffix?: string;
+  noindex?: boolean;
+}
+
+const { lang, pathSuffix = "", noindex = false } = Astro.props;
+const t = COPY[lang];
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
+const siteOrigin = isPages ? "https://dohwanyeo.github.io" : "https://merlinv2ray.com";
+const basePath = isPages ? "/MerlinV2Ray" : "";
+const langPrefix = lang === "zh" ? `${basePath}` : `${basePath}/en`;
+const canonicalUrl = `${siteOrigin}${langPrefix}/${pathSuffix}`;
+
+const jsonLdBlocks = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${canonicalUrl}#collection`,
+    name: t.researchMetaTitle,
+    description: t.researchMetaDesc,
+    url: canonicalUrl,
+    inLanguage: lang === "zh" ? "zh-CN" : "en",
+    isPartOf: {
+      "@type": "WebSite",
+      name: "MerlinV2Ray",
+      url: `${siteOrigin}${basePath}/`,
+    },
+    hasPart: RESEARCH_REPORTS.map((r) => ({
+      "@type": "ScholarlyArticle",
+      headline: lang === "zh" ? r.titleZh : r.titleEn,
+      identifier: `https://doi.org/${r.doi}`,
+      sameAs: r.doiUrl,
+      url: `${siteOrigin}${langPrefix}/research/${r.slug}/`,
+      datePublished: r.datePublished,
+      author: {
+        "@type": "Person",
+        name: "Yeo, Dohwan",
+      },
+    })),
+  },
+];
+---
+<BaseLayout
+  lang={lang}
+  title={t.researchMetaTitle}
+  description={t.researchMetaDesc}
+  pathSuffix={pathSuffix}
+  noindex={noindex}
+  jsonLdBlocks={jsonLdBlocks}
+>
+  <!-- Academic Archive Hero -->
+  <section class="border-b border-muted pt-14 pb-16 lg:pt-20 lg:pb-20">
+    <Wrapper>
+      <p class="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
+        {lang === "zh"
+          ? "MERLINV2RAY SYSTEMS RESEARCH ARCHIVE · ZENODO DOI INDEXED · CC BY 4.0"
+          : "MERLINV2RAY SYSTEMS RESEARCH ARCHIVE · ZENODO DOI INDEXED · CC BY 4.0"}
+      </p>
+      <Text tag="h1" variant="display2XL" class="mt-4 max-w-5xl text-foreground">
+        {lang === "zh"
+          ? "嵌入式 Linux 网关透明代理、跨代内核 ABI 与闪存事务验证技术报告集"
+          : "Systems Technical Reports on Embedded Linux Gateway DNS Tunnels, Kernel ABIs, and Flash Recovery"}
+      </Text>
+      <p class="mt-5 max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+        {lang === "zh"
+          ? "本学术归档收录 MerlinV2Ray v1.0.2 核心系统架构的 4 篇正式技术报告（TR-2026-01 至 TR-2026-04）。每篇报告均在 Zenodo 独立签发永久 DOI，附原字节可校验 PDF、明确实测边界与非主张声明，并锚定 20 篇经接口核验的 IETF RFC 与计算机系统权威文献。"
+          : "This archive publishes four formal technical notes (TR-2026-01 through TR-2026-04) specifying the engineering invariants of MerlinV2Ray v1.0.2. Every report carries a permanent Zenodo DOI, an MD5-verified PDF, explicit verification non-claims, Wikidata terminology grounding, and 20 API-verified RFC and peer-reviewed systems citations."}
+      </p>
+
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <a
+          href="#reports"
+          class="rounded-lg bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+        >
+          {lang === "zh" ? "浏览 4 篇 DOI 技术报告" : "Browse 4 DOI Technical Reports"}
+        </a>
+        <a
+          href={lang === "zh" ? "https://merlinv2ray.com/#models" : "https://merlinv2ray.com/en/#models"}
+          target="_blank"
+          rel="noopener"
+          class="rounded-lg border border-foreground bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-foreground hover:text-background"
+        >
+          {lang === "zh" ? "前往 67 机型在线查包器 (merlinv2ray.com)" : "67-Model Router Matcher (merlinv2ray.com)"}
+        </a>
+        <a
+          href="https://github.com/dohwanyeo/MerlinV2Ray/blob/main/CITATION.cff"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="rounded-lg border border-muted bg-background px-4 py-2.5 font-mono text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+        >
+          CITATION.cff
+        </a>
+      </div>
+
+      <dl class="mt-12 grid grid-cols-2 gap-6 border-t border-muted pt-8 sm:grid-cols-4">
+        <div>
+          <dt class="text-xs font-medium text-muted-foreground">
+            {lang === "zh" ? "已签发 Zenodo 报告 DOI" : "Minted Zenodo Report DOIs"}
+          </dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">4</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium text-muted-foreground">
+            {lang === "zh" ? "已核验外部权威文献 DOI" : "Verified External Citations"}
+          </dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">20</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium text-muted-foreground">
+            {lang === "zh" ? "Wikidata 锚定系统术语" : "Wikidata-Grounded Terms"}
+          </dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">8</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium text-muted-foreground">
+            {lang === "zh" ? "自动化复现门禁与机型" : "CI Gates & Router Entries"}
+          </dt>
+          <dd class="mt-1 font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">5 / 67</dd>
+        </div>
+      </dl>
+    </Wrapper>
+  </section>
+
+  <!-- 01 / 4 Technical Reports Grid -->
+  <section id="reports" class="border-b border-muted py-20">
+    <Wrapper>
+      <SectionTitle
+        eyebrow={lang === "zh" ? "01 / 正式技术报告目录 (ZENODO TECHNICAL NOTES)" : "01 / TECHNICAL REPORTS CATALOG (ZENODO TECHNICAL NOTES)"}
+        title={lang === "zh" ? "四篇带永久 DOI 与可复核 PDF 的系统工程报告。" : "Four citable technical reports with permanent DOIs and verifiable PDFs."}
+      />
+
+      <div class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {RESEARCH_REPORTS.map((r) => {
+          const reportHref = `${langPrefix}/research/${r.slug}/`;
+          const pdfHref = `${langPrefix}/research/${r.slug}/paper.pdf`;
+          return (
+            <article class="flex min-w-0 flex-col justify-between rounded-xl border-2 border-foreground bg-surface p-6">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="rounded-md bg-foreground px-2.5 py-1 font-mono text-xs font-bold text-background">
+                    {r.reportNumber}
+                  </span>
+                  <a
+                    href={r.doiUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-mono text-xs font-semibold text-accent underline underline-offset-4"
+                    style="overflow-wrap:anywhere"
+                  >
+                    DOI: {r.doi}
+                  </a>
+                </div>
+
+                <h2 class="mt-4 text-xl font-semibold leading-snug tracking-tight text-foreground">
+                  <a href={reportHref} class="hover:underline">
+                    {lang === "zh" ? r.titleZh : r.titleEn}
+                  </a>
+                </h2>
+                {lang === "zh" && (
+                  <p class="mt-1 font-mono text-xs text-muted-foreground">{r.titleEn}</p>
+                )}
+
+                <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  {lang === "zh" ? r.abstractZh : r.abstractEn}
+                </p>
+
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                  {r.keywords.slice(0, 5).map((kw) => (
+                    <span class="rounded-md border border-muted bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-muted pt-4 text-xs font-semibold">
+                <div class="flex flex-wrap items-center gap-4">
+                  <a href={reportHref} class="text-foreground underline underline-offset-4 hover:text-accent">
+                    {lang === "zh" ? "阅读全文与图表" : "Read Full HTML"}
+                  </a>
+                  <a href={pdfHref} target="_blank" rel="noopener" class="font-mono text-accent underline underline-offset-4">
+                    paper.pdf
+                  </a>
+                  <a href={r.zenodoUrl} target="_blank" rel="noopener noreferrer" class="font-mono text-muted-foreground hover:text-foreground">
+                    Zenodo #{r.zenodoRecordId}
+                  </a>
+                </div>
+                <span class="font-mono text-[11px] text-muted-foreground">
+                  Yeo, Dohwan · {r.datePublished}
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </Wrapper>
+  </section>
+
+  <!-- 02 / Defined Terms & Wikidata Entity Grounding Matrix -->
+  <section id="terminology" class="border-b border-muted py-20">
+    <Wrapper>
+      <SectionTitle
+        eyebrow={lang === "zh" ? "02 / 系统术语定义与 WIKIDATA 实体锚定" : "02 / DEFINED TERMS & WIKIDATA ENTITY GROUNDING"}
+        title={lang === "zh" ? "面向语义检索与 AI 引用的八项规范化工程术语。" : "Eight machine-readable engineering constructs grounded to Wikidata."}
+      />
+
+      <div class="mt-8 max-w-full overflow-x-auto rounded-xl border border-muted bg-surface">
+        <table class="w-full min-w-[540px] border-collapse text-left text-sm">
+          <thead class="border-b border-muted bg-background font-mono text-xs uppercase text-muted-foreground">
+            <tr>
+              <th class="px-4 py-3.5">{lang === "zh" ? "术语编码与名称" : "Term Code & Construct"}</th>
+              <th class="px-4 py-3.5">{lang === "zh" ? "所属报告" : "Report"}</th>
+              <th class="px-4 py-3.5">Wikidata</th>
+              <th class="px-4 py-3.5">{lang === "zh" ? "形式化定义摘要" : "Formal Definition"}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-muted">
+            {RESEARCH_REPORTS.flatMap((r) =>
+              r.definedTerms.map((dt) => {
+                const ent = getWikidataEntity(dt.wikidataQid);
+                return (
+                  <tr class="align-top">
+                    <td class="px-4 py-3.5">
+                      <div class="font-mono text-xs font-bold text-foreground">{dt.termCode}</div>
+                      <div class="mt-0.5 font-semibold text-foreground">
+                        {lang === "zh" ? dt.nameZh : dt.nameEn}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 font-mono text-xs whitespace-nowrap">
+                      <a href={`${langPrefix}/research/${r.slug}/#${dt.termCode.toLowerCase()}`} class="text-accent underline underline-offset-4">
+                        {r.reportNumber}
+                      </a>
+                    </td>
+                    <td class="px-4 py-3.5 font-mono text-xs whitespace-nowrap">
+                      {ent && (
+                        <a href={ent.sameAs} target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-4">
+                          {ent.qid} ({ent.labelEn})
+                        </a>
+                      )}
+                    </td>
+                    <td class="px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
+                      {lang === "zh" ? dt.descriptionZh : dt.descriptionEn}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Wrapper>
+  </section>
+
+  <!-- 03 / Master Verified Bibliography (20 DOIs) -->
+  <section id="bibliography" class="py-20">
+    <Wrapper>
+      <SectionTitle
+        eyebrow={lang === "zh" ? "03 / 经接口逐条核验的参考文献总表 (20 篇)" : "03 / VERIFIED EXTERNAL BIBLIOGRAPHY (20 DOIS)"}
+        title={lang === "zh" ? "IETF RFC 标准与同行评审系统文献引用图谱。" : "IETF RFC standards and peer-reviewed systems literature cited across reports."}
+      />
+      <p class="mt-4 max-w-3xl text-sm text-muted-foreground">
+        {lang === "zh"
+          ? "下列全部 20 条外部文献 DOI 均通过 doi.org Handle 接口与 Crossref 元数据核验（responseCode = 1），并已同步写入 Zenodo 记录的 cites 关联边。"
+          : "All 20 external DOIs below are verified against the doi.org Handle API and Crossref metadata (responseCode = 1) and registered as outgoing cites edges in Zenodo."}
+      </p>
+
+      <ol class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {ACADEMIC_REFERENCES.map((ref, idx) => (
+          <li class="min-w-0 rounded-xl border border-muted bg-surface p-5 text-xs leading-relaxed">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono font-bold text-foreground">[{idx + 1}] {ref.venue} ({ref.year})</span>
+              <a
+                href={ref.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-mono font-semibold text-accent underline underline-offset-4"
+                style="overflow-wrap:anywhere"
+              >
+                https://doi.org/{ref.doi}
+              </a>
+            </div>
+            <p class="mt-2 font-semibold text-foreground">{ref.title}</p>
+            <p class="mt-1 text-muted-foreground">{ref.authors.join(", ")}</p>
+            <p class="mt-1.5 font-mono text-[11px] text-muted-foreground">{ref.note}</p>
+          </li>
+        ))}
+      </ol>
+    </Wrapper>
+  </section>
+</BaseLayout>
