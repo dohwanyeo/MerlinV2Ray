@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Go 1.23 (for Linux 2.6.36 arm target; modern targets auto-select Go 1.27 via GOTOOLCHAIN=auto)
+      - name: Setup Go 1.23.6 (for Linux 2.6.36 arm target; modern targets select Go toolchain from go.mod)
         uses: actions/setup-go@v5
         with:
-          go-version: "1.23.x"
+          go-version: "1.23.6"
 
       - name: Install BusyBox, QEMU user-static, binutils & UPX
         run: |
@@ -51,16 +51,29 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Publish immutable GitHub Release on version tag
+      - name: Publish GitHub Release on version tag (workflow refuses tag overwrite)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists; published releases are immutable (bump version instead of clobbering)." >&2
+            echo "Release ${TAG} already exists; workflow refuses to overwrite an existing release tag (bump version instead)." >&2
             exit 1
           fi
+          python3 - <<'PY'
+          import json, sys
+          from pathlib import Path
+          built = json.loads(Path("dist/version.json").read_text("utf-8"))
+          tracked = json.loads(Path("data/release_manifest.json").read_text("utf-8"))
+          if built.get("version") != tracked.get("version"):
+              sys.exit(f"Version mismatch: dist={built.get('version')} vs manifest={tracked.get('version')}")
+          for plat, bpkg in built["packages"].items():
+              tpkg = tracked["packages"].get(plat, {})
+              if bpkg["sha256"] != tpkg.get("sha256") or bpkg["bytes"] != tpkg.get("bytes"):
+                  sys.exit(f"Manifest drift on {plat}: built {bpkg['bytes']}/{bpkg['sha256']} != tracked {tpkg.get('bytes')}/{tpkg.get('sha256')}")
+          print("Verified 7/7 built tarballs match tracked data/release_manifest.json byte-for-byte.")
+          PY
           gh release create "${TAG}" dist/* \
             --title "MerlinV2Ray ${TAG}: 7-Platform Clean V2Ray & Xray Router Plugin" \
             --notes-file RELEASE_NOTES.md

@@ -510,7 +510,7 @@ const jsonLdBlocks = isPages
                 <tr>
                   <td class="px-4 py-3.5 font-semibold text-foreground">{lang === "zh" ? "保留节点回退指定旧版" : "Config-Preserving Rollback"}</td>
                   <td class="px-4 py-3.5 font-mono text-xs text-foreground">curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --rollback 1.0.1</td>
-                  <td class="px-4 py-3.5 text-muted-foreground">{lang === "zh" ? "拉取历史不可变包替换核心二进制，原有订阅配置不丢" : "Restores immutable historical binaries while keeping nodes"}</td>
+                  <td class="px-4 py-3.5 text-muted-foreground">{lang === "zh" ? "拉取指定历史版本包替换核心二进制，原有订阅配置不丢" : "Restores version-pinned historical binaries while keeping nodes"}</td>
                 </tr>
               </tbody>
             </table>

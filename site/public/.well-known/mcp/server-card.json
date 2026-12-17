@@ -3,10 +3,10 @@
   "protocolVersion": "2025-06-18",
   "serverInfo": {
     "name": "merlinv2ray-lookup",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "title": "MerlinV2Ray Router & Package Lookup"
   },
-  "description": "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.3 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
+  "description": "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.4 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
   "documentationUrl": "https://merlinv2ray.com/ai/",
   "transport": {
     "type": "streamable-http",
@@ -43,8 +43,8 @@
     },
     {
       "name": "merlinv2ray_package_manifest",
-      "title": "Get v1.0.3 Offline Package Manifest",
-      "description": "Retrieve exact v1.0.3 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+      "title": "Get v1.0.4 Offline Package Manifest",
+      "description": "Retrieve exact v1.0.4 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.3"
+[ -z "$PLVER" ] && PLVER="1.0.4"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -300,8 +300,20 @@ udp_port_listening() {
 	return 1
 }
 
+RESTORE_DNS_PROBE_UNVERIFIED="0"
+
+run_cmd_short_timeout() {
+	if type timeout >/dev/null 2>&1 && timeout 1 true >/dev/null 2>&1; then
+		timeout 3 "$@"
+		return $?
+	fi
+	"$@"
+}
+
 probe_restored_dns_7913() {
+	RESTORE_DNS_PROBE_UNVERIFIED="0"
 	if type python3 >/dev/null 2>&1; then
+		py_rc=0
 		python3 -c '
 import os, socket, struct, sys
 def q(name):
@@ -319,15 +331,64 @@ def q(name):
     finally:
         s.close()
 sys.exit(0 if any(q(n) for n in ("www.google.com", "inside00.example.test", "www.qq.com")) else 1)
-' >/dev/null 2>&1
-		return $?
+' >/dev/null 2>&1 || py_rc=$?
+		return "$py_rc"
 	fi
-	if type nslookup >/dev/null 2>&1; then
-		nslookup www.qq.com 127.0.0.1 >/dev/null 2>&1 && return 0
-		nslookup www.google.com 127.0.0.1 >/dev/null 2>&1 && return 0
+	if type dig >/dev/null 2>&1; then
+		for qdom in www.qq.com inside00.example.test www.google.com; do
+			dig_ans=$(run_cmd_short_timeout dig +time=2 +tries=1 +short -p 7913 @127.0.0.1 "$qdom" A 2>/dev/null || true)
+			if printf '%s\n' "$dig_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+				return 0
+			fi
+		done
 		return 1
 	fi
-	return 0
+	if type nslookup >/dev/null 2>&1; then
+		if nslookup --help 2>&1 | grep -qi 'busybox'; then
+			has_type_flag="0"
+			nslookup --help 2>&1 | grep -Fq -- '-type=' && has_type_flag="1"
+			for qdom in www.qq.com inside00.example.test www.google.com; do
+				ns_rc=0
+				if [ "$has_type_flag" = "1" ]; then
+					ns_out=$(run_cmd_short_timeout nslookup -type=a "$qdom" 127.0.0.1:7913 2>&1) || ns_rc=$?
+				else
+					ns_out=$(run_cmd_short_timeout nslookup "$qdom" 127.0.0.1:7913 2>&1) || ns_rc=$?
+				fi
+				if [ "$ns_rc" -eq 0 ] && printf '%s\n' "$ns_out" | grep -Fq '127.0.0.1:7913'; then
+					return 0
+				fi
+			done
+			return 1
+		fi
+		first_rc=0
+		first_try=$(run_cmd_short_timeout nslookup -port=7913 -timeout=2 -retry=1 www.qq.com 127.0.0.1 2>&1) || first_rc=$?
+		if printf '%s\n' "$first_try" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
+			RESTORE_DNS_PROBE_UNVERIFIED="1"
+			return 1
+		fi
+		if [ "$first_rc" -eq 0 ] && printf '%s\n' "$first_try" | grep -Eq '127\.0\.0\.1[#:]7913'; then
+			return 0
+		fi
+		for qdom in inside00.example.test www.google.com; do
+			ns_rc=0
+			ns_out=$(run_cmd_short_timeout nslookup -port=7913 -timeout=2 -retry=1 "$qdom" 127.0.0.1 2>&1) || ns_rc=$?
+			if [ "$ns_rc" -eq 0 ] && printf '%s\n' "$ns_out" | grep -Eq '127\.0\.0\.1[#:]7913'; then
+				return 0
+			fi
+		done
+		return 1
+	fi
+	RESTORE_DNS_PROBE_UNVERIFIED="1"
+	return 1
+}
+
+restored_script_is_unsafe_legacy() {
+	[ "${PREV_VER:-}" = "1.0.0" ] && return 0
+	[ -f /koolshare/scripts/mr_config.sh ] || return 0
+	ka_word="kill""all"
+	grep -Eq "(^|[ 	;&|])${ka_word}[ 	]" /koolshare/scripts/mr_config.sh 2>/dev/null && return 0
+	grep -Fq 'socks5://' /koolshare/scripts/mr_config.sh 2>/dev/null && return 0
+	return 1
 }
 
 verify_restored_service() {
@@ -456,13 +517,22 @@ rollback_and_fail() {
 			dbus set softcenter_module_merlinray_version="$PREV_VER"
 		fi
 		if [ "$WAS_ENABLED" = "1" ] && [ -x /koolshare/scripts/mr_config.sh ]; then
-			dbus set mr_enable="1"
-			if /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null 2>&1 && verify_restored_service; then
-				dbus remove mr_rollback_reason >/dev/null 2>&1 || true
-				echo_date "已核验回滚后的 v${PREV_VER:-unknown} 进程、监听端口与本地 DNS 解析均正常。"
-			else
-				echo_date "回滚后的旧版 v${PREV_VER:-unknown} DNS 服务或监听未就绪，正在撤销透明代理与 DNS 接管以保护局域网直连..."
+			if restored_script_is_unsafe_legacy; then
+				echo_date "检测到上一版 v${PREV_VER:-unknown} 启动脚本含旧版全局停进程或 socks5 参数，跳过旧脚本启动以保护同机共存进程与直连网络..."
 				revoke_unhealthy_rollback_takeover "legacy_dns_unhealthy:${PREV_VER:-unknown}"
+			else
+				dbus set mr_enable="1"
+				RESTORE_DNS_PROBE_UNVERIFIED="0"
+				if /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null 2>&1 && verify_restored_service; then
+					dbus remove mr_rollback_reason >/dev/null 2>&1 || true
+					echo_date "已核验回滚后的 v${PREV_VER:-unknown} 进程、监听端口与本地 7913 DNS 解析均正常。"
+				elif [ "$RESTORE_DNS_PROBE_UNVERIFIED" = "1" ]; then
+					echo_date "当前环境缺少 7913 端口探测工具，无法确认旧版 v${PREV_VER:-unknown} DNS 服务状态，已安全撤销接管以保护直连..."
+					revoke_unhealthy_rollback_takeover "unverified_dns_7913:${PREV_VER:-unknown}"
+				else
+					echo_date "回滚后的旧版 v${PREV_VER:-unknown} DNS 服务或监听未就绪，正在撤销透明代理与 DNS 接管以保护局域网直连..."
+					revoke_unhealthy_rollback_takeover "legacy_dns_unhealthy:${PREV_VER:-unknown}"
+				fi
 			fi
 		fi
 	elif [ "$HAD_PREV_INSTALL" = "0" ]; then

@@ -8,15 +8,15 @@
 
 ## 现场 SSH 终端核验与处置速查表
 
-| 离线包文件 | 适用架构与内核 | v1.0.3 精确体积 (字节) | 典型代表路由器 |
+| 离线包文件 | 适用架构与内核 | v1.0.4 精确体积 (字节) | 典型代表路由器 |
 | --- | --- | --- | --- |
-| merlinray_hnd_v8.tar.gz | aarch64 (64 位) · Linux 4.1 / 4.19 | 7.24 MiB (7,589,706 B) | RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98 |
-| merlinray_hnd.tar.gz | armv7l (32 位) · Linux 4.1 / 4.19 | 7.13 MiB (7,480,928 B) | TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U |
-| merlinray_mtk.tar.gz | aarch64 (64 位) · Linux 5.4 | 7.24 MiB (7,589,661 B) | TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 |
-| merlinray_ipq64.tar.gz | aarch64 (64 位) · Linux 5.4 Wi-Fi 7 | 7.24 MiB (7,589,664 B) | TUF-BE6500 |
-| merlinray_ipq32.tar.gz | armv7l (32 位) · Linux 5.4 Wi-Fi 7 | 7.13 MiB (7,480,932 B) | ZenWiFi BD4 |
-| merlinray_qca.tar.gz | armv7l (32 位) · Linux 4.4 | 7.13 MiB (7,480,928 B) | RT-AX89X |
-| merlinray_arm.tar.gz | armv7l (32 位) · Linux 2.6.36 (Go 1.23) | 6.11 MiB (6,411,961 B) | RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000 |
+| merlinray_hnd_v8.tar.gz | aarch64 (64 位) · Linux 4.1 / 4.19 | 7.24 MiB (7,590,044 B) | RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98 |
+| merlinray_hnd.tar.gz | armv7l (32 位) · Linux 4.1 / 4.19 | 7.13 MiB (7,480,214 B) | TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U |
+| merlinray_mtk.tar.gz | aarch64 (64 位) · Linux 5.4 | 7.24 MiB (7,590,037 B) | TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 |
+| merlinray_ipq64.tar.gz | aarch64 (64 位) · Linux 5.4 Wi-Fi 7 | 7.24 MiB (7,590,038 B) | TUF-BE6500 |
+| merlinray_ipq32.tar.gz | armv7l (32 位) · Linux 5.4 Wi-Fi 7 | 7.13 MiB (7,480,218 B) | ZenWiFi BD4 |
+| merlinray_qca.tar.gz | armv7l (32 位) · Linux 4.4 | 7.13 MiB (7,480,215 B) | RT-AX89X |
+| merlinray_arm.tar.gz | armv7l (32 位) · Linux 2.6.36 (Go 1.23) | 6.11 MiB (6,408,121 B) | RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000 |
 
 ## 第一步：在路由器 SSH 用一条命令看清真实用户态位宽
 

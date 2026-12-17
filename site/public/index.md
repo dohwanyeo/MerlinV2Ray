@@ -1,4 +1,4 @@
-# MerlinV2Ray v1.0.3: 给华硕与梅林路由器装一个干净、没广告、不断网的 V2Ray 插件
+# MerlinV2Ray v1.0.4: 给华硕与梅林路由器装一个干净、没广告、不断网的 V2Ray 插件
 
 受够了打开路由器后台全是滚动推广横幅、一升级就把别的插件搞崩、或者节点抽风害全家连国内网页都打不开？MerlinV2Ray 管理界面零广告外联、独立目录共存不冲突、节点异常自动切回宽带直连，单包 6.11 至 7.24 MiB（建议可用 JFFS 不少于 15 MiB）进软件中心直接上传就能用，支持 7 大平台共 67 款华硕与网件改版固件机型。
 
@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## 七大架构离线包总表（国内直连加速，由 version.json 清单生成）
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,589,706 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.13 MiB / 7,480,928 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,589,661 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,589,664 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.13 MiB / 7,480,932 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.13 MiB / 7,480,928 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.11 MiB / 6,411,961 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,590,044 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.13 MiB / 7,480,214 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,590,037 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,590,038 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.13 MiB / 7,480,218 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.13 MiB / 7,480,215 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.11 MiB / 6,408,121 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 校验清单: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## 为什么很多老玩家换成了这套纯净版

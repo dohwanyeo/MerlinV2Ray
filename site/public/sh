@@ -172,11 +172,73 @@ read_pidfile_alive() {
 	printf '%s\n' "$p"
 }
 
+run_short_timeout() {
+	if command -v timeout >/dev/null 2>&1 && timeout 1 true >/dev/null 2>&1; then
+		timeout 3 "$@"
+		return $?
+	fi
+	"$@"
+}
+
+dns_probe_host_port() {
+	dp_host="$1"
+	dp_port="$2"
+	dp_qname="$3"
+	LAST_DNS_PROBE="unverified"
+	if command -v dig >/dev/null 2>&1; then
+		dp_ans=$(run_short_timeout dig +time=2 +tries=1 +short -p "$dp_port" "@${dp_host}" "$dp_qname" A 2>/dev/null || true)
+		if printf '%s\n' "$dp_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+			LAST_DNS_PROBE="1"
+		else
+			LAST_DNS_PROBE="0"
+		fi
+		return 0
+	fi
+	if command -v nslookup >/dev/null 2>&1; then
+		if nslookup --help 2>&1 | grep -qi 'busybox'; then
+			dp_rc=0
+			if nslookup --help 2>&1 | grep -Fq -- '-type='; then
+				dp_out=$(run_short_timeout nslookup -type=a "$dp_qname" "${dp_host}:${dp_port}" 2>&1) || dp_rc=$?
+			else
+				dp_out=$(run_short_timeout nslookup "$dp_qname" "${dp_host}:${dp_port}" 2>&1) || dp_rc=$?
+			fi
+			if [ "$dp_rc" -eq 0 ]; then
+				if [ "$dp_port" = "53" ] || printf '%s\n' "$dp_out" | grep -Fq "${dp_host}:${dp_port}"; then
+					LAST_DNS_PROBE="1"
+				else
+					LAST_DNS_PROBE="unverified"
+				fi
+			else
+				LAST_DNS_PROBE="0"
+			fi
+			return 0
+		fi
+		dp_rc=0
+		dp_out=$(run_short_timeout nslookup "-port=${dp_port}" -timeout=2 -retry=1 "$dp_qname" "$dp_host" 2>&1) || dp_rc=$?
+		if printf '%s\n' "$dp_out" | grep -Eqi '(invalid option|unrecognized option|unknown option|illegal option|^usage:)'; then
+			LAST_DNS_PROBE="unverified"
+		elif [ "$dp_rc" -eq 0 ]; then
+			if [ "$dp_port" = "53" ] || printf '%s\n' "$dp_out" | grep -Eq "${dp_host}[#:]${dp_port}"; then
+				LAST_DNS_PROBE="1"
+			else
+				LAST_DNS_PROBE="unverified"
+			fi
+		else
+			LAST_DNS_PROBE="0"
+		fi
+		return 0
+	fi
+	LAST_DNS_PROBE="unverified"
+	return 0
+}
+
 run_doctor() {
 	detect_router_platform
 	JFFS_KB=$(df -k /jffs 2>/dev/null | awk 'NR==2 {print $4}')
 	INST_VER=$(dbus get mr_version 2>/dev/null || true)
 	ENABLE=$(dbus get mr_enable 2>/dev/null || echo "0")
+	ROUTING_MODE=$(dbus get mr_mode 2>/dev/null | tr -d '\r\n ')
+	[ -z "$ROUTING_MODE" ] && ROUTING_MODE="gfw"
 	NODES=$(dbus get mr_node_count 2>/dev/null || echo "0")
 	XRAY_BIN_OK="0"
 	CDNS_BIN_OK="0"
@@ -328,19 +390,20 @@ PY
 				[ -z "$DNS_TRUST_OK" ] && DNS_TRUST_OK="0"
 				[ -z "$UPSTREAM_OK" ] && UPSTREAM_OK="0"
 			else
-				if command -v nslookup >/dev/null 2>&1; then
-					if nslookup www.qq.com "$P_DIRECT_HOST" >/dev/null 2>&1; then DNS_DIRECT_OK="1"; else DNS_DIRECT_OK="0"; fi
-				fi
+				dns_probe_host_port "$P_DIRECT_HOST" "$P_DIRECT_PORT" "www.qq.com"
+				DNS_DIRECT_OK="$LAST_DNS_PROBE"
 				if [ "$LOCAL_HEALTHY" = "1" ]; then
-					if command -v curl >/dev/null 2>&1 && { curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; }; then
-						UPSTREAM_OK="1"
+					dns_probe_host_port "127.0.0.1" "$P_CDNS_PORT" "www.google.com"
+					DNS_TRUST_OK="$LAST_DNS_PROBE"
+					if command -v curl >/dev/null 2>&1; then
+						if curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || \
+						   curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; then
+							UPSTREAM_OK="1"
+						else
+							UPSTREAM_OK="0"
+						fi
 					else
-						UPSTREAM_OK="0"
-					fi
-					if [ "$UPSTREAM_OK" = "1" ] && command -v nslookup >/dev/null 2>&1 && nslookup www.google.com 127.0.0.1 >/dev/null 2>&1; then
-						DNS_TRUST_OK="1"
-					else
-						DNS_TRUST_OK="0"
+						UPSTREAM_OK="unverified"
 					fi
 				else
 					DNS_TRUST_OK="0"
@@ -357,6 +420,12 @@ PY
 		elif [ "$DNS_TRUST_OK" = "0" ] || [ "$UPSTREAM_OK" = "0" ]; then
 			HEALTH_STATE="degraded_upstream"
 			HEALTHY="0"
+		elif [ "$DNS_DIRECT_OK" = "0" ] && [ "$ROUTING_MODE" != "global" ]; then
+			HEALTH_STATE="degraded_direct_dns"
+			HEALTHY="0"
+		elif [ "$DNS_TRUST_OK" = "unverified" ] || [ "$UPSTREAM_OK" = "unverified" ] || { [ "$DNS_DIRECT_OK" = "unverified" ] && [ "$ROUTING_MODE" != "global" ]; }; then
+			HEALTH_STATE="unverified_probe"
+			HEALTHY="0"
 		else
 			HEALTH_STATE="healthy"
 			HEALTHY="1"
@@ -371,8 +440,8 @@ PY
 		fi
 	fi
 
-	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
-		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$NODES" \
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nROUTING_MODE=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
+		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$ROUTING_MODE" "$NODES" \
 		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$PORTS_LISTENING" "$CFG_OK" \
 		"$LOCAL_HEALTHY" "$DNS_DIRECT_OK" "$DNS_TRUST_OK" "$UPSTREAM_OK" "$HEALTH_STATE" "$HEALTHY"
 

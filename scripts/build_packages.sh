@@ -11,6 +11,11 @@ WORK_DIR="${ROOT_DIR}/.build-work"
 XRAY_MODERN_TAG="${XRAY_MODERN_TAG:-v26.11.9}"
 XRAY_LEGACY26_TAG="${XRAY_LEGACY26_TAG:-v25.1.30}"
 CDNS_TAG="${CDNS_TAG:-2025.08.09}"
+SOURCE_EPOCH="${SOURCE_DATE_EPOCH:-1797465600}"
+REFRESH_RULES="0"
+if [ "${1:-}" = "--refresh-rules" ]; then
+	REFRESH_RULES="1"
+fi
 
 rm -rf "${OUT_DIR}" "${WORK_DIR}"
 mkdir -p "${OUT_DIR}" "${WORK_DIR}/bins" "${WORK_DIR}/rules"
@@ -69,7 +74,7 @@ import (
 EOF
 
 pushd "${WORK_DIR}/xray-legacy26" >/dev/null
-GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 go build -trimpath -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_armv5_raw" ./main
+GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 go build -trimpath -buildvcs=false -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_armv5_raw" ./main
 popd >/dev/null
 
 echo ">>> [2/5] Building modern static Xray ${XRAY_MODERN_TAG} for Linux 4.x/5.4 platforms (armv7, arm64)..."
@@ -125,15 +130,18 @@ import (
 EOF
 
 pushd "${WORK_DIR}/xray-modern" >/dev/null
-GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_armv7_raw" ./main
-GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH=arm64       go build -trimpath -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_arm64_raw" ./main
+GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -buildvcs=false -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_armv7_raw" ./main
+GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH=arm64       go build -trimpath -buildvcs=false -ldflags="${LDFLAGS}" -o "${WORK_DIR}/bins/xray_arm64_raw" ./main
 popd >/dev/null
 
 for arch in armv5 armv7 arm64; do
 	cp -f "${WORK_DIR}/bins/xray_${arch}_raw" "${WORK_DIR}/bins/xray_${arch}"
+	chmod 0755 "${WORK_DIR}/bins/xray_${arch}"
+	touch -h -d "@${SOURCE_EPOCH}" "${WORK_DIR}/bins/xray_${arch}"
 	if command -v upx >/dev/null 2>&1; then
 		upx --best --lzma "${WORK_DIR}/bins/xray_${arch}" >/dev/null
 		upx -t "${WORK_DIR}/bins/xray_${arch}" >/dev/null
+		touch -h -d "@${SOURCE_EPOCH}" "${WORK_DIR}/bins/xray_${arch}"
 	fi
 done
 
@@ -144,18 +152,15 @@ curl -4fsSL "${CDNS_BASE}/chinadns-ng+wolfssl@arm-linux-musleabi@generic+v7a@fas
 curl -4fsSL "${CDNS_BASE}/chinadns-ng+wolfssl@aarch64-linux-musl@generic+v8a@fast+lto"            -o "${WORK_DIR}/bins/cdns_arm64"
 chmod 0755 "${WORK_DIR}/bins/cdns_"*
 
-echo ">>> [4/5] Refreshing gfwlist & chnroute rules..."
-if curl -4fsSL --connect-timeout 10 "https://raw.githubusercontent.com/misakaio/chnroutes2/master/chnroutes.txt" -o "${WORK_DIR}/rules/chn_raw.txt" 2>/dev/null; then
-	grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' "${WORK_DIR}/rules/chn_raw.txt" > "${WORK_DIR}/rules/chnroute.txt"
-else
-	cp -f "${ROOT_DIR}/plugin/merlinray/rules/chnroute.txt" "${WORK_DIR}/rules/chnroute.txt"
+echo ">>> [4/5] Preparing gfwlist & chnroute rules snapshot..."
+if [ "${REFRESH_RULES}" = "1" ]; then
+	curl -4fsSL --connect-timeout 10 "https://raw.githubusercontent.com/misakaio/chnroutes2/master/chnroutes.txt" -o "${WORK_DIR}/rules/chn_raw.txt"
+	grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' "${WORK_DIR}/rules/chn_raw.txt" > "${ROOT_DIR}/plugin/merlinray/rules/chnroute.txt"
+	curl -4fsSL --connect-timeout 10 "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/gfw.txt" -o "${WORK_DIR}/rules/gfw_raw.txt"
+	grep -Eo '^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$' "${WORK_DIR}/rules/gfw_raw.txt" | LC_ALL=C sort -u > "${ROOT_DIR}/plugin/merlinray/rules/gfwlist.txt"
 fi
-
-if curl -4fsSL --connect-timeout 10 "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/gfw.txt" -o "${WORK_DIR}/rules/gfw_raw.txt" 2>/dev/null; then
-	grep -Eo '^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$' "${WORK_DIR}/rules/gfw_raw.txt" | sort -u > "${WORK_DIR}/rules/gfwlist.txt"
-else
-	cp -f "${ROOT_DIR}/plugin/merlinray/rules/gfwlist.txt" "${WORK_DIR}/rules/gfwlist.txt"
-fi
+cp -f "${ROOT_DIR}/plugin/merlinray/rules/chnroute.txt" "${WORK_DIR}/rules/chnroute.txt"
+cp -f "${ROOT_DIR}/plugin/merlinray/rules/gfwlist.txt" "${WORK_DIR}/rules/gfwlist.txt"
 
 echo ">>> [5/5] Packaging 7 platform offline tarballs..."
 pack_platform() {
@@ -178,11 +183,18 @@ pack_platform() {
 	cp -f "${WORK_DIR}/rules/gfwlist.txt" "${stage}/rules/gfwlist.txt"
 	cp -f "${WORK_DIR}/rules/chnroute.txt" "${stage}/rules/chnroute.txt"
 
-	find "${stage}" -type f \( -name "*.sh" -o -name "*.asp" -o -name "*.css" -o -name "version" -o -name ".arch" -o -name ".valid" \) -exec sed -i 's/\r$//' {} +
+	find "${stage}" -type f \( -name "*.sh" -o -name "*.asp" -o -name "*.css" -o -name "*.txt" -o -name "version" -o -name ".arch" -o -name ".valid" \) -exec sed -i 's/\r$//' {} +
+	chmod 0755 "${stage}" "${stage}/bin" "${stage}/rules" "${stage}/scripts" "${stage}/webs" "${stage}/res"
 	chmod 0755 "${stage}/install.sh" "${stage}/uninstall.sh" "${stage}/bin/xray" "${stage}/bin/chinadns-ng" "${stage}/scripts/"*.sh
 	chmod 0644 "${stage}/webs/Module_merlinray.asp" "${stage}/res/"* "${stage}/rules/"* "${stage}/version" "${stage}/.arch" "${stage}/.valid"
+	find "${WORK_DIR}/stage_${plat}" -exec touch -h -d "@${SOURCE_EPOCH}" {} +
 
-	tar --owner=0 --group=0 -czf "${OUT_DIR}/merlinray_${plat}.tar.gz" -C "${WORK_DIR}/stage_${plat}" merlinray
+	LC_ALL=C tar \
+		--sort=name \
+		--mtime="@${SOURCE_EPOCH}" \
+		--owner=0 --group=0 --numeric-owner \
+		-cf - -C "${WORK_DIR}/stage_${plat}" merlinray \
+		| gzip -n -9 > "${OUT_DIR}/merlinray_${plat}.tar.gz"
 }
 
 pack_platform "arm"    "armv5" "arm arm384"
