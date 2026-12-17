@@ -148,6 +148,12 @@ def gate5_zero_ad_secret_deai() -> None:
             for bad_char in ("\u2014", "\u2013", "\u300c", "\u300d"):
                 if bad_char in txt:
                     fail(f"Forbidden punctuation {bad_char!r} found in {p.relative_to(ROOT)}")
+        if p.suffix.lower() == ".svg":
+            import xml.etree.ElementTree as ET
+            try:
+                ET.fromstring(txt)
+            except Exception as exc:
+                fail(f"Malformed XML in SVG {p.relative_to(ROOT)}: {exc}")
 
     print("[PASS] Gate 5: Zero remote ads, zero secrets, strict identity isolation, and 0 forbidden punctuation verified.")
 
