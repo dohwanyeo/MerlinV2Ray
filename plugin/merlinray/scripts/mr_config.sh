@@ -330,7 +330,8 @@ do_start() {
 		return 1
 	fi
 	mr_del mr_dns_restore_failed
-	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+	mr_del mr_wd_front_cooldown
+	rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
 	mr_set mr_enable "1"
 	ensure_maintenance_hooks
 	echo_date "MerlinV2Ray 透明代理已启用并挂载防火墙与巡检自愈钩子。"
@@ -351,6 +352,8 @@ do_stop() {
 		echo_date "MerlinV2Ray 数据面已停用并清理接管配置，但 dnsmasq 重启或直连 DNS 恢复失败，请检查路由器 DNS 服务！"
 		return 1
 	fi
+	mr_del mr_wd_front_cooldown
+	rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
 	if [ "${MR_DNS_RESTORE_RESULT:-restored}" = "custom_preserved" ]; then
 		echo_date "MerlinV2Ray 数据面已停用，检测到第三方自定义 DNS 服务在线，已退让保留现有端口绑定。"
 	elif [ "${MR_DNS_RESTORE_RESULT:-restored}" = "unverified" ]; then
@@ -377,7 +380,8 @@ do_reload() {
 		return 1
 	fi
 	mr_del mr_dns_restore_failed
-	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+	mr_del mr_wd_front_cooldown
+	rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
 	if [ "$(mr_get mr_enable)" = "1" ]; then
 		ensure_maintenance_hooks
 	fi
@@ -395,7 +399,8 @@ do_watchdog() {
 			fi
 			fp_state=$(mr_probe_dns_frontend "proxy" | tr -d '\r\n ')
 			if [ "$fp_state" = "1" ] || [ "$fp_state" = "unverified" ]; then
-				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+				rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
+				mr_del mr_wd_front_cooldown
 				mr_del mr_dns_restore_failed
 				return 0
 			fi
@@ -408,19 +413,46 @@ do_watchdog() {
 				wd_cnt=$(sed -n '1p' /tmp/merlinray_front_wd_tries 2>/dev/null | tr -d '\r\n ')
 				case "$wd_cnt" in ''|*[!0-9]*) wd_cnt=0 ;; esac
 			fi
+			now_ts=$(date +%s 2>/dev/null || echo 0)
+			case "$now_ts" in ''|*[!0-9]*) now_ts=0 ;; esac
 			if [ "$wd_cnt" -ge 3 ]; then
-				echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次服务调用上限，暂停重复重启以免干扰系统服务。"
+				cd_sec="${MR_WD_COOLDOWN_SEC:-1800}"
+				case "$cd_sec" in ''|*[!0-9]*) cd_sec=1800 ;; esac
+				last_ts=0
+				if [ -f /tmp/merlinray_front_wd_ts ]; then
+					last_ts=$(sed -n '1p' /tmp/merlinray_front_wd_ts 2>/dev/null | tr -d '\r\n ')
+					case "$last_ts" in ''|*[!0-9]*) last_ts=0 ;; esac
+				fi
+				if [ "$last_ts" -le 0 ] || [ "$now_ts" -lt $((last_ts + cd_sec)) ]; then
+					mr_set mr_wd_front_cooldown "1"
+					echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次服务调用上限，处于 ${cd_sec}s 冷却保护窗口，暂停重复重启。"
+					return 1
+				fi
+				printf '%s\n' "$now_ts" >/tmp/merlinray_front_wd_ts
+				echo_date "Watchdog 前端 dnsmasq 冷却保护窗口（${cd_sec}s）已满，执行单次受控恢复试探..."
+				if mr_restart_and_verify_dnsmasq 1 watchdog; then
+					rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
+					mr_del mr_wd_front_cooldown
+					mr_del mr_dns_restore_failed
+					echo_date "Watchdog 冷却试探已恢复前端 dnsmasq 并核验本地 DNS 入口正常。"
+					return 0
+				fi
+				mr_set mr_wd_front_cooldown "1"
+				echo_date "Watchdog 冷却试探后前端 dnsmasq 仍未恢复，重新进入 ${cd_sec}s 冷却保护窗口！"
 				return 1
 			fi
 			wd_cnt=$((wd_cnt + 1))
 			printf '%s\n' "$wd_cnt" >/tmp/merlinray_front_wd_tries
+			[ "$now_ts" -gt 0 ] && printf '%s\n' "$now_ts" >/tmp/merlinray_front_wd_ts
 			echo_date "Watchdog 检测到前端 dnsmasq（${MR_FRONT_HOST}:${MR_FRONT_PORT}）停止响应，正在执行受限恢复（第 ${wd_cnt}/3 次调用）..."
 			if mr_restart_and_verify_dnsmasq 1 watchdog; then
-				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+				rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
+				mr_del mr_wd_front_cooldown
 				mr_del mr_dns_restore_failed
 				echo_date "Watchdog 已恢复前端 dnsmasq 并核验本地 DNS 入口正常。"
 				return 0
 			fi
+			[ "$wd_cnt" -ge 3 ] && mr_set mr_wd_front_cooldown "1"
 			echo_date "Watchdog 重启前端 dnsmasq 后本地 DNS 入口仍未恢复！"
 			return 1
 		fi

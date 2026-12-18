@@ -4,7 +4,7 @@
 - **底层学术档案**: [TR-2026-03 (10.5281/zenodo.25311966)](https://dohwanyeo.github.io/MerlinV2Ray/research/transactional-jffs-upgrade-isolation/)
 - **下载英文原文 PDF**: https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/paper.pdf (14478 B, MD5 7ae5b3454b0e074adaf8abdf934e132b)
 
-老款华硕路由器的 /jffs 分区往往只有 32 至 64 MiB。因为 MerlinV2Ray v1.0.6 在覆盖升级前会先建立带 SHA-256 清单的完整快照备份，装前确认 15 MiB 可用空间即可确保断电或拷盘异常时 100% 自动回滚到升级前状态。
+老款华硕路由器的 /jffs 分区往往只有 32 至 64 MiB。因为 MerlinV2Ray v1.0.7 在覆盖升级前会先建立带 SHA-256 清单的完整快照备份，装前确认 15 MiB 可用空间即可确保断电或拷盘异常时 100% 自动回滚到升级前状态。
 
 ## 现场 SSH 终端核验与处置速查表
 

@@ -15,7 +15,7 @@ if [ -x /koolshare/scripts/mr_config.sh ]; then
 fi
 
 rm -rf /koolshare/merlinray
-rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /tmp/merlinray_front_wd_tries /var/lock/merlinray.lock
+rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \
       /koolshare/scripts/mr_config.sh \

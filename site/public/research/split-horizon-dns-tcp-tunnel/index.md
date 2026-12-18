@@ -17,7 +17,7 @@
 
 ## 第一步：识别“伪在线”与 7914 隧道配置漂移
 
-许多用户在升级路由器插件后只看面板上的 PID 数字，忽略了运行中进程实际加载的内存配置可能仍是旧版文件。MerlinV2Ray v1.0.6 在每次启动成功时都会把磁盘 /koolshare/merlinray/xray.json 的 SHA-256 摘要记入 skipd 键值 mr_loaded_cfg_hash。
+许多用户在升级路由器插件后只看面板上的 PID 数字，忽略了运行中进程实际加载的内存配置可能仍是旧版文件。MerlinV2Ray v1.0.7 在每次启动成功时都会把磁盘 /koolshare/merlinray/xray.json 的 SHA-256 摘要记入 skipd 键值 mr_loaded_cfg_hash。
 
 在 SSH 终端运行 --doctor 时，脚本会同时核对磁盘配置是否含有 127.0.0.1:7914 入站、运行摘要是否与磁盘一致，以及内核 /proc/net/tcp 与 /proc/net/udp 套接字是否真正处于监听态，彻底杜绝绿灯断网。
 

@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.6"
+[ -z "$PLVER" ] && PLVER="1.0.7"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -511,44 +511,108 @@ probe_restored_dns_7913() {
 	return 1
 }
 
-dnsmasq_gens_on_port() {
-	dgp_port="$1"
-	dgp_hex=$(printf '%04X' "$dgp_port" 2>/dev/null || true)
-	[ -n "$dgp_hex" ] || return 0
-	dgp_inos=""
-	for upf in /proc/net/udp /proc/net/udp6; do
-		[ -r "$upf" ] || continue
-		ip_part=$(awk -v p=":${dgp_hex}" 'NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {print $10}' "$upf" 2>/dev/null || true)
-		[ -n "$ip_part" ] && dgp_inos="${dgp_inos} ${ip_part}"
+list_udp_port_owners_inst() {
+	lupo_port="$1"
+	lupo_hex=$(printf '%04X' "$lupo_port" 2>/dev/null || true)
+	[ -n "$lupo_hex" ] || return 0
+	lupo_rows=""
+	if [ -r /proc/net/udp ]; then
+		lr4=$(awk -v p=":${lupo_hex}" '
+		function h2d(s,   i, c, v, d) {
+			v = 0
+			for (i = 1; i <= length(s); i++) {
+				c = toupper(substr(s, i, 1))
+				d = index("0123456789ABCDEF", c) - 1
+				if (d < 0) return 0
+				v = v * 16 + d
+			}
+			return v
+		}
+		NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
+			a = substr($2, 1, 8)
+			ip = h2d(substr(a,7,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,1,2))
+			print ip ":" $10
+		}' /proc/net/udp 2>/dev/null || true)
+		[ -n "$lr4" ] && lupo_rows="${lupo_rows} ${lr4}"
+	fi
+	if [ -r /proc/net/udp6 ]; then
+		lr6=$(awk -v p=":${lupo_hex}" '
+		NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
+			u = toupper(substr($2, 1, 32))
+			if (u == "00000000000000000000000000000000") print "0.0.0.0:" $10
+			else if (u == "00000000000000000000000001000000" || u == "00000000000000000000000000000001") print "127.0.0.1:" $10
+		}' /proc/net/udp6 2>/dev/null || true)
+		[ -n "$lr6" ] && lupo_rows="${lupo_rows} ${lr6}"
+	fi
+	[ -n "$lupo_rows" ] || return 0
+	for srow in $lupo_rows; do
+		sip=${srow%%:*}
+		sino=${srow#*:}
+		for fd in /proc/[0-9]*/fd/*; do
+			[ -L "$fd" ] || continue
+			if [ "$(readlink "$fd" 2>/dev/null || true)" = "socket:[${sino}]" ]; then
+				opdir=${fd%/fd/*}
+				opid=${opdir#/proc/}
+				ocomm=$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null || true)
+				ost=$(sed 's/^.*)//' "$opdir/stat" 2>/dev/null | awk '{if ($1 != "Z") print $20}')
+				[ -n "$ocomm" ] && [ -n "$ost" ] || break
+				ocmd=$(tr '\000' ' ' <"$opdir/cmdline" 2>/dev/null || true)
+				side_dns="0"
+				if [ "$ocomm" = "dnsmasq" ]; then
+					case "$ocmd" in
+						*"/state/dnsmasq"*|*"--conf-file=/dev/null"*) side_dns="1" ;;
+					esac
+				fi
+				printf '%s|%s|%s|%s|%s\n' "$sip" "$opid" "$ocomm" "$ost" "$side_dns"
+				break
+			fi
+		done
 	done
-	[ -n "$dgp_inos" ] || return 0
-	for fd in /proc/[0-9]*/fd/*; do
-		[ -L "$fd" ] || continue
-		lnk=$(readlink "$fd" 2>/dev/null || true)
-		case "$lnk" in
-			socket:\[*\]*)
-				s_ino=${lnk#socket:\[}
-				s_ino=${s_ino%\]*}
-				for want_ino in $dgp_inos; do
-					if [ "$s_ino" = "$want_ino" ]; then
-						opdir=${fd%/fd/*}
-						opid=${opdir#/proc/}
-						[ "$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null)" = "dnsmasq" ] || break
-						ocmd=$(tr '\000' ' ' <"$opdir/cmdline" 2>/dev/null || true)
-						case "$ocmd" in *"/state/dnsmasq"*) break ;; esac
-						ost=$(sed 's/^.*)//' "$opdir/stat" 2>/dev/null | awk '{if ($1 != "Z") print $20}')
-						[ -n "$ost" ] && printf '%s:%s\n' "$opid" "$ost"
-						break
-					fi
-				done
-				;;
-		esac
-	done | sort -u
+}
+
+endpoint_owner_for_host_inst() {
+	eof_host="$1"
+	eof_rows="$2"
+	printf '%s\n' "$eof_rows" | awk -F '|' -v h="$eof_host" '
+	NF >= 5 {
+		if ($1 == h) { exact = $0 }
+		else if ($1 == "0.0.0.0") { wild = $0 }
+	}
+	END {
+		if (exact != "") print exact
+		else if (wild != "") print wild
+	}'
+}
+
+dnsmasq_gens_for_hosts_inst() {
+	dgh_port="$1"
+	dgh_hosts="$2"
+	[ -n "$dgh_hosts" ] || return 0
+	dgh_rows=$(list_udp_port_owners_inst "$dgh_port" || true)
+	[ -n "$dgh_rows" ] || return 0
+	dgh_out=""
+	for fh in $dgh_hosts; do
+		mrow=$(endpoint_owner_for_host_inst "$fh" "$dgh_rows")
+		[ -n "$mrow" ] || continue
+		m_pid=$(printf '%s' "$mrow" | cut -d '|' -f 2)
+		m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 3)
+		m_st=$(printf '%s' "$mrow" | cut -d '|' -f 4)
+		m_cmd=$(tr '\000' ' ' <"/proc/$m_pid/cmdline" 2>/dev/null || true)
+		case "$m_cmd" in *"/state/dnsmasq"*) continue ;; esac
+		if [ "$m_comm" = "dnsmasq" ] && [ -n "$m_pid" ] && [ -n "$m_st" ]; then
+			tok="${m_pid}:${m_st}"
+			case " $dgh_out " in *" $tok "*) ;; *) dgh_out="${dgh_out:+$dgh_out }$tok" ;; esac
+		fi
+	done
+	printf '%s\n' "$dgh_out"
 }
 
 detect_installer_dns_frontend() {
 	INST_FRONT_HOST="127.0.0.1"
 	INST_FRONT_HOSTS="127.0.0.1"
+	INST_MANAGED_FRONT_HOSTS=""
+	INST_CUSTOM_FRONT_HOSTS=""
+	INST_FRONT_CUSTOM="0"
 	INST_FRONT_PORT=""
 	found_hosts=""
 	svc_bin=$(command -v service 2>/dev/null || true)
@@ -569,6 +633,7 @@ detect_installer_dns_frontend() {
 		[ -r "$pdir/comm" ] || continue
 		[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
 		pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+		case "$pcmd" in *"/state/dnsmasq"*|*"--conf-file=/dev/null"*) continue ;; esac
 		if [ -z "$INST_FRONT_PORT" ]; then
 			pp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' | tail -n 1)
 			[ -n "$pp" ] && INST_FRONT_PORT="$pp"
@@ -592,60 +657,60 @@ detect_installer_dns_frontend() {
 				n = split($0, a, ",")
 				for (i = 1; i <= n; i++) {
 					gsub(/[ \t]/, "", a[i])
-					if (a[i] ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) print a[i]
+					if (a[i] ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && a[i] != "127.0.0.53" && a[i] != "127.0.0.54") print a[i]
 				}
 			}
 		}' "$dcf" 2>/dev/null || true)
 		[ -n "$ch_val" ] && cfg_hosts="${cfg_hosts} ${ch_val}"
 	done
 	if [ -z "$INST_FRONT_PORT" ]; then
-		if [ -n "$cfg_port" ]; then
+		if [ "$cfg_port" = "0" ]; then
+			INST_FRONT_PORT="0"
+			INST_FRONT_CUSTOM="1"
+		elif [ -n "$cfg_port" ]; then
 			INST_FRONT_PORT="$cfg_port"
 		else
 			INST_FRONT_PORT="53"
 		fi
 	fi
 	[ -z "$found_hosts" ] && [ -n "$cfg_hosts" ] && found_hosts="$cfg_hosts"
+	if [ -z "$found_hosts" ]; then
+		for pdir in /proc/[0-9]*; do
+			[ -r "$pdir/comm" ] || continue
+			[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
+			pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+			case "$pcmd" in *"/state/dnsmasq"*|*"--conf-file=/dev/null"*) continue ;; esac
+			ch_cmd=$(printf '%s\n' "$pcmd" | awk '{
+				line = $0
+				while (match(line, /--listen-address=[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
+					ip = substr(line, RSTART + 17, RLENGTH - 17)
+					if (ip != "127.0.0.53" && ip != "127.0.0.54") print ip
+					line = substr(line, RSTART + RLENGTH)
+				}
+			}')
+			[ -n "$ch_cmd" ] && found_hosts="${found_hosts} ${ch_cmd}"
+		done
+	fi
 	[ -n "${MR_PROBE_FRONT_PORT:-}" ] && INST_FRONT_PORT="$MR_PROBE_FRONT_PORT"
+	lan_ip=$(nvram get lan_ipaddr 2>/dev/null | awk '{print $1}' || true)
 	bound_dnsmasq_hosts=""
 	wildcard_bound="0"
-	if [ "$INST_FRONT_PORT" != "0" ] && [ -r /proc/net/udp ]; then
-		fhex=$(printf '%04X' "$INST_FRONT_PORT" 2>/dev/null || true)
-		if [ -n "$fhex" ]; then
-			sr4=$(awk -v p=":${fhex}" '
-			function h2d(s,   i, c, v, d) {
-				v = 0
-				for (i = 1; i <= length(s); i++) {
-					c = toupper(substr(s, i, 1))
-					d = index("0123456789ABCDEF", c) - 1
-					if (d < 0) return 0
-					v = v * 16 + d
-				}
-				return v
-			}
-			NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
-				a = substr($2, 1, 8)
-				ip = h2d(substr(a,7,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,1,2))
-				print ip ":" $10
-			}' /proc/net/udp 2>/dev/null || true)
-			for srow in $sr4; do
-				sip=${srow%%:*}
-				sino=${srow#*:}
-				for fd in /proc/[0-9]*/fd/*; do
-					[ -L "$fd" ] || continue
-					if [ "$(readlink "$fd" 2>/dev/null || true)" = "socket:[${sino}]" ]; then
-						opdir=${fd%/fd/*}
-						if [ "$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null || true)" = "dnsmasq" ]; then
-							if [ "$sip" = "0.0.0.0" ]; then
-								wildcard_bound="1"
-							else
-								bound_dnsmasq_hosts="${bound_dnsmasq_hosts} ${sip}"
-							fi
-						fi
-						break
+	owner_rows=""
+	if [ "$INST_FRONT_PORT" != "0" ]; then
+		owner_rows=$(list_udp_port_owners_inst "$INST_FRONT_PORT" || true)
+		if [ -n "$owner_rows" ]; then
+			while IFS='|' read -r sip _opid ocomm _ost side_dns; do
+				[ -n "$sip" ] || continue
+				if [ "$ocomm" = "dnsmasq" ] && [ "$side_dns" = "0" ]; then
+					if [ "$sip" = "0.0.0.0" ]; then
+						wildcard_bound="1"
+					elif [ "$sip" != "127.0.0.53" ] && [ "$sip" != "127.0.0.54" ] && [ "$sip" != "223.5.5.5" ] && [ "$sip" != "119.29.29.29" ]; then
+						bound_dnsmasq_hosts="${bound_dnsmasq_hosts} ${sip}"
 					fi
-				done
-			done
+				fi
+			done <<EOF_IOWN
+$owner_rows
+EOF_IOWN
 		fi
 	fi
 
@@ -658,6 +723,8 @@ detect_installer_dns_frontend() {
 			cand_src="$found_hosts"
 		elif [ -n "$bound_dnsmasq_hosts" ] && [ "$wildcard_bound" != "1" ]; then
 			cand_src="$bound_dnsmasq_hosts"
+		elif [ -n "$lan_ip" ] && [ "$wildcard_bound" = "1" ]; then
+			cand_src="$lan_ip 127.0.0.1"
 		fi
 		dedup_hosts=""
 		primary_host=""
@@ -674,6 +741,31 @@ detect_installer_dns_frontend() {
 			INST_FRONT_HOST="${primary_host:-127.0.0.1}"
 		fi
 	fi
+
+	if [ "$INST_FRONT_PORT" != "0" ]; then
+		for fh in $INST_FRONT_HOSTS; do
+			mrow=$(endpoint_owner_for_host_inst "$fh" "$owner_rows")
+			if [ -z "$mrow" ]; then
+				INST_MANAGED_FRONT_HOSTS="${INST_MANAGED_FRONT_HOSTS:+$INST_MANAGED_FRONT_HOSTS }$fh"
+			else
+				m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 3)
+				if [ "$m_comm" = "dnsmasq" ]; then
+					INST_MANAGED_FRONT_HOSTS="${INST_MANAGED_FRONT_HOSTS:+$INST_MANAGED_FRONT_HOSTS }$fh"
+				else
+					INST_CUSTOM_FRONT_HOSTS="${INST_CUSTOM_FRONT_HOSTS:+$INST_CUSTOM_FRONT_HOSTS }$fh"
+				fi
+			fi
+		done
+		if [ -z "$INST_MANAGED_FRONT_HOSTS" ] && [ -n "$INST_CUSTOM_FRONT_HOSTS" ]; then
+			INST_FRONT_CUSTOM="1"
+		else
+			INST_FRONT_CUSTOM="0"
+			for mfh in $INST_MANAGED_FRONT_HOSTS; do
+				INST_FRONT_HOST="$mfh"
+				break
+			done
+		fi
+	fi
 }
 
 probe_direct_dns_restored_inst() {
@@ -685,8 +777,9 @@ probe_direct_dns_restored_inst() {
 			fi
 		done
 	fi
+	probe_targets="${INST_MANAGED_FRONT_HOSTS:-$INST_FRONT_HOSTS}"
 	nc=$(inst_fresh_nonce)
-	for fh in $INST_FRONT_HOSTS; do
+	for fh in $probe_targets; do
 		if ! udp_host_port_listening "$fh" "$INST_FRONT_PORT"; then
 			printf '0\n'
 			return 0
@@ -748,11 +841,16 @@ restart_and_verify_direct_dns() {
 		INST_DNS_RESTORE_RESULT="unverified"
 		return 0
 	fi
+	if [ "$INST_FRONT_CUSTOM" = "1" ]; then
+		dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+		INST_DNS_RESTORE_RESULT="custom_preserved"
+		return 0
+	fi
 	r_try=1
 	while [ "$r_try" -le 3 ]; do
 		pre_gens=""
 		if [ "$need_live" = "1" ]; then
-			pre_gens=$(dnsmasq_gens_on_port "$INST_FRONT_PORT" || true)
+			pre_gens=$(dnsmasq_gens_for_hosts_inst "$INST_FRONT_PORT" "${INST_MANAGED_FRONT_HOSTS:-$INST_FRONT_HOSTS}" || true)
 		fi
 		svc_rc=0
 		service restart_dnsmasq >/dev/null 2>&1 || svc_rc=$?
@@ -763,15 +861,23 @@ restart_and_verify_direct_dns() {
 				return 0
 			fi
 			detect_installer_dns_frontend
+			check_targets="${INST_MANAGED_FRONT_HOSTS:-$INST_FRONT_HOSTS}"
 			w_i=0
 			while [ "$w_i" -lt 6 ]; do
-				udp_host_port_listening "$INST_FRONT_HOST" "$INST_FRONT_PORT" && break
+				all_up="1"
+				for cfh in $check_targets; do
+					if ! udp_host_port_listening "$cfh" "$INST_FRONT_PORT"; then
+						all_up="0"
+						break
+					fi
+				done
+				[ "$all_up" = "1" ] && break
 				sleep 0.1 2>/dev/null || sleep 1
 				w_i=$((w_i + 1))
 			done
 			gen_stale="0"
 			if [ -n "$pre_gens" ]; then
-				post_gens=$(dnsmasq_gens_on_port "$INST_FRONT_PORT" || true)
+				post_gens=$(dnsmasq_gens_for_hosts_inst "$INST_FRONT_PORT" "$check_targets" || true)
 				for og in $pre_gens; do
 					case " $post_gens " in
 						*" $og "*) gen_stale="1" ;;
@@ -1067,5 +1173,7 @@ dbus set mr_arch="${PKG_ARCH}"
 dbus set mr_skin="${UI_TYPE}"
 dbus remove mr_rollback_reason >/dev/null 2>&1 || true
 dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+dbus remove mr_wd_front_cooldown >/dev/null 2>&1 || true
+rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
 
 exit_install 0

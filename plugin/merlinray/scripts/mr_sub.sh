@@ -119,8 +119,15 @@ parse_single_uri() {
 				whost = qp["host"]
 				svc = (qp["serviceName"] != "" ? qp["serviceName"] : qp["path"])
 				alpn = qp["alpn"]
-				allow_ins = (qp["allowInsecure"] == "1" || qp["insecure"] == "1" ? "true" : "false")
 				if (remark == "") remark = "VLESS-" host ":" port
+				ins1 = tolower(qp["allowInsecure"])
+				ins2 = tolower(qp["insecure"])
+				ins3 = tolower(qp["skip-cert-verify"])
+				ins4 = tolower(qp["skipCertVerify"])
+				if ((ins1 != "" && ins1 != "0" && ins1 != "false" && ins1 != "no") || (ins2 != "" && ins2 != "0" && ins2 != "false" && ins2 != "no") || (ins3 != "" && ins3 != "0" && ins3 != "false" && ins3 != "no") || (ins4 != "" && ins4 != "0" && ins4 != "false" && ins4 != "no")) {
+					printf "%s\n", jesc(remark)
+					exit 2
+				}
 
 				stream = "\"network\":\"" jesc(net) "\",\"security\":\"" jesc(sec) "\""
 				if (sec == "reality") {
@@ -138,7 +145,7 @@ parse_single_uri() {
 					if (sysca_sup == "1" && (qp["useSystemCA"] == "1" || qp["useSystemCA"] == "true" || sysca_def == "1")) {
 						tls_extra = tls_extra ",\"useSystemCA\":true"
 					}
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins tls_extra "}"
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":false" tls_extra "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -223,7 +230,14 @@ parse_single_uri() {
 				sec = (tls == "tls" ? "tls" : "none")
 				if (sni == "") sni = (whost != "" ? whost : host)
 				if (remark == "") remark = "VMess-" host ":" port
-				allow_ins = (jval(full, "allowInsecure") == "1" || jval(full, "allowInsecure") == "true" ? "true" : "false")
+				vins1 = tolower(jval(full, "allowInsecure"))
+				vins2 = tolower(jval(full, "insecure"))
+				vins3 = tolower(jval(full, "skip-cert-verify"))
+				vins4 = tolower(jval(full, "tlsAllowInsecure"))
+				if ((vins1 != "" && vins1 != "0" && vins1 != "false" && vins1 != "no") || (vins2 != "" && vins2 != "0" && vins2 != "false" && vins2 != "no") || (vins3 != "" && vins3 != "0" && vins3 != "false" && vins3 != "no") || (vins4 != "" && vins4 != "0" && vins4 != "false" && vins4 != "no")) {
+					printf "%s\n", jesc(remark)
+					exit 2
+				}
 
 				stream = "\"network\":\"" jesc(net) "\",\"security\":\"" jesc(sec) "\""
 				if (sec == "tls") {
@@ -231,7 +245,7 @@ parse_single_uri() {
 					if (sysca_sup == "1" && (jval(full, "useSystemCA") == "1" || jval(full, "useSystemCA") == "true" || sysca_def == "1")) {
 						vm_sysca = ",\"useSystemCA\":true"
 					}
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins vm_sysca "}"
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":false" vm_sysca "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -318,10 +332,20 @@ build_xray_config_from_tsv() {
 	tsv_src="$1"
 	target_id="$2"
 	out_cfg="$3"
+	allow_fallback="${4:-1}"
 	[ -s "$tsv_src" ] || { echo_date "节点列表为空，请先同步订阅或导入节点链接。"; return 1; }
-	[ -z "$target_id" ] && target_id=$(mr_get mr_active_node)
-	line=$(awk -F '\t' -v id="$target_id" '$1 == id {print; found=1; exit} END {if (!found) exit 1}' "$tsv_src" 2>/dev/null || true)
+	if [ -z "$target_id" ]; then
+		target_id=$(mr_get mr_active_node)
+	fi
+	line=""
+	if [ -n "$target_id" ]; then
+		line=$(awk -F '\t' -v id="$target_id" '$1 == id {print; found=1; exit} END {if (!found) exit 1}' "$tsv_src" 2>/dev/null || true)
+	fi
 	if [ -z "$line" ]; then
+		if [ "$allow_fallback" != "1" ]; then
+			echo_date "指定节点 #${target_id:-unknown} 不存在或因要求关闭 TLS 证书校验已被拒绝，保持现有可用配置。"
+			return 1
+		fi
 		line=$(sed -n '1p' "$tsv_src")
 		target_id=$(printf '%s' "$line" | awk -F '\t' '{print $1}')
 	fi
@@ -330,6 +354,11 @@ build_xray_config_from_tsv() {
 	outbound_json=$(printf '%s\n' "$line" | awk -F '\t' '{print $6}')
 	node_host=$(printf '%s\n' "$line" | awk -F '\t' '{print $4}')
 	node_name=$(printf '%s\n' "$line" | awk -F '\t' '{print $3}')
+
+	if mr_has_insecure_tls_setting "$outbound_json"; then
+		echo_date "拒绝写入降低 TLS 证书校验的节点配置（节点：${node_name}），已保留现有可用配置。"
+		return 1
+	fi
 
 	cat >"$out_cfg" <<EOF || { rm -f "$out_cfg"; return 1; }
 {
@@ -437,9 +466,11 @@ commit_staged_file() {
 
 build_xray_config() {
 	target_id="$1"
+	fb_mode="1"
+	[ -n "$target_id" ] && fb_mode="0"
 	mkdir -p "$MR_DIR" || return 1
 	cand_cfg="$MR_DIR/.xray.build.$$.json"
-	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" || return 1
+	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" "$fb_mode" || return 1
 	if ! commit_staged_file "$cand_cfg" "$MR_XRAY_JSON"; then
 		rm -f "$cand_cfg"
 		echo_date "写入 xray.json 失败或摘要校验未通过。"
@@ -452,9 +483,34 @@ build_xray_config() {
 	return 0
 }
 
+scrub_legacy_insecure_nodes_tsv() {
+	[ -s "$MR_NODES_TSV" ] || return 0
+	if ! mr_has_insecure_tls_setting "$MR_NODES_TSV"; then
+		return 0
+	fi
+	clean_tsv="$MR_DIR/.nodes.clean.$$.tsv"
+	awk -F '\t' '
+	tolower($6) !~ /"(allowinsecure|insecure|skip-cert-verify)"[ \t]*:[ \t]*(true|1|"true"|"1"|"yes")/ {
+		print
+	}' "$MR_NODES_TSV" >"$clean_tsv" || { rm -f "$clean_tsv"; return 1; }
+	if [ ! -s "$clean_tsv" ]; then
+		rm -f "$clean_tsv"
+		echo_date "旧版节点表中所有节点均要求关闭 TLS 证书校验，已拒绝启用不安全节点。"
+		return 1
+	fi
+	commit_staged_file "$clean_tsv" "$MR_NODES_TSV" || { rm -f "$clean_tsv"; return 1; }
+	new_cnt=$(wc -l <"$MR_NODES_TSV" | tr -d ' \t\r\n')
+	new_sum=$(awk -F '\t' 'BEGIN {printf "["} {printf "%s{\"id\":%s,\"proto\":\"%s\",\"name\":\"%s\",\"host\":\"%s\",\"port\":%s}", (NR>1?",":""), $1, $2, $3, $4, $5} END {printf "]"}' "$MR_NODES_TSV")
+	mr_set mr_node_count "$new_cnt"
+	mr_set mr_node_list "$new_sum"
+	echo_date "已从旧版节点表中剔除要求跳过 TLS 证书校验的不安全节点，保留 ${new_cnt} 个合规节点。"
+	return 0
+}
+
 migrate_xray_schema() {
+	scrub_legacy_insecure_nodes_tsv || return 1
 	if [ ! -s "$MR_XRAY_JSON" ]; then
-		build_xray_config "$(mr_get mr_active_node)"
+		build_xray_config ""
 		return $?
 	fi
 	if mr_verify_xray_schema "$MR_XRAY_JSON"; then
@@ -462,23 +518,24 @@ migrate_xray_schema() {
 	fi
 	if mr_has_custom_xray_tags "$MR_XRAY_JSON" || [ ! -s "$MR_NODES_TSV" ]; then
 		cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.pre_v102.bak" >/dev/null 2>&1 || true
-		echo_date "检测到手工定制或无节点源的旧版 xray.json（缺少 127.0.0.1:7914 dns-tunnel 入站），已备份至 xray.json.pre_v102.bak 并拒绝伪健康启动。"
+		echo_date "检测到手工定制、无节点源或包含 allowInsecure 的旧版 xray.json，已备份至 xray.json.pre_v102.bak 并拒绝不安全启动。"
 		return 1
 	fi
 	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
-	if ! build_xray_config "$(mr_get mr_active_node)"; then
-		echo_date "旧版 xray.json 自动迁移至 7914 DNS 隧道架构失败。"
+	if ! build_xray_config ""; then
+		echo_date "旧版 xray.json 自动迁移至 v1.0.7 合规架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.6 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.7 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
 	return 0
 }
 
 select_node_atomic() {
 	target_id="$1"
+	[ -n "$target_id" ] || target_id=$(mr_get mr_active_node)
 	mkdir -p "$MR_DIR" || return 1
 	cand_cfg="$MR_DIR/.xray.sel.$$.json"
-	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" || return 1
+	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" "0" || return 1
 
 	prev_cfg="$MR_DIR/.xray.prev.$$.json"
 	had_prev_cfg="0"
@@ -569,8 +626,11 @@ refresh_nodes_from_sources() {
 		case "$uri" in
 			vless://*|vmess://*|ss://*)
 				next=$((count + 1))
-				parsed=$(parse_single_uri "$uri" "$next" || true)
-				if [ -n "$parsed" ]; then
+				p_rc=0
+				parsed=$(parse_single_uri "$uri" "$next") || p_rc=$?
+				if [ "$p_rc" -eq 2 ] && [ -n "$parsed" ]; then
+					echo_date "拒绝导入要求关闭 TLS 证书校验的节点（${parsed}），已跳过该不安全节点。"
+				elif [ "$p_rc" -eq 0 ] && [ -n "$parsed" ]; then
 					printf '%s\n' "$parsed" >>"$work_tsv" || {
 						rm -f "$work_raw" "$work_lines" "$work_tsv" "$cand_cfg"
 						return 1

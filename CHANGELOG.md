@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7] - 2026-12-17
+
+- 按目标前端地址、端口与通配监听覆盖关系逐端点判定 UDP 套接字归属，拆分受管 `dnsmasq` 入口与第三方自定义解析器入口：同机其他内网地址运行独立 DNS 服务时，停用、升级回滚与卸载三条路径均精确重载主 `dnsmasq` 并校验受管进程代次替换及双类域名探针，同时严保同机独立 DNS 进程 PID 不变。
+- 在订阅解析层（`parse_single_uri`）与最终配置落盘/迁移层（`build_xray_config_from_tsv`、`mr_verify_xray_schema`、`migrate_xray_schema`、`sh/install.sh`）双处统一拒绝 `allowInsecure`、`insecure`、`skip-cert-verify` 等降低 TLS 证书校验的节点设置，指定切换被拒或不存在节点 ID 时直接拒绝并保留原可用配置，保障 `arm`（`Xray v25.1.30`）与其余 6 平台（`Xray v26.11.9`）行为完全一致。
+- `mr_config.sh watchdog` 在连续 3 次重启达上限后进入受控冷却保护窗口（默认 `1800s`），冷却期内零重复调用，冷却期满仅放行单次恢复试探；`sh/install.sh --doctor` 与 `mr_status.sh` 实测 `DNS_FRONT_OK=1` 时同步清零重试计数以恢复完整 3 次自愈预算。
+- `sh/install.sh --doctor` 新增 `LEGACY_LAYOUT` 输出字段，回滚至 `1.0.0/1.0.1` 且直连 DNS 已恢复（`DNS_FRONT_OK=1`）时输出独立状态 `HEALTH_STATE=legacy_disabled_dns_ok`，与当前版本文件缺失的 `local_fault` 明确区分。
+
 ## [1.0.6] - 2026-12-17
 
 - 停用与回滚阶段新增目标端口 `dnsmasq` 进程代数（`pid:starttime`）替换校验与“普通直连域名 + 随机防缓存原 `gfwlist` 分流域名对照宽带直连上游”双类探测：当固件服务重启命令返回 `0` 但旧 `dnsmasq` 未重载、原分流域名仍发往已停 `7913` 超时时，停用与回滚立即判恢复失败（返回非零、不误报恢复成功，仍安装态下保留 `mr_dns_restore_failed=1`，卸载时告警退出非零并清空全部 `mr_*` 键值零残留）。

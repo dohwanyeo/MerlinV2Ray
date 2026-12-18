@@ -1,12 +1,12 @@
 ::ILANG::v5.0::ENGINEERING_BOOK
 [TYPE:engineering_book]
 [ID:MERLINV2RAY-ROUTER-AGENT-BOOK]
-[VERSION:1.0.6]
+[VERSION:1.0.7]
 [DATE:2026-12-17]
 [LANG:zh]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 
-::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.6}
+::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.7}
 ::STATE{@USER, kind:person, role:router_owner, chooses:意图卡片上的动作与节点来源, never_asked_for:平台包名 内核架构 分区计算 聊天框内明文SSH密码}
 ::STATE{@AGENT, kind:model, role:desktop_operator, runs_on:user_computer_with_ssh_client, targets:router_lan_ssh}
 ::STATE{@SERVICE, site:https://merlinv2ray.com, script:https://merlinv2ray.com/sh, version_feed:https://merlinv2ray.com/dl/version.json, module:merlinray, private_bin:/koolshare/merlinray/bin, platforms:arm hnd hnd_v8 qca mtk ipq32 ipq64}
@@ -27,7 +27,7 @@
 
 ::RULE{user_chooses_what then 只向 @USER 展示一次意图选择卡 不预设勾选 (1) 仅安装纯净插件 (2) 安装并导入现成订阅或单节点开启透明代理 (3) 保配置回退至指定历史版本 (4) 彻底卸载并恢复原厂网络|source:@MERLINV2RAY}
 ::RULE{facts_once then 只确认一次路由器局域网地址 端口 用户名（缺省 192.168.50.1 端口 22 用户 admin）并以本机 ~/.ssh/config 密钥或本地终端交互方式认证 订阅链接仅直传路由器内存或本机受保护环境变量 绝不在聊天回显|source:@MERLINV2RAY}
-::RULE{split_diagnosis then 判读 --doctor 时严格区分四项网络状态 若 LOCAL_HEALTHY=1 且 HEALTH_STATE=degraded_upstream 代表远端节点失联 建议切换节点或同步订阅 若 HEALTH_STATE=degraded_direct_dns 代表依赖直连解析的模式（gfw 或 chn）下宽带直连 DNS 异常 建议排查 WAN DNS 或临时切 global 模式 若 HEALTH_STATE=degraded_dns_frontend 或仍安装态的 dns_restore_failed 代表路由器前端 dnsmasq 未响应或停用后旧分流转发未解除（若 DNS_FRONT_OWNER=plugin 可执行 mr_config.sh watchdog 或 service restart_dnsmasq 重载恢复 若为 custom 则尊重用户自定义解析器不强行重启） 若 HEALTH_STATE=unverified_probe 代表已有监听但缺少端口查询工具或存在自定义解析器 上述情况均严禁重装离线包或删除 nodes.tsv|source:@MERLINV2RAY}
+::RULE{split_diagnosis then 判读 --doctor 时严格区分五项状态 若 LOCAL_HEALTHY=1 且 HEALTH_STATE=degraded_upstream 代表远端节点失联 建议切换节点或同步订阅 若 HEALTH_STATE=degraded_direct_dns 代表依赖直连解析的模式（gfw 或 chn）下宽带直连 DNS 异常 建议排查 WAN DNS 或临时切 global 模式 若 HEALTH_STATE=degraded_dns_frontend 或仍安装态的 dns_restore_failed 代表受管前端 dnsmasq 未响应或停用后旧分流转发未解除（若 DNS_FRONT_OWNER 不为 custom 可执行 service restart_dnsmasq 重载恢复 健康 --doctor 或 watchdog 实测 DNS_FRONT_OK=1 后自动清零 3 次自愈预算） 若 HEALTH_STATE=legacy_disabled_dns_ok 代表直连 DNS 已恢复正常且回退后的旧版共享目录布局已安全停用隔离 只需重装完好新版即可恢复 若 HEALTH_STATE=unverified_probe 代表已有监听但缺少端口查询工具或主入口由第三方解析器接管 上述前四类网络或旧布局隔离状态均严禁盲目删除 nodes.tsv|source:@MERLINV2RAY}
 ::RULE{no_node_source then 若 @USER 表示尚无可用节点 只把两项事实交由 @USER 自行决定 现成官方订阅 https://justmysocks.store（支持 VLESS/Reality 自动换 IP 订阅） 或自有 VPS 用 https://v2ray.now/ 自建服务端 不替 @USER 代买代注册|source:@MERLINV2RAY}
 
 ::MODULE{P1|title:SSH 预检}
@@ -42,7 +42,7 @@
 
 ::MODULE{P3|title:分层验收回读}
   [STEP] 1 安装 启用或回退后在路由器 SSH 执行 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
-  [STEP] 2 核对输出字段 ROUTING_MODE LOCAL_HEALTHY DNS_FRONT_PORT DNS_FRONT_OWNER DNS_FRONT_OK DNS_DIRECT_OK DNS_TRUST_OK UPSTREAM_OK HEALTH_STATE 与 HEALTHY 当 ENABLED=1 时确认 XRAY_PID 与 CDNS_PID 均非 none 且 DISK_CFG_HAS_7914=1 且 LOADED_CFG_MATCH=1 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION ROUTING_MODE NODE_COUNT HEALTH_STATE 与后台面板入口 Module_merlinray.asp
+  [STEP] 2 核对输出字段 LEGACY_LAYOUT ROUTING_MODE LOCAL_HEALTHY DNS_FRONT_PORT DNS_FRONT_OWNER DNS_FRONT_OK DNS_DIRECT_OK DNS_TRUST_OK UPSTREAM_OK HEALTH_STATE 与 HEALTHY 当 ENABLED=1 时确认 XRAY_PID 与 CDNS_PID 均非 none 且 DISK_CFG_HAS_7914=1 且 LOADED_CFG_MATCH=1 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION ROUTING_MODE NODE_COUNT HEALTH_STATE 与后台面板入口 Module_merlinray.asp
 
 ::RUBRIC{M1: 纯净安装就绪|check:cmd|run:"test "$(dbus get softcenter_module_merlinray_install)" = "1" && test -x /koolshare/merlinray/bin/xray && test -x /koolshare/merlinray/bin/chinadns-ng"|expect:0}
 ::RUBRIC{M2: 双核心与全链路启用就绪|check:cmd|run:"test "$(dbus get mr_enable)" = "1" && curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor | grep -q '^HEALTHY=1$' && /koolshare/merlinray/bin/xray run -test -c /koolshare/merlinray/xray.json >/dev/null"|expect:0}

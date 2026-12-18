@@ -42,6 +42,11 @@ probe_status() {
 			dns_front_ok=$(mr_probe_dns_frontend "direct" | tr -d '\r\n ')
 		fi
 		[ -z "$dns_front_ok" ] && dns_front_ok="0"
+		if [ "$dns_front_ok" = "1" ]; then
+			rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
+			mr_del mr_wd_front_cooldown
+			mr_del mr_dns_restore_failed
+		fi
 	fi
 
 	degraded="false"
