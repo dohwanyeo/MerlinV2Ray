@@ -288,7 +288,7 @@ const jsonLd = [
     </Wrapper>
   </section>
 
-  <!-- 04 / Single Official Subscription Recommendation (Just My Socks) + Sister VPS Toolkit (v2ray.now) -->
+  <!-- 04 / Single Official Subscription Recommendation (Just My Socks) + Self-Hosted URI Onboarding -->
   <section class="border-b border-muted py-20">
     <Wrapper>
       <SectionTitle eyebrow={t.nodeEyebrow} title={t.nodeTitle} />
@@ -325,9 +325,7 @@ const jsonLd = [
           </div>
           <div class="mt-6">
             <a
-              href="https://v2ray.now/"
-              target="_blank"
-              rel="noopener noreferrer"
+              href={`${basePath}/${lang === "zh" ? "" : "en/"}research/reality-tls-transparent-gateway-verification/`}
               class="inline-flex items-center rounded-lg border border-foreground px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-foreground hover:text-background"
             >
               {t.v2Cta}

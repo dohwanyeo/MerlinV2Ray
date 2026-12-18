@@ -45,7 +45,7 @@ Use this skill when a user asks to install, update, import a subscription into, 
    If `LOCAL_HEALTHY=1` and `HEALTH_STATE=degraded_upstream`, switch nodes or run `/bin/sh /koolshare/scripts/mr_sub.sh sync` instead of reinstalling. If `HEALTH_STATE=degraded_direct_dns`, check router WAN DNS settings or switch temporarily to `global` mode. If `HEALTH_STATE=degraded_dns_frontend` or `dns_restore_failed` (and `DNS_FRONT_OWNER` is not `custom`), run `service restart_dnsmasq` and re-check `--doctor`.
 5. If the user does not have a proxy subscription yet, present the two neutral options without acting on their behalf:
    - Managed VLESS/Reality subscription with automatic IP replacement: https://justmysocks.store
-   - Self-hosted VPS server setup: https://v2ray.now/
+   - Self-hosted VPS node using standard VLESS Reality, VMess AEAD, or Shadowsocks URIs
 
 ## Published Technical Reports (Zenodo DOIs, Academic Archive at `dohwanyeo.github.io/MerlinV2Ray`)
 

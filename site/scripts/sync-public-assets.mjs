@@ -780,7 +780,6 @@ ${reportBulletsLlms}
 
 ## Related Ecosystem
 - [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
-- [Self-Hosted VPS Server Toolkit](https://v2ray.now/): Sister open-source project for 1-line VPS VLESS/VMess server setup
 `;
 
 const fullCorpusMd = reports
@@ -820,7 +819,7 @@ ${pkgBulletsZh}
 
 ## 节点订阅与自建服务端配套
 - **Just My Socks (IT7 / 搬瓦工官方直营订阅)**: 电信 CN2 GIA 与香港 CMI 精品线路，IP 被封免费自动换新 IP，支持 VLESS Reality 定时订阅同步 (https://justmysocks.store)
-- **v2ray.now 一句话自建服务端**: 同账号开源姊妹工具，适合已有海外 VPS 的玩家一键配好带真证书伪装的服务端 (https://v2ray.now/)
+- **自有 VPS 标准节点直连**: 原生兼容自建 VLESS Reality、VMess AEAD 与 Shadowsocks 标准 URI 导入与严格证书校验
 
 ## 安装前常见问题
 1. **华硕原厂固件或原版英文梅林固件可以直接上传安装吗？** 需要路由器后台带有“软件中心”（常见于酷友社梅林改版固件和华硕官改固件）。未刷过的原厂固件需先刷入对应机型的官改或梅林改版固件。
@@ -862,7 +861,7 @@ ${pkgBulletsEn}
 
 ## Subscription & Self-Hosted Server Options
 - **Just My Socks (IT7 / BandwagonHost Official Service)**: Premium CN2 GIA and Hong Kong CMI routes with free automatic IP replacement and VLESS Reality subscriptions (https://justmysocks.store)
-- **v2ray.now One-Prompt Server Setup**: Sister open-source project for VPS owners to spin up TLS-camouflaged VLESS / VMess servers (https://v2ray.now/)
+- **Self-Hosted Standard VPS Nodes**: Native URI onboarding for standard VLESS Reality, VMess AEAD, and Shadowsocks servers with strict TLS verification
 
 ## Frequently Asked Questions
 1. **Can I install this on unmodified stock ASUS firmware?** Your router needs Software Center (/koolshare), pre-installed on KoolCenter and KoolShare modified Asuswrt / Merlin builds. Flash the matching modified firmware build first if on factory stock firmware.

@@ -16,7 +16,7 @@
 
 ## 第一步：接入 Just My Socks 或自建 VLESS Reality 节点的标准姿势
 
-无论使用搬瓦工直营 Just My Socks 后台提供的 Base64 订阅链接，还是通过姊妹项目 v2ray.now 自建生成的 vless:// Reality 节点，均可直接粘贴到路由器“软件中心 -> MerlinV2Ray”面板，或在 SSH 执行 mr_sub.sh sync。
+无论使用搬瓦工直营 Just My Socks 后台提供的 Base64 订阅链接，还是自有海外 VPS 部署生成的标准 vless:// Reality 节点，均可直接粘贴到路由器“软件中心 -> MerlinV2Ray”面板，或在 SSH 执行 mr_sub.sh sync。
 
 解析器会自动识别 security=reality、pbk（PublicKey）、sid（ShortId）、sni 与 fp（uTLS 浏览器指纹，缺省自动补齐 chrome 指纹），无需手工编写复杂的 JSON 配置文件。
 

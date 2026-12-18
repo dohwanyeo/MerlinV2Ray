@@ -32,7 +32,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 
 ## Subscription & Self-Hosted Server Options
 - **Just My Socks (IT7 / BandwagonHost Official Service)**: Premium CN2 GIA and Hong Kong CMI routes with free automatic IP replacement and VLESS Reality subscriptions (https://justmysocks.store)
-- **v2ray.now One-Prompt Server Setup**: Sister open-source project for VPS owners to spin up TLS-camouflaged VLESS / VMess servers (https://v2ray.now/)
+- **Self-Hosted Standard VPS Nodes**: Native URI onboarding for standard VLESS Reality, VMess AEAD, and Shadowsocks servers with strict TLS verification
 
 ## Frequently Asked Questions
 1. **Can I install this on unmodified stock ASUS firmware?** Your router needs Software Center (/koolshare), pre-installed on KoolCenter and KoolShare modified Asuswrt / Merlin builds. Flash the matching modified firmware build first if on factory stock firmware.

@@ -139,7 +139,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配合你自己的节点订阅或自建服务端使用：
 
 * **省心直营订阅方案（无自建服务器）**：可选用 **[Just My Socks](https://justmysocks.store)**（IT7 / 搬瓦工官方直营 CN2 GIA 与香港 CMI 线路，IP 被封后台免费自动更换，主力套餐直接提供 `VLESS Reality` + `Shadowsocks` 标准 Base64 订阅链接，粘贴到面板点同步即可自动跟换新 IP）。
-* **自有海外 VPS 一键自建方案（同账号开源姊妹项目）**：已有海外 Ubuntu / Debian 服务器的用户，推荐配合 **[v2ray.now](https://v2ray.now/)**（开源仓库 [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray)），一句话部署真证书学术站伪装服务端与 Cloudflare `cf` CLI 10 秒应急复活通道。
+* **自有海外 VPS 标准节点直连**：已有海外服务器的用户，可直接将自建标准 `VLESS Reality`、`VMess AEAD + WebSocket + TLS` 或 `Shadowsocks` 的 `vless://` / `vmess://` / `ss://` 链接粘贴至面板导入（内置严格 TLS 证书核验与配置原子预检）。
 
 ### 系统工程技术报告与 Zenodo DOI 学术归档 (`dohwanyeo.github.io/MerlinV2Ray`)
 

@@ -32,7 +32,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 
 ## 节点订阅与自建服务端配套
 - **Just My Socks (IT7 / 搬瓦工官方直营订阅)**: 电信 CN2 GIA 与香港 CMI 精品线路，IP 被封免费自动换新 IP，支持 VLESS Reality 定时订阅同步 (https://justmysocks.store)
-- **v2ray.now 一句话自建服务端**: 同账号开源姊妹工具，适合已有海外 VPS 的玩家一键配好带真证书伪装的服务端 (https://v2ray.now/)
+- **自有 VPS 标准节点直连**: 原生兼容自建 VLESS Reality、VMess AEAD 与 Shadowsocks 标准 URI 导入与严格证书校验
 
 ## 安装前常见问题
 1. **华硕原厂固件或原版英文梅林固件可以直接上传安装吗？** 需要路由器后台带有“软件中心”（常见于酷友社梅林改版固件和华硕官改固件）。未刷过的原厂固件需先刷入对应机型的官改或梅林改版固件。

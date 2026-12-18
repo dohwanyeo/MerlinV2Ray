@@ -131,7 +131,7 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 MerlinV2Ray is a clean router-side client and works with any standard `VLESS Reality`, `VMess`, or `Shadowsocks` subscription or your own VPS:
 
 * **Managed VLESS Reality Subscription**: **[Just My Socks](https://justmysocks.store)** (IT7 / BandwagonHost official CN2 GIA & Hong Kong CMI service with free automatic IP replacement and standard Base64 `VLESS Reality` subscriptions).
-* **Self-Hosted VPS Server Toolkit**: **[v2ray.now](https://v2ray.now/)** (sister open-source project [`dohwanyeo/V2Ray`](https://github.com/dohwanyeo/V2Ray) for 1-line TLS-camouflaged server setup and 10-second Cloudflare `cf` CLI rescue).
+* **Self-Hosted Standard VPS Nodes**: Paste any standard `vless://` (`XTLS-Reality`), `vmess://` (`AEAD + WebSocket + TLS`), or `ss://` URI from your own VPS directly into the panel with strict TLS verification and atomic preflight checks.
 
 ### Systems Technical Reports & Zenodo DOI Archive (`dohwanyeo.github.io/MerlinV2Ray`)
 
