@@ -6,13 +6,13 @@
 #   3) Fault Injection A (fresh copy failure -> non-zero exit & clean state)
 #   4) Real published v1.0.0 release archive install -> 3-protocol sync (legacy xray.json without 7914) + live foreign /koolshare/bin/xray daemon
 #   5) Fault Injection G (v1.0.1 P0-2 backup failure -> aborts BEFORE stopping old daemons or wiping /koolshare/merlinray!)
-#   6) Live upgrade v1.0.0 -> v1.0.7: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
+#   6) Live upgrade v1.0.0 -> v1.0.8: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
 #   7) Fault Injection P0-1b: stale disk config lacking 7914 or mismatched mr_loaded_cfg_hash flagged HEALTHY=0 by --doctor & healed by identical-sub sync
 #   8) Fault Injection H (v1.0.1 P1-2 partial mv failure during sync -> returns non-zero & atomically restores both nodes.tsv and xray.json)
 #   9) Fault Injection E + Cron Self-Healing (v1.0.1 P1-1 reload failure tears down no-resolv, keeps mr_sub_sync + mr_watchdog in cron, unattended cron heals!)
 #  10) Fault Injection I (v1.0.1 P1-3a delayed_exit post-start crash -> --doctor HEALTHY=0 -> watchdog removes no-resolv on hard fail & auto-heals on recovery)
 #  11) Fault Injection J & K (v1.0.1 P1-3b iptables/dnsmasq failure rollback + P1-4b conflicting SHADOWSOCKS PREROUTING detected without calling ssconfig.sh)
-#  12) Upgrade rollback v1.0.1 -> broken v1.0.7 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
+#  12) Upgrade rollback v1.0.1 -> broken v1.0.8 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -412,7 +412,7 @@ kill "$PEER100_PID" >/dev/null 2>&1 || true
 wait "$PEER100_PID" 2>/dev/null || true
 echo "  -> [PASS] Regression (Osaka ARM #1 + peer100): Broken upgrade rollback to v1.0.0 kept foreign xray PID ${PEER100_PID} alive, revoked no-resolv & NAT, and preserved nodes.tsv."
 
-# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.7 alongside foreign daemon
+# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.8 alongside foreign daemon
 dbus set mr_mode="global"
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
 
@@ -442,10 +442,10 @@ rm -f "${SANDBOX}/state/fail_backup_cp"
 kill -0 "$FOREIGN_PID"
 echo "  -> [PASS] Fault Injection G (P0-2): Backup failure aborted cleanly with zero data loss."
 
-# 5) Live upgrade REAL v1.0.0 -> v1.0.7!
+# 5) Live upgrade REAL v1.0.0 -> v1.0.8!
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.7" ]
+[ "$(dbus get mr_version)" = "1.0.8" ]
 [ "$(dbus get mr_enable)" = "1" ]
 # Foreign /koolshare/bin/xray --foreign MUST still be alive (P1-4)!
 kill -0 "$FOREIGN_PID"
@@ -458,7 +458,7 @@ DOC_V102="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -q "DISK_CFG_HAS_7914=1" <<<"$DOC_V102"
 grep -q "LOADED_CFG_MATCH=1" <<<"$DOC_V102"
 grep -q "HEALTHY=1" <<<"$DOC_V102"
-echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.7 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
+echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.8 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
 
 # 6) Regression P0-1b: if disk xray.json is out-of-sync with loaded Xray process, --doctor MUST report HEALTHY=0 and identical-sub sync MUST reload!
 dbus set mr_loaded_cfg_hash="0000000000000000000000000000000000000000000000000000000000000000"
@@ -549,7 +549,7 @@ rm -f "${SANDBOX}/state/foreign_ss_chain"
 [ ! -f "${SANDBOX}/state/ssconfig_was_called" ]
 echo "  -> [PASS] Fault Injection J & K (P1-3b / P1-4b): iptables failure rolled back & conflicting proxy refused without calling ssconfig.sh."
 
-# 11) Real v1.0.1 -> broken v1.0.7 rollback + clean v1.0.1 -> v1.0.7 upgrade
+# 11) Real v1.0.1 -> broken v1.0.8 rollback + clean v1.0.1 -> v1.0.8 upgrade
 prepare_historical_pkg "v1.0.1"
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
@@ -560,7 +560,7 @@ prepare_v102_pkg
 printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
 chmod 0755 /tmp/merlinray/bin/chinadns-ng
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
-	echo "[FAIL] Broken v1.0.7 upgrade unexpectedly returned 0!" >&2
+	echo "[FAIL] Broken v1.0.8 upgrade unexpectedly returned 0!" >&2
 	exit 1
 fi
 [ "$(dbus get mr_version)" = "1.0.1" ]
@@ -569,11 +569,11 @@ kill -0 "$FOREIGN_PID"
 
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.7" ]
+[ "$(dbus get mr_version)" = "1.0.8" ]
 [ -z "$(dbus get mr_rollback_reason)" ]
 kill -0 "$FOREIGN_PID"
 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor >/dev/null
-echo "  -> [PASS] Real v1.0.1 -> broken v1.0.7 staged rollback & clean v1.0.7 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
+echo "  -> [PASS] Real v1.0.1 -> broken v1.0.8 staged rollback & clean v1.0.8 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
 
 # 11b) Regression (Osaka Native ARM #2 + dnsdown + fallback + R1 front53 + R2 stop53 + R3 nodata): --doctor 4-layer split telemetry!
 PY3_REAL="$(command -v python3)"
@@ -884,7 +884,7 @@ grep -qx "HEALTH_STATE=dns_restore_failed" <<<"$DOC_STALE"
 grep -qx "HEALTHY=0" <<<"$DOC_STALE"
 rm -f "${SANDBOX}/state/sim_stale_split"
 
-# v1.0.7 regressions: (a) wdbudget reset on healthy --doctor, (b) legacy_disabled_dns_ok vs local_fault, (c) dual-layer allowInsecure rejection
+# v1.0.8 regressions: (a) wdbudget reset on healthy --doctor, (b) legacy_disabled_dns_ok vs local_fault, (c) dual-layer allowInsecure rejection
 printf '3\n' >/tmp/merlinray_front_wd_tries
 printf '100\n' >/tmp/merlinray_front_wd_ts
 DOC_WDRST="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
@@ -895,7 +895,7 @@ grep -qx "HEALTH_STATE=disabled" <<<"$DOC_WDRST"
 mv /koolshare/merlinray/bin/xray /koolshare/merlinray/bin/xray.bak
 mv /koolshare/merlinray/bin/chinadns-ng /koolshare/merlinray/bin/chinadns-ng.bak
 if DOC_FAULT="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
-	echo "[FAIL] Missing v1.0.7 private binaries did not fail --doctor!" >&2
+	echo "[FAIL] Missing v1.0.8 private binaries did not fail --doctor!" >&2
 	exit 1
 fi
 grep -qx "LEGACY_LAYOUT=0" <<<"$DOC_FAULT"
@@ -913,7 +913,7 @@ grep -qx "HEALTH_STATE=legacy_disabled_dns_ok" <<<"$DOC_LEG"
 [ "$(dbus get mr_rollback_reason)" = "legacy_dns_unhealthy:1.0.0" ]
 mv /koolshare/merlinray/bin/xray.bak /koolshare/merlinray/bin/xray
 mv /koolshare/merlinray/bin/chinadns-ng.bak /koolshare/merlinray/bin/chinadns-ng
-dbus set mr_version="1.0.7"
+dbus set mr_version="1.0.8"
 dbus remove mr_rollback_reason
 
 PREV_XRAY_SHA_TLS="$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')"

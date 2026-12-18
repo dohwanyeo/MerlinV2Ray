@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.7"
+[ -z "$PLVER" ] && PLVER="1.0.8"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -303,12 +303,30 @@ udp_port_listening() {
 	return 1
 }
 
+v6only_inodes_inst() {
+	ss_bin=$(command -v ss 2>/dev/null || true)
+	[ -z "$ss_bin" ] && [ -x /usr/sbin/ss ] && ss_bin="/usr/sbin/ss"
+	[ -z "$ss_bin" ] && [ -x /sbin/ss ] && ss_bin="/sbin/ss"
+	[ -z "$ss_bin" ] && [ -x /bin/ss ] && ss_bin="/bin/ss"
+	[ -z "$ss_bin" ] && [ -x /usr/bin/ss ] && ss_bin="/usr/bin/ss"
+	[ -n "$ss_bin" ] || return 1
+	"$ss_bin" -ulne 2>/dev/null | awk '
+	/ino:[0-9]+/ && /v6only:1/ {
+		for (i = 1; i <= NF; i++) {
+			if ($i ~ /^ino:[0-9]+$/) {
+				sub(/^ino:/, "", $i)
+				printf "%s ", $i
+			}
+		}
+	}'
+	return 0
+}
+
 udp_host_port_listening() {
 	uh_host="$1"
 	uh_port="$2"
 	hex=$(printf '%04X' "$uh_port" 2>/dev/null)
-	for pf in /proc/net/udp /proc/net/udp6; do
-		[ -r "$pf" ] || continue
+	if [ -r /proc/net/udp ]; then
 		awk -v h="$uh_host" -v p=":${hex}" '
 		BEGIN {
 			n = split(h, o, ".")
@@ -319,13 +337,44 @@ udp_host_port_listening() {
 		}
 		NR > 1 {
 			u = toupper($2)
-			if (u == ("00000000" p) || u == ("0100007F" p) || u == ("7F000001" p) || (hle != "" && (u == (hle p) || u == (hbe p))) || u == ("00000000000000000000000000000000" p) || u == ("00000000000000000000000001000000" p) || u == ("00000000000000000000000000000001" p)) {
+			if (u == ("00000000" p) || (hle != "" && (u == (hle p) || u == (hbe p)))) {
 				found=1; exit
 			}
 		}
-		END { exit(found ? 0 : 1) }' "$pf" 2>/dev/null && return 0
-	done
-	netstat -uln 2>/dev/null | grep -Eq "(0\.0\.0\.0|127\.0\.0\.1|${uh_host}|::)[:.]${uh_port}[ \t]" && return 0
+		END { exit(found ? 0 : 1) }' /proc/net/udp 2>/dev/null && return 0
+	fi
+	if [ -r /proc/net/udp6 ]; then
+		v6o_has_ss="1"
+		v6o_list=$(v6only_inodes_inst) || v6o_has_ss="0"
+		def_v6o="0"
+		if [ "$v6o_has_ss" = "0" ] && [ -r /proc/sys/net/ipv6/bindv6only ]; then
+			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
+		fi
+		awk -v h="$uh_host" -v p=":${hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" '
+		BEGIN {
+			n = split(h, o, ".")
+			if (n == 4) {
+				hle = sprintf("%02X%02X%02X%02X", o[4]+0, o[3]+0, o[2]+0, o[1]+0)
+				hbe = sprintf("%02X%02X%02X%02X", o[1]+0, o[2]+0, o[3]+0, o[4]+0)
+			} else { hle = ""; hbe = "" }
+		}
+		NR > 1 {
+			u = toupper($2)
+			ino = $10
+			if (hle != "" && (u == ("0000000000000000FFFF0000" hle p) || u == ("00000000000000000000FFFF" hbe p))) {
+				found=1; exit
+			}
+			if (u == ("00000000000000000000000000000000" p)) {
+				if (index(v6o, " " ino " ") == 0 && def_v6o != "1") {
+					found=1; exit
+				}
+			}
+		}
+		END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
+	fi
+	if [ ! -r /proc/net/udp ]; then
+		netstat -uln 2>/dev/null | grep -Eq "(0\.0\.0\.0|${uh_host})[:.]${uh_port}[ \t]" && return 0
+	fi
 	return 1
 }
 
@@ -531,23 +580,56 @@ list_udp_port_owners_inst() {
 		NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
 			a = substr($2, 1, 8)
 			ip = h2d(substr(a,7,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,1,2))
-			print ip ":" $10
+			print "inet4|" ip "|" $10
 		}' /proc/net/udp 2>/dev/null || true)
 		[ -n "$lr4" ] && lupo_rows="${lupo_rows} ${lr4}"
 	fi
 	if [ -r /proc/net/udp6 ]; then
-		lr6=$(awk -v p=":${lupo_hex}" '
+		v6o_has_ss="1"
+		v6o_list=$(v6only_inodes_inst) || v6o_has_ss="0"
+		def_v6o="0"
+		if [ "$v6o_has_ss" = "0" ] && [ -r /proc/sys/net/ipv6/bindv6only ]; then
+			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
+		fi
+		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" '
+		function h2d(s,   i, c, v, d) {
+			v = 0
+			for (i = 1; i <= length(s); i++) {
+				c = toupper(substr(s, i, 1))
+				d = index("0123456789ABCDEF", c) - 1
+				if (d < 0) return 0
+				v = v * 16 + d
+			}
+			return v
+		}
 		NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
 			u = toupper(substr($2, 1, 32))
-			if (u == "00000000000000000000000000000000") print "0.0.0.0:" $10
-			else if (u == "00000000000000000000000001000000" || u == "00000000000000000000000000000001") print "127.0.0.1:" $10
+			ino = $10
+			if (u == "00000000000000000000000000000000") {
+				if (index(v6o, " " ino " ") > 0 || def_v6o == "1") print "inet6_only|::|" ino
+				else print "inet6_dual|::|" ino
+			} else if (u == "00000000000000000000000001000000" || u == "00000000000000000000000000000001") {
+				print "inet6_only|::1|" ino
+			} else if (substr(u, 1, 24) == "0000000000000000FFFF0000") {
+				a = substr(u, 25, 8)
+				ip = h2d(substr(a,7,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,1,2))
+				print "inet6_mapped|" ip "|" ino
+			} else if (substr(u, 1, 24) == "00000000000000000000FFFF") {
+				a = substr(u, 25, 8)
+				ip = h2d(substr(a,1,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,7,2))
+				print "inet6_mapped|" ip "|" ino
+			} else {
+				print "inet6_only|v6|" ino
+			}
 		}' /proc/net/udp6 2>/dev/null || true)
 		[ -n "$lr6" ] && lupo_rows="${lupo_rows} ${lr6}"
 	fi
 	[ -n "$lupo_rows" ] || return 0
 	for srow in $lupo_rows; do
-		sip=${srow%%:*}
-		sino=${srow#*:}
+		sfam=${srow%%|*}
+		srest=${srow#*|}
+		sip=${srest%%|*}
+		sino=${srest#*|}
 		for fd in /proc/[0-9]*/fd/*; do
 			[ -L "$fd" ] || continue
 			if [ "$(readlink "$fd" 2>/dev/null || true)" = "socket:[${sino}]" ]; then
@@ -563,7 +645,7 @@ list_udp_port_owners_inst() {
 						*"/state/dnsmasq"*|*"--conf-file=/dev/null"*) side_dns="1" ;;
 					esac
 				fi
-				printf '%s|%s|%s|%s|%s\n' "$sip" "$opid" "$ocomm" "$ost" "$side_dns"
+				printf '%s|%s|%s|%s|%s|%s\n' "$sfam" "$sip" "$opid" "$ocomm" "$ost" "$side_dns"
 				break
 			fi
 		done
@@ -574,13 +656,18 @@ endpoint_owner_for_host_inst() {
 	eof_host="$1"
 	eof_rows="$2"
 	printf '%s\n' "$eof_rows" | awk -F '|' -v h="$eof_host" '
-	NF >= 5 {
-		if ($1 == h) { exact = $0 }
-		else if ($1 == "0.0.0.0") { wild = $0 }
+	NF >= 6 {
+		fam = $1; addr = $2
+		if (fam == "inet4" && addr == h) { if (p1 == "") p1 = $0 }
+		else if (fam == "inet6_mapped" && addr == h) { if (p2 == "") p2 = $0 }
+		else if (fam == "inet4" && addr == "0.0.0.0") { if (p3 == "") p3 = $0 }
+		else if (fam == "inet6_dual" && addr == "::") { if (p4 == "") p4 = $0 }
 	}
 	END {
-		if (exact != "") print exact
-		else if (wild != "") print wild
+		if (p1 != "") print p1
+		else if (p2 != "") print p2
+		else if (p3 != "") print p3
+		else if (p4 != "") print p4
 	}'
 }
 
@@ -594,9 +681,9 @@ dnsmasq_gens_for_hosts_inst() {
 	for fh in $dgh_hosts; do
 		mrow=$(endpoint_owner_for_host_inst "$fh" "$dgh_rows")
 		[ -n "$mrow" ] || continue
-		m_pid=$(printf '%s' "$mrow" | cut -d '|' -f 2)
-		m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 3)
-		m_st=$(printf '%s' "$mrow" | cut -d '|' -f 4)
+		m_pid=$(printf '%s' "$mrow" | cut -d '|' -f 3)
+		m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 4)
+		m_st=$(printf '%s' "$mrow" | cut -d '|' -f 5)
 		m_cmd=$(tr '\000' ' ' <"/proc/$m_pid/cmdline" 2>/dev/null || true)
 		case "$m_cmd" in *"/state/dnsmasq"*) continue ;; esac
 		if [ "$m_comm" = "dnsmasq" ] && [ -n "$m_pid" ] && [ -n "$m_st" ]; then
@@ -699,12 +786,12 @@ detect_installer_dns_frontend() {
 	if [ "$INST_FRONT_PORT" != "0" ]; then
 		owner_rows=$(list_udp_port_owners_inst "$INST_FRONT_PORT" || true)
 		if [ -n "$owner_rows" ]; then
-			while IFS='|' read -r sip _opid ocomm _ost side_dns; do
+			while IFS='|' read -r sfam sip _opid ocomm _ost side_dns; do
 				[ -n "$sip" ] || continue
 				if [ "$ocomm" = "dnsmasq" ] && [ "$side_dns" = "0" ]; then
-					if [ "$sip" = "0.0.0.0" ]; then
+					if { [ "$sfam" = "inet4" ] && [ "$sip" = "0.0.0.0" ]; } || { [ "$sfam" = "inet6_dual" ] && [ "$sip" = "::" ]; }; then
 						wildcard_bound="1"
-					elif [ "$sip" != "127.0.0.53" ] && [ "$sip" != "127.0.0.54" ] && [ "$sip" != "223.5.5.5" ] && [ "$sip" != "119.29.29.29" ]; then
+					elif { [ "$sfam" = "inet4" ] || [ "$sfam" = "inet6_mapped" ]; } && [ "$sip" != "127.0.0.53" ] && [ "$sip" != "127.0.0.54" ] && [ "$sip" != "223.5.5.5" ] && [ "$sip" != "119.29.29.29" ]; then
 						bound_dnsmasq_hosts="${bound_dnsmasq_hosts} ${sip}"
 					fi
 				fi
@@ -748,7 +835,7 @@ EOF_IOWN
 			if [ -z "$mrow" ]; then
 				INST_MANAGED_FRONT_HOSTS="${INST_MANAGED_FRONT_HOSTS:+$INST_MANAGED_FRONT_HOSTS }$fh"
 			else
-				m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 3)
+				m_comm=$(printf '%s' "$mrow" | cut -d '|' -f 4)
 				if [ "$m_comm" = "dnsmasq" ]; then
 					INST_MANAGED_FRONT_HOSTS="${INST_MANAGED_FRONT_HOSTS:+$INST_MANAGED_FRONT_HOSTS }$fh"
 				else
@@ -891,9 +978,19 @@ restart_and_verify_direct_dns() {
 					INST_DNS_RESTORE_RESULT="restored"
 					return 0
 				elif [ "$fp_res" = "unverified" ]; then
-					dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
-					INST_DNS_RESTORE_RESULT="unverified"
-					return 0
+					sleep 0.35 2>/dev/null || sleep 1
+					still_up="1"
+					for cfh in $check_targets; do
+						if ! udp_host_port_listening "$cfh" "$INST_FRONT_PORT"; then
+							still_up="0"
+							break
+						fi
+					done
+					if [ "$still_up" = "1" ]; then
+						dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
+						INST_DNS_RESTORE_RESULT="unverified"
+						return 0
+					fi
 				fi
 			fi
 		fi

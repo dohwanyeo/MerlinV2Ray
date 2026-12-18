@@ -35,11 +35,11 @@
 
 ---
 
-# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.7)
+# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.8)
 
 Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
 
-**MerlinV2Ray (`v1.0.7`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.12 ~ 7.25 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
+**MerlinV2Ray (`v1.0.8`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.13 ~ 7.25 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
 
 ---
 
@@ -69,7 +69,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 > [!IMPORTANT]
 > **Two Router Prerequisites Before Installing**:
-> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.12 ~ 7.25 MiB` tarball plus backup snapshot headroom).
+> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.13 ~ 7.25 MiB` tarball plus backup snapshot headroom).
 > 2. For 1-line SSH or desktop AI installation, set **Administration -> System -> Enable SSH** to **`LAN Only`**. Prefer WebUI upload? Download your matching `.tar.gz` below and upload it directly in **Software Center -> Offline Install**.
 
 ---
@@ -116,7 +116,7 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 
 <br>
 
-| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.7 Clean Isolation |
+| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.8 Clean Isolation |
 | :--- | :--- | :--- |
 | **Admin UI Integrity** | Loads remote Gist scripts and unescaped HTML banners inside authenticated router admin pages | `Module_merlinray.asp` makes **0 external HTTP requests, shows 0 ad banners, and sends 0 telemetry** (enforced by CI Gate 5) |
 | **Plugin Coexistence** | Overwrites `/koolshare/bin/xray` and calls `killall`, breaking other installed router tools | Isolates binaries inside `/koolshare/merlinray/bin/` and manages daemons strictly via owned PID files + `/proc/<pid>/cmdline` |
@@ -145,7 +145,7 @@ All core engineering invariants are published as citable technical notes authore
 | **`TR-2026-04`** | VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/paper.pdf) |
 
 * **[Systems Research Archive & 20-DOI Master Bibliography](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
-* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.7)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.8)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
 
 ---
 

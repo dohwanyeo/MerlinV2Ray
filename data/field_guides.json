@@ -12,12 +12,12 @@
   "aiPages": {
     "pagesTitleZh": "MerlinV2Ray 自动化验证门禁复现与 Zenodo 文献协议规范 | 学术归档",
     "pagesTitleEn": "MerlinV2Ray 5-Gate CI Reproduction & Academic Protocol Archive",
-    "pagesDescZh": "提供 MerlinV2Ray v1.0.7 五道 QEMU/BusyBox 自动化门禁的 Linux 本地复现步骤、5 枚 Zenodo DOI 校验摘要对账方法与形式化 ::ILANG::v5.0 协议源码。",
-    "pagesDescEn": "Reproduce MerlinV2Ray v1.0.7 five-gate QEMU and BusyBox verification suites, audit five Zenodo DOI checksums, and inspect the ::ILANG::v5.0 protocol.",
+    "pagesDescZh": "提供 MerlinV2Ray v1.0.8 五道 QEMU/BusyBox 自动化门禁的 Linux 本地复现步骤、5 枚 Zenodo DOI 校验摘要对账方法与形式化 ::ILANG::v5.0 协议源码。",
+    "pagesDescEn": "Reproduce MerlinV2Ray v1.0.8 five-gate QEMU and BusyBox verification suites, audit five Zenodo DOI checksums, and inspect the ::ILANG::v5.0 protocol.",
     "pagesH1Zh": "五道 QEMU 自动化验证门禁复现与形式化协议档案",
     "pagesH1En": "Five-Gate QEMU Verification Reproduction & Formal Protocol Archive",
-    "pagesLeadZh": "本页面向系统研究者与独立审稿人提供 MerlinV2Ray v1.0.7 的完整离线复现流程：包含 Ubuntu 24.04 环境下的双工具链构建、QEMU 用户态 7913/7914 域名解析回环实测、BusyBox ash 13 项故障注入沙箱以及形式化工程书原文。",
-    "pagesLeadEn": "This archive entry provides researchers and independent auditors with deterministic Linux reproduction commands for MerlinV2Ray v1.0.7: dual-toolchain builds, QEMU user-mode 7913/7914 DNS loopback tests, 13 BusyBox ash fault-injection cases, and the formal protocol specification."
+    "pagesLeadZh": "本页面向系统研究者与独立审稿人提供 MerlinV2Ray v1.0.8 的完整离线复现流程：包含 Ubuntu 24.04 环境下的双工具链构建、QEMU 用户态 7913/7914 域名解析回环实测、BusyBox ash 13 项故障注入沙箱以及形式化工程书原文。",
+    "pagesLeadEn": "This archive entry provides researchers and independent auditors with deterministic Linux reproduction commands for MerlinV2Ray v1.0.8: dual-toolchain builds, QEMU user-mode 7913/7914 DNS loopback tests, 13 BusyBox ash fault-injection cases, and the formal protocol specification."
   },
   "guides": {
     "split-horizon-dns-tcp-tunnel": {
@@ -100,7 +100,7 @@
         {
           "heading": "第一步：识别“伪在线”与 7914 隧道配置漂移",
           "paragraphs": [
-            "许多用户在升级路由器插件后只看面板上的 PID 数字，忽略了运行中进程实际加载的内存配置可能仍是旧版文件。MerlinV2Ray v1.0.7 在每次启动成功时都会把磁盘 /koolshare/merlinray/xray.json 的 SHA-256 摘要记入 skipd 键值 mr_loaded_cfg_hash。",
+            "许多用户在升级路由器插件后只看面板上的 PID 数字，忽略了运行中进程实际加载的内存配置可能仍是旧版文件。MerlinV2Ray v1.0.8 在每次启动成功时都会把磁盘 /koolshare/merlinray/xray.json 的 SHA-256 摘要记入 skipd 键值 mr_loaded_cfg_hash。",
             "在 SSH 终端运行 --doctor 时，脚本会同时核对磁盘配置是否含有 127.0.0.1:7914 入站、运行摘要是否与磁盘一致，以及内核 /proc/net/tcp 与 /proc/net/udp 套接字是否真正处于监听态，彻底杜绝绿灯断网。"
           ]
         },
@@ -116,7 +116,7 @@
         {
           "heading": "Step 1: Catching Stale-Daemon Drift Beyond Naive PID Checks",
           "paragraphs": [
-            "Checking only whether an xray PID exists misses the classic failure where a long-running process still holds an older configuration lacking the local 127.0.0.1:7914 DNS inbound. MerlinV2Ray v1.0.7 records the SHA-256 hash of /koolshare/merlinray/xray.json into skipd key mr_loaded_cfg_hash on every verified launch.",
+            "Checking only whether an xray PID exists misses the classic failure where a long-running process still holds an older configuration lacking the local 127.0.0.1:7914 DNS inbound. MerlinV2Ray v1.0.8 records the SHA-256 hash of /koolshare/merlinray/xray.json into skipd key mr_loaded_cfg_hash on every verified launch.",
             "Running the --doctor command cross-checks disk schema completeness, loaded-hash parity, and hexadecimal socket states in /proc/net/tcp and /proc/net/udp before reporting HEALTHY=1."
           ]
         },
@@ -133,67 +133,67 @@
       "code": "FG-2026-02",
       "titleZh": "华硕梅林 67 款机型离线包选型与内核位宽 SSH 自检指南 | MerlinV2Ray",
       "titleEn": "Merlin 67-Router Package Match & ABI Check Guide | MerlinV2Ray",
-      "descZh": "解决 TUF-AX3000、RT-AC68U、TX-AX6000、TUF-BE6500 等梅林路由器选错 32/64 位安装包报错问题，附 uname 内核检测与 v1.0.7 七包精确字节对照表。",
-      "descEn": "Avoid Exec format error and kernel-too-old crashes on RT-AC68U, TUF-AX3000, and Wi-Fi 7 Merlin routers with SSH ABI detection and v1.0.7 package sizes.",
+      "descZh": "解决 TUF-AX3000、RT-AC68U、TX-AX6000、TUF-BE6500 等梅林路由器选错 32/64 位安装包报错问题，附 uname 内核检测与 v1.0.8 七包精确字节对照表。",
+      "descEn": "Avoid Exec format error and kernel-too-old crashes on RT-AC68U, TUF-AX3000, and Wi-Fi 7 Merlin routers with SSH ABI detection and v1.0.8 package sizes.",
       "h1Zh": "67 款华硕与网件改版固件路由器选包核对与内核 ABI 现场自检指南",
       "h1En": "Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models",
       "subtitleZh": "对应学术档案 TR-2026-02（DOI: 10.5281/zenodo.25311963）的硬件选包与实测体积指南",
-      "subtitleEn": "Hardware verification and exact v1.0.7 archive size guide accompanying TR-2026-02",
+      "subtitleEn": "Hardware verification and exact v1.0.8 archive size guide accompanying TR-2026-02",
       "summaryZh": "不同世代的博通或高通路由器存在 32 位与 64 位用户态分化（如 TUF-AX3000 / RT-AX58U 需装 32 位 hnd 包、ZenWiFi BD4 需装 32 位 ipq32 包、RT-AX86U / RT-AC86U 适用 64 位 hnd_v8 包），而 RT-AC68U 等 Linux 2.6.36 老机型必须使用 Go 1.23 专版 arm 包。不确定机型时，用下方命令一秒确认。",
       "summaryEn": "Router firmware SDKs split across 32-bit and 64-bit userspace (for example TUF-AX3000 and RT-AX58U use 32-bit hnd while RT-AX86U and RT-AC86U use 64-bit hnd_v8), and Linux 2.6.36 boards require the Go 1.23 arm build. Verify your exact target in seconds below.",
       "checklistHeadersZh": [
         "离线包文件",
         "适用架构与内核",
-        "v1.0.7 精确体积 (字节)",
+        "v1.0.8 精确体积 (字节)",
         "典型代表路由器"
       ],
       "checklistHeadersEn": [
         "Archive Filename",
         "Userspace ABI & Kernel",
-        "v1.0.7 Size (Exact Bytes)",
+        "v1.0.8 Size (Exact Bytes)",
         "Representative Models"
       ],
       "checklistRowsZh": [
         [
           "merlinray_hnd_v8.tar.gz",
           "aarch64 (64 位) · Linux 4.1 / 4.19",
-          "7.25 MiB (7,602,720 B)",
+          "7.25 MiB (7,606,085 B)",
           "RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98"
         ],
         [
           "merlinray_hnd.tar.gz",
           "armv7l (32 位) · Linux 4.1 / 4.19",
-          "7.15 MiB (7,492,739 B)",
+          "7.15 MiB (7,495,767 B)",
           "TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U"
         ],
         [
           "merlinray_mtk.tar.gz",
           "aarch64 (64 位) · Linux 5.4",
-          "7.25 MiB (7,602,710 B)",
+          "7.25 MiB (7,606,080 B)",
           "TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7"
         ],
         [
           "merlinray_ipq64.tar.gz",
           "aarch64 (64 位) · Linux 5.4 Wi-Fi 7",
-          "7.25 MiB (7,602,711 B)",
+          "7.25 MiB (7,606,079 B)",
           "TUF-BE6500"
         ],
         [
           "merlinray_ipq32.tar.gz",
           "armv7l (32 位) · Linux 5.4 Wi-Fi 7",
-          "7.15 MiB (7,492,744 B)",
+          "7.15 MiB (7,495,771 B)",
           "ZenWiFi BD4"
         ],
         [
           "merlinray_qca.tar.gz",
           "armv7l (32 位) · Linux 4.4",
-          "7.15 MiB (7,492,740 B)",
+          "7.15 MiB (7,495,768 B)",
           "RT-AX89X"
         ],
         [
           "merlinray_arm.tar.gz",
           "armv7l (32 位) · Linux 2.6.36 (Go 1.23)",
-          "6.12 MiB (6,419,984 B)",
+          "6.13 MiB (6,423,473 B)",
           "RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000"
         ]
       ],
@@ -201,43 +201,43 @@
         [
           "merlinray_hnd_v8.tar.gz",
           "aarch64 (64-bit) · Linux 4.1 / 4.19",
-          "7.25 MiB (7,602,720 B)",
+          "7.25 MiB (7,606,085 B)",
           "RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98"
         ],
         [
           "merlinray_hnd.tar.gz",
           "armv7l (32-bit) · Linux 4.1 / 4.19",
-          "7.15 MiB (7,492,739 B)",
+          "7.15 MiB (7,495,767 B)",
           "TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U"
         ],
         [
           "merlinray_mtk.tar.gz",
           "aarch64 (64-bit) · Linux 5.4",
-          "7.25 MiB (7,602,710 B)",
+          "7.25 MiB (7,606,080 B)",
           "TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7"
         ],
         [
           "merlinray_ipq64.tar.gz",
           "aarch64 (64-bit) · Linux 5.4 Wi-Fi 7",
-          "7.25 MiB (7,602,711 B)",
+          "7.25 MiB (7,606,079 B)",
           "TUF-BE6500"
         ],
         [
           "merlinray_ipq32.tar.gz",
           "armv7l (32-bit) · Linux 5.4 Wi-Fi 7",
-          "7.15 MiB (7,492,744 B)",
+          "7.15 MiB (7,495,771 B)",
           "ZenWiFi BD4"
         ],
         [
           "merlinray_qca.tar.gz",
           "armv7l (32-bit) · Linux 4.4",
-          "7.15 MiB (7,492,740 B)",
+          "7.15 MiB (7,495,768 B)",
           "RT-AX89X"
         ],
         [
           "merlinray_arm.tar.gz",
           "armv7l (32-bit) · Linux 2.6.36 (Go 1.23)",
-          "6.12 MiB (6,419,984 B)",
+          "6.13 MiB (6,423,473 B)",
           "RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000"
         ]
       ],
@@ -284,8 +284,8 @@
       "h1En": "Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback",
       "subtitleZh": "对应学术档案 TR-2026-03（DOI: 10.5281/zenodo.25311966）的闪存维护与升降级操作手册",
       "subtitleEn": "Storage maintenance and safe upgrade/rollback guide accompanying TR-2026-03",
-      "summaryZh": "老款华硕路由器的 /jffs 分区往往只有 32 至 64 MiB。因为 MerlinV2Ray v1.0.7 在覆盖升级前会先建立带 SHA-256 清单的完整快照备份，装前确认 15 MiB 可用空间即可确保断电或拷盘异常时 100% 自动回滚到升级前状态。",
-      "summaryEn": "Older routers often expose only 32 to 64 MiB of /jffs flash. Because MerlinV2Ray v1.0.7 creates a SHA-256 verified backup snapshot prior to mutating files, confirming 15 MiB of effective headroom guarantees clean rollback even on interrupted writes.",
+      "summaryZh": "老款华硕路由器的 /jffs 分区往往只有 32 至 64 MiB。因为 MerlinV2Ray v1.0.8 在覆盖升级前会先建立带 SHA-256 清单的完整快照备份，装前确认 15 MiB 可用空间即可确保断电或拷盘异常时 100% 自动回滚到升级前状态。",
+      "summaryEn": "Older routers often expose only 32 to 64 MiB of /jffs flash. Because MerlinV2Ray v1.0.8 creates a SHA-256 verified backup snapshot prior to mutating files, confirming 15 MiB of effective headroom guarantees clean rollback even on interrupted writes.",
       "checklistHeadersZh": [
         "运维场景",
         "路由器 SSH 执行命令",

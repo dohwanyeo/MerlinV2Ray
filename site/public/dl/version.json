@@ -1,80 +1,80 @@
 {
   "name": "MerlinV2Ray",
   "module": "merlinray",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "xray_core": "v26.11.9",
   "xray_core_legacy_arm": "v25.1.30",
   "chinadns_ng": "2025.08.09",
   "packages": {
     "arm": {
       "filename": "merlinray_arm.tar.gz",
-      "bytes": 6419984,
-      "mib": 6.12,
+      "bytes": 6423473,
+      "mib": 6.13,
       "xray_core": "v25.1.30",
       "go_min_kernel": "2.6.32+",
-      "sha256": "308ffdc5548c740ac88557f61d868d1bb748e22ff2481dcde846a657e0907823",
-      "md5": "25bbd044ff57adfb8aa0b0d921886830",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_arm.tar.gz"
+      "sha256": "4bee320f4b8421a7ca2fc65a1c8672150d826ecb4fc39320b334456482031d42",
+      "md5": "f5ba80bc347772b4f5f264a0cae39a48",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_arm.tar.gz"
     },
     "hnd": {
       "filename": "merlinray_hnd.tar.gz",
-      "bytes": 7492739,
+      "bytes": 7495767,
       "mib": 7.15,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "61ce1ef2c8e100643d1c7f98aa75d9234e79b3671dde4ae6e174edd2c5ffd5b2",
-      "md5": "e555fbd312d6dcddf06582d4087ebe2f",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_hnd.tar.gz"
+      "sha256": "5515ab43bda9488df08b99cb52a66c13f9cf32978cf2c5978b0cb06daa741622",
+      "md5": "f0f695fd431a0ed8b9580bd1535756df",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_hnd.tar.gz"
     },
     "hnd_v8": {
       "filename": "merlinray_hnd_v8.tar.gz",
-      "bytes": 7602720,
+      "bytes": 7606085,
       "mib": 7.25,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "e97f069f2c65e8539a26076fbd13745b77c86c73242e7dbb9c79cd3e1dfa30b4",
-      "md5": "2e613e2fc9e893041e1a2aec0da53086",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_hnd_v8.tar.gz"
+      "sha256": "6544931e187cd201681cb9731198a4356dc7784e5934449afe2fe077ee195b65",
+      "md5": "45bc5b7ba4f47f05f180ed46479a9bd1",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_hnd_v8.tar.gz"
     },
     "ipq32": {
       "filename": "merlinray_ipq32.tar.gz",
-      "bytes": 7492744,
+      "bytes": 7495771,
       "mib": 7.15,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "d97de4a7b8d49a932c003598cd7cd32bd7c4c7fcbf8b7c17c6a323818043d556",
-      "md5": "dec1d37fc90542f42a66e7cf63cc1aeb",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_ipq32.tar.gz"
+      "sha256": "9dad6574c9515cdf155cb328e4fd699b1c9658db5ef1e93b632d3ff15e6dabdd",
+      "md5": "421bb63da393596c31925bca5372a7bf",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_ipq32.tar.gz"
     },
     "ipq64": {
       "filename": "merlinray_ipq64.tar.gz",
-      "bytes": 7602711,
+      "bytes": 7606079,
       "mib": 7.25,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "12e88c6ee0bf9fd406f775ab3f80578d9461d76e43bef107511d045d7d2e862e",
-      "md5": "f4737ce4bf83d7221d2400c493423aab",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_ipq64.tar.gz"
+      "sha256": "0ad4446de759046b702da2b0883bcdd4fb9c4e2655e9cedbccd14315eaf65d04",
+      "md5": "f77f35bbab73cffcc3c160292519fd8e",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_ipq64.tar.gz"
     },
     "mtk": {
       "filename": "merlinray_mtk.tar.gz",
-      "bytes": 7602710,
+      "bytes": 7606080,
       "mib": 7.25,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "50a88f590df48a96484124a9c99dc005ef5bcb2d313db4bdf35b7086567d2e23",
-      "md5": "2ce1d73f96df093862c7713ced3d8e4b",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_mtk.tar.gz"
+      "sha256": "53585b83bcd48d3c3c2070421b7880484f19156a06c9e17b7850420f4d28e664",
+      "md5": "c46495f129ff39815c65d6402b576f6e",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_mtk.tar.gz"
     },
     "qca": {
       "filename": "merlinray_qca.tar.gz",
-      "bytes": 7492740,
+      "bytes": 7495768,
       "mib": 7.15,
       "xray_core": "v26.11.9",
       "go_min_kernel": "3.2+",
-      "sha256": "9ceb2cb0a0d6d8ccb0dc1e49e7aff39426e38667b9ecbdaf6eab37f7a1137b94",
-      "md5": "4c39160ffd105df11680af0db104d4f7",
-      "url": "https://merlinv2ray.com/dl/v1.0.7/merlinray_qca.tar.gz"
+      "sha256": "f0d6e20c950843d90be9035de537d8176c55d467c41deef93c4e96e8fa97195b",
+      "md5": "b52af9d80277484fb5ed74ce31b9eca7",
+      "url": "https://merlinv2ray.com/dl/v1.0.8/merlinray_qca.tar.gz"
     }
   }
 }

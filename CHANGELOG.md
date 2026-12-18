@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.8] - 2026-12-18
+
+- 订阅同步与定时更新（`mr_sub.sh sync`、`cron`、`migrate_schema`）将当前选定节点从位置行号改为规范化出站配置指纹（`mr_active_fp`）与显示名联合绑定：前方或中间节点因不安全 TLS 参数过滤、上游增删或顺序重排导致行号变化时，原选定合规节点自动映射到新表对应行且落盘配置逐字节不变；若原选定节点被上游删除、违规开启跳过证书校验或出现不可区分重复项，立即拒绝静默切换至首行节点并提示手动重选。
+- 统一补齐 `VLESS` 与 `VMess` 五种跳过证书校验参数别名（`allowInsecure`、`insecure`、`skip-cert-verify`、`skipCertVerify`、`tlsAllowInsecure`，大小写无关）的入口拒收与落盘校验规则。
+- 双栈地址族套接字归属识别（`mr_base.sh`、`plugin/merlinray/install.sh`、`sh/install.sh`）：按 `inet4`、`inet6_mapped`、`inet4 0.0.0.0`、`inet6_dual ::` 四级优先级判定 IPv4 前端入口持有进程，彻底排除 `[::1]:53` 与 `IPV6_V6ONLY=1` 的 `[::]:53` 纯 IPv6 独立解析服务干扰，确保双栈同机共存下停用、回滚与卸载均可靠重载主 `dnsmasq` 恢复全量域名解析且不触碰 IPv6 独立进程。
+- `mr_config.sh watchdog` 在仅存重试计数而缺失冷却起始时间戳时自动原子补齐当前时间戳并进入有界冷却保护窗口，期满自动恢复单次试探自愈；无探测工具环境下重启 `dnsmasq` 后增加端口稳定窗口以消除首个查询竞态。
+- `sh/install.sh --doctor` 在 `LEGACY_LAYOUT=1` 且缺少 DNS 查询工具（`DNS_FRONT_OK=unverified`）时严格返回 `HEALTH_STATE=unverified_probe`，仅在实测 `DNS_FRONT_OK=1` 时输出 `legacy_disabled_dns_ok`；`tests/qemu_elf_gate.sh` 原生兼容 `aarch64` 主机直跑测试。
+
 ## [1.0.7] - 2026-12-17
 
 - 按目标前端地址、端口与通配监听覆盖关系逐端点判定 UDP 套接字归属，拆分受管 `dnsmasq` 入口与第三方自定义解析器入口：同机其他内网地址运行独立 DNS 服务时，停用、升级回滚与卸载三条路径均精确重载主 `dnsmasq` 并校验受管进程代次替换及双类域名探针，同时严保同机独立 DNS 进程 PID 不变。

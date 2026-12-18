@@ -299,7 +299,7 @@ teardown_dataplane() {
 	mr_kill_owned "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN"
 	mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
 	mr_del mr_loaded_cfg_hash
-	rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+	rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
 	for setname in mr_whitelist mr_blacklist mr_gfwlist mr_chnroute; do
 		ipset destroy "$setname" >/dev/null 2>&1 || true
 	done
@@ -389,6 +389,27 @@ do_reload() {
 	return 0
 }
 
+mr_now_epoch() {
+	ne_ts=$(date +%s 2>/dev/null || true)
+	case "$ne_ts" in ''|*[!0-9]*|0) ne_ts="" ;; esac
+	if [ -z "$ne_ts" ] && [ -r /proc/uptime ]; then
+		ne_ts=$(awk '{printf "%d\n", $1 + 1}' /proc/uptime 2>/dev/null || true)
+	fi
+	case "$ne_ts" in ''|*[!0-9]*) ne_ts="1" ;; esac
+	printf '%s\n' "$ne_ts"
+}
+
+mr_write_wd_front_state() {
+	wws_cnt="$1"
+	wws_ts="$2"
+	wws_tc="/tmp/.merlinray_front_wd_tries.$$"
+	wws_tt="/tmp/.merlinray_front_wd_ts.$$"
+	printf '%s\n' "$wws_cnt" >"$wws_tc" && mv -f "$wws_tc" /tmp/merlinray_front_wd_tries || rm -f "$wws_tc"
+	if [ -n "$wws_ts" ] && [ "$wws_ts" -gt 0 ] 2>/dev/null; then
+		printf '%s\n' "$wws_ts" >"$wws_tt" && mv -f "$wws_tt" /tmp/merlinray_front_wd_ts || rm -f "$wws_tt"
+	fi
+}
+
 do_watchdog() {
 	[ "$(mr_get mr_enable)" = "1" ] || return 0
 	if mr_check_runtime_health; then
@@ -413,8 +434,7 @@ do_watchdog() {
 				wd_cnt=$(sed -n '1p' /tmp/merlinray_front_wd_tries 2>/dev/null | tr -d '\r\n ')
 				case "$wd_cnt" in ''|*[!0-9]*) wd_cnt=0 ;; esac
 			fi
-			now_ts=$(date +%s 2>/dev/null || echo 0)
-			case "$now_ts" in ''|*[!0-9]*) now_ts=0 ;; esac
+			now_ts=$(mr_now_epoch)
 			if [ "$wd_cnt" -ge 3 ]; then
 				cd_sec="${MR_WD_COOLDOWN_SEC:-1800}"
 				case "$cd_sec" in ''|*[!0-9]*) cd_sec=1800 ;; esac
@@ -423,12 +443,18 @@ do_watchdog() {
 					last_ts=$(sed -n '1p' /tmp/merlinray_front_wd_ts 2>/dev/null | tr -d '\r\n ')
 					case "$last_ts" in ''|*[!0-9]*) last_ts=0 ;; esac
 				fi
-				if [ "$last_ts" -le 0 ] || [ "$now_ts" -lt $((last_ts + cd_sec)) ]; then
+				if [ "$last_ts" -le 0 ] || [ "$now_ts" -lt "$last_ts" ]; then
+					mr_write_wd_front_state "$wd_cnt" "$now_ts"
+					mr_set mr_wd_front_cooldown "1"
+					echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次服务调用上限，已补齐冷却起始时间戳并进入 ${cd_sec}s 冷却保护窗口。"
+					return 1
+				fi
+				if [ "$now_ts" -lt $((last_ts + cd_sec)) ]; then
 					mr_set mr_wd_front_cooldown "1"
 					echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次服务调用上限，处于 ${cd_sec}s 冷却保护窗口，暂停重复重启。"
 					return 1
 				fi
-				printf '%s\n' "$now_ts" >/tmp/merlinray_front_wd_ts
+				mr_write_wd_front_state "$wd_cnt" "$now_ts"
 				echo_date "Watchdog 前端 dnsmasq 冷却保护窗口（${cd_sec}s）已满，执行单次受控恢复试探..."
 				if mr_restart_and_verify_dnsmasq 1 watchdog; then
 					rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
@@ -442,8 +468,7 @@ do_watchdog() {
 				return 1
 			fi
 			wd_cnt=$((wd_cnt + 1))
-			printf '%s\n' "$wd_cnt" >/tmp/merlinray_front_wd_tries
-			[ "$now_ts" -gt 0 ] && printf '%s\n' "$now_ts" >/tmp/merlinray_front_wd_ts
+			mr_write_wd_front_state "$wd_cnt" "$now_ts"
 			echo_date "Watchdog 检测到前端 dnsmasq（${MR_FRONT_HOST}:${MR_FRONT_PORT}）停止响应，正在执行受限恢复（第 ${wd_cnt}/3 次调用）..."
 			if mr_restart_and_verify_dnsmasq 1 watchdog; then
 				rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true

@@ -186,9 +186,10 @@ clog_p = pathlib.Path(f"{tmp_dir}/cdns_{base}.log")
 xlog_fh = xlog_p.open("wb")
 clog_fh = clog_p.open("wb")
 
-xray_proc = subprocess.Popen([qemu_bin, xray_bin, "run", "-c", cfg_path], stdout=xlog_fh, stderr=subprocess.STDOUT)
-cdns_proc = subprocess.Popen([
-    qemu_bin, cdns_bin,
+cmd_prefix = [qemu_bin] if qemu_bin else []
+xray_proc = subprocess.Popen(cmd_prefix + [xray_bin, "run", "-c", cfg_path], stdout=xlog_fh, stderr=subprocess.STDOUT)
+cdns_proc = subprocess.Popen(cmd_prefix + [
+    cdns_bin,
     "-b", "127.0.0.1",
     "-l", str(cdns_port),
     "-c", f"127.0.0.1#{auth_udp_port}",
@@ -275,8 +276,44 @@ finally:
     clog_fh.close()
 EOF
 
+resolve_runner_bin() {
+	local req_bin="$1" elf_machine="$2" probe_bin="$3"
+	local host_arch
+	host_arch="$(uname -m)"
+	if command -v "${req_bin}" >/dev/null 2>&1; then
+		printf '%s\n' "${req_bin}"
+		return 0
+	fi
+	if [ "${elf_machine}" = "AArch64" ] && { [ "${host_arch}" = "aarch64" ] || [ "${host_arch}" = "arm64" ]; }; then
+		printf '\n'
+		return 0
+	fi
+	if [ "${elf_machine}" = "ARM" ]; then
+		case "${host_arch}" in
+			armv7l|armv7|aarch64|arm64)
+				if [ -x "${probe_bin}" ] && "${probe_bin}" -V >/dev/null 2>&1; then
+					printf '\n'
+					return 0
+				fi
+				;;
+		esac
+	fi
+	echo "[FAIL] Missing required QEMU user-static binary: ${req_bin} (host=${host_arch}, target=${elf_machine})" >&2
+	exit 1
+}
+
+run_with_runner() {
+	local runner="$1"
+	shift
+	if [ -n "${runner}" ]; then
+		"${runner}" "$@"
+	else
+		"$@"
+	fi
+}
+
 verify_packaged_tarball() {
-	local plat="$1" qemu_bin="$2" elf_machine="$3" expected_go_prefix="$4" base_port="$5"
+	local plat="$1" req_qemu_bin="$2" elf_machine="$3" expected_go_prefix="$4" base_port="$5"
 	local pkg="${DIST_DIR}/merlinray_${plat}.tar.gz"
 	local unpack="${TMP_DIR}/pkg_${plat}"
 	mkdir -p "${unpack}"
@@ -286,16 +323,19 @@ verify_packaged_tarball() {
 	local xray_packed="${unpack}/merlinray/bin/xray"
 	local xray_exec="${unpack}/xray_unpacked"
 	local gfw="${unpack}/merlinray/rules/gfwlist.txt"
+	local qemu_bin
+	qemu_bin="$(resolve_runner_bin "${req_qemu_bin}" "${elf_machine}" "${cdns}")"
+	local runner_label="${qemu_bin:-native-$(uname -m)}"
 
-	echo ">>> [Gate 3] Auditing final package merlinray_${plat}.tar.gz (${qemu_bin})..."
+	echo ">>> [Gate 3] Auditing final package merlinray_${plat}.tar.gz (${runner_label})..."
 	readelf -h "${cdns}" | grep -q "Machine:.*${elf_machine}"
 
 	# 1. Execute real packaged chinadns-ng binary across version, all 3 production mode CLI sets, and negative socks5:// check
-	"${qemu_bin}" "${cdns}" -V >/dev/null
-	"${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d chn -N --help >/dev/null
-	"${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -4 mr_chnroute -N --help >/dev/null
-	"${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d gfw -N --help >/dev/null
-	if "${qemu_bin}" "${cdns}" -t "socks5://127.0.0.1:23456#8.8.8.8:53" --help >/dev/null 2>&1; then
+	run_with_runner "${qemu_bin}" "${cdns}" -V >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d chn -N --help >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -4 mr_chnroute -N --help >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d gfw -N --help >/dev/null
+	if run_with_runner "${qemu_bin}" "${cdns}" -t "socks5://127.0.0.1:23456#8.8.8.8:53" --help >/dev/null 2>&1; then
 		echo "[FAIL] Negative control failed: chinadns-ng unexpectedly accepted socks5://" >&2
 		exit 1
 	fi
@@ -307,16 +347,16 @@ verify_packaged_tarball() {
 	readelf -h "${xray_exec}" | grep -q "Machine:.*${elf_machine}"
 
 	local ver_out
-	ver_out="$("${qemu_bin}" "${xray_exec}" version)"
+	ver_out="$(run_with_runner "${qemu_bin}" "${xray_exec}" version)"
 	echo "${ver_out}" | grep -q "${expected_go_prefix}"
 
 	for cfg in vless_reality_dns.json vmess_ws_tls.json ss_s1.json; do
-		"${qemu_bin}" "${xray_exec}" run -test -c "${TMP_DIR}/${cfg}" >/dev/null
+		run_with_runner "${qemu_bin}" "${xray_exec}" run -test -c "${TMP_DIR}/${cfg}" >/dev/null
 	done
 
-	# 3. Live socket binding (/proc/net/{tcp,udp}) + end-to-end DNS UDP->TCP tunnel query check under QEMU!
+	# 3. Live socket binding (/proc/net/{tcp,udp}) + end-to-end DNS UDP->TCP tunnel query check!
 	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${TMP_DIR}/gfw_mini.txt" "${TMP_DIR}" "${base_port}"
-	echo "  -> [PASS] ${plat}: live QEMU TCP ports + UDP->TCP 7914 DNS query resolved 192.0.2.111."
+	echo "  -> [PASS] ${plat}: live TCP ports + UDP->TCP 7914 DNS query resolved 192.0.2.111 (${runner_label})."
 }
 
 verify_packaged_tarball "arm"    "qemu-arm-static"     "ARM"     "go1.23"       "18100"

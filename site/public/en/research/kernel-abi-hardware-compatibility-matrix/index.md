@@ -8,15 +8,15 @@ Router firmware SDKs split across 32-bit and 64-bit userspace (for example TUF-A
 
 ## Router SSH Diagnostic & Action Matrix
 
-| Archive Filename | Userspace ABI & Kernel | v1.0.7 Size (Exact Bytes) | Representative Models |
+| Archive Filename | Userspace ABI & Kernel | v1.0.8 Size (Exact Bytes) | Representative Models |
 | --- | --- | --- | --- |
-| merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.25 MiB (7,602,720 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98 |
-| merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.15 MiB (7,492,739 B) | TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U |
-| merlinray_mtk.tar.gz | aarch64 (64-bit) · Linux 5.4 | 7.25 MiB (7,602,710 B) | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 |
-| merlinray_ipq64.tar.gz | aarch64 (64-bit) · Linux 5.4 Wi-Fi 7 | 7.25 MiB (7,602,711 B) | TUF-BE6500 |
-| merlinray_ipq32.tar.gz | armv7l (32-bit) · Linux 5.4 Wi-Fi 7 | 7.15 MiB (7,492,744 B) | ZenWiFi BD4 |
-| merlinray_qca.tar.gz | armv7l (32-bit) · Linux 4.4 | 7.15 MiB (7,492,740 B) | RT-AX89X |
-| merlinray_arm.tar.gz | armv7l (32-bit) · Linux 2.6.36 (Go 1.23) | 6.12 MiB (6,419,984 B) | RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000 |
+| merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.25 MiB (7,606,085 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98 |
+| merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.15 MiB (7,495,767 B) | TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U |
+| merlinray_mtk.tar.gz | aarch64 (64-bit) · Linux 5.4 | 7.25 MiB (7,606,080 B) | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 |
+| merlinray_ipq64.tar.gz | aarch64 (64-bit) · Linux 5.4 Wi-Fi 7 | 7.25 MiB (7,606,079 B) | TUF-BE6500 |
+| merlinray_ipq32.tar.gz | armv7l (32-bit) · Linux 5.4 Wi-Fi 7 | 7.15 MiB (7,495,771 B) | ZenWiFi BD4 |
+| merlinray_qca.tar.gz | armv7l (32-bit) · Linux 4.4 | 7.15 MiB (7,495,768 B) | RT-AX89X |
+| merlinray_arm.tar.gz | armv7l (32-bit) · Linux 2.6.36 (Go 1.23) | 6.13 MiB (6,423,473 B) | RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000 |
 
 ## Step 1: Three-Command Router SSH Hardware & Userspace Check
 

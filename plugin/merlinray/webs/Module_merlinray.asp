@@ -73,7 +73,7 @@ function load_dbus() {
 }
 
 function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.7") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.8") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
@@ -240,7 +240,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.7</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.8</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>
@@ -278,8 +278,7 @@ function rollback_ver() {
 				<div class="mr-card-title">订阅与节点管理 <span class="mr-muted">上次同步：<span id="mr_last_sync">尚未同步</span></span></div>
 				<div id="mr_empty_guide" class="mr-empty-guide" style="display:none;">
 					<strong>尚未添加订阅或节点：</strong>没有现成节点可直接选用搬瓦工官方直营
-					<a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer">Just My Socks (CN2 GIA / CMI 精品线)</a>，IP 被封免费自动更换，购买后复制后台订阅链接粘贴到下方即可一键导入全部 VLESS/Reality 节点；若有自有 VPS 也可用姊妹开源项目
-					<a href="https://v2ray.now/" target="_blank" rel="noopener">v2ray.now</a> 一句话自建服务端。
+					<a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer">Just My Socks (CN2 GIA / CMI 精品线)</a>，IP 被封免费自动更换，购买后复制后台订阅链接粘贴到下方即可一键导入全部 VLESS/Reality 节点；若有自有海外 VPS 也可直接部署标准 VLESS Reality 或 VMess 节点并导入链接。
 				</div>
 				<div class="mr-row">
 					<span class="mr-label">Base64 订阅地址</span>

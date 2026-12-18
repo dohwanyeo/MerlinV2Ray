@@ -117,14 +117,14 @@ def gate5_zero_ad_secret_deai() -> None:
             fail("Module_merlinray.asp JavaScript contains external HTTP URL (zero telemetry/remote-ad rule violated)")
 
     hrefs = re.findall(r'href=["\'](https?://[^"\']+)["\']', asp, flags=re.I)
-    allowed_hrefs = {"https://justmysocks.store", "https://v2ray.now/"}
+    allowed_hrefs = {"https://justmysocks.store"}
     if set(hrefs) - allowed_hrefs:
         fail(f"Module_merlinray.asp contains unauthorized external links: {set(hrefs) - allowed_hrefs}")
 
     banned_tokens = (
         "hq450", "fancyss", "sslinks", "nexitally", "nxboom", "nf.video",
         "123s.co", "36d.biz", "fanqiang.guide", "jasperyubo", "ilang.cn",
-        "ilang.ai", "0009-0004-4540-8082", "eastsoft", "adsorgcn",
+        "ilang.ai", "0009-0004-4540-8082", "eastsoft", "adsorgcn", "v2ray.now",
         "伴生", "companion site", "companion-pages", "companion ",
     )
     secret_re = re.compile(r"(ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")
