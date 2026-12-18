@@ -17,7 +17,7 @@ When LAN devices experience poisoned overseas DNS answers or timeout after a fir
 
 ## Step 1: Catching Stale-Daemon Drift Beyond Naive PID Checks
 
-Checking only whether an xray PID exists misses the classic failure where a long-running process still holds an older configuration lacking the local 127.0.0.1:7914 DNS inbound. MerlinV2Ray v1.0.8 records the SHA-256 hash of /koolshare/merlinray/xray.json into skipd key mr_loaded_cfg_hash on every verified launch.
+Checking only whether an xray PID exists misses the classic failure where a long-running process still holds an older configuration lacking the local 127.0.0.1:7914 DNS inbound. MerlinV2Ray v1.0.9 records the SHA-256 hash of /koolshare/merlinray/xray.json into skipd key mr_loaded_cfg_hash on every verified launch.
 
 Running the --doctor command cross-checks disk schema completeness, loaded-hash parity, and hexadecimal socket states in /proc/net/tcp and /proc/net/udp before reporting HEALTHY=1.
 

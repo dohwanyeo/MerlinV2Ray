@@ -156,7 +156,11 @@ v6only_inodes_sh() {
 	[ -z "$ss_bin" ] && [ -x /bin/ss ] && ss_bin="/bin/ss"
 	[ -z "$ss_bin" ] && [ -x /usr/bin/ss ] && ss_bin="/usr/bin/ss"
 	[ -n "$ss_bin" ] || return 1
-	"$ss_bin" -ulne 2>/dev/null | awk '
+	ss_rc=0
+	ss_out=$("$ss_bin" -ulne 2>/dev/null) || ss_rc=$?
+	[ "$ss_rc" -eq 0 ] || return 1
+	printf '%s\n' "$ss_out" | grep -q 'ino:[0-9]' || return 1
+	printf '%s\n' "$ss_out" | awk '
 	/ino:[0-9]+/ && /v6only:1/ {
 		for (i = 1; i <= NF; i++) {
 			if ($i ~ /^ino:[0-9]+$/) {
@@ -166,6 +170,97 @@ v6only_inodes_sh() {
 		}
 	}'
 	return 0
+}
+
+v6wild_covers_ipv4_sh() {
+	vw_port="$1"
+	vw_host="${2:-127.0.0.1}"
+	vw_hex=$(printf '%04X' "$vw_port" 2>/dev/null || true)
+	[ -n "$vw_hex" ] || { printf '0\n'; return 0; }
+	if [ -r /proc/net/udp ]; then
+		if awk -v p=":${vw_hex}" 'NR > 1 && toupper($2) == ("00000000" p) {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp 2>/dev/null; then
+			printf '0\n'
+			return 0
+		fi
+	fi
+	if command -v python3 >/dev/null 2>&1; then
+		vw_py=$(python3 - "$vw_port" "$vw_host" <<'PY' 2>/dev/null || echo "unknown"
+import errno, socket, sys
+port = int(sys.argv[1])
+fb = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else "127.0.0.1"
+used4 = set()
+for fn, off in (("/proc/net/udp", 0), ("/proc/net/udp6", 24)):
+    try:
+        with open(fn, "r") as f:
+            next(f, None)
+            for ln in f:
+                ps = ln.split()
+                if len(ps) > 1 and ":" in ps[1]:
+                    ah, ph = ps[1].split(":", 1)
+                    ah = ah.upper()
+                    if int(ph, 16) != port:
+                        continue
+                    if off == 0 and len(ah) == 8:
+                        raw = bytes.fromhex(ah)
+                        used4.add(socket.inet_ntoa(raw[::-1] if sys.byteorder == "little" else raw))
+                    elif off == 24 and len(ah) == 32 and ah[:24] in ("0000000000000000FFFF0000", "00000000000000000000FFFF"):
+                        raw = bytes.fromhex(ah[24:])
+                        used4.add(socket.inet_ntoa(raw[::-1] if ah[:24].endswith("FFFF0000") else raw))
+    except Exception:
+        pass
+if "0.0.0.0" in used4:
+    print("0")
+    sys.exit(0)
+cands = []
+for h in (fb, "127.0.0.1", "127.254.254.53"):
+    if h and h != "0.0.0.0" and h not in used4 and h not in cands:
+        cands.append(h)
+for h in cands:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.bind((h, port))
+        print("0")
+        sys.exit(0)
+    except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+            print("1")
+            sys.exit(0)
+        if e.errno == errno.EADDRNOTAVAIL:
+            continue
+        break
+    finally:
+        s.close()
+print("0" if used4 else "unknown")
+PY
+)
+		vw_py=$(printf '%s' "$vw_py" | tr -d '\r\n ')
+		if [ "$vw_py" = "0" ] || [ "$vw_py" = "1" ]; then
+			printf '%s\n' "$vw_py"
+			return 0
+		fi
+	fi
+	if [ -r /proc/net/udp ]; then
+		if awk -v h="$vw_host" -v p=":${vw_hex}" '
+		BEGIN {
+			n = split(h, o, ".")
+			hle = (n == 4) ? sprintf("%02X%02X%02X%02X", o[4]+0, o[3]+0, o[2]+0, o[1]+0) : ""
+			hbe = (n == 4) ? sprintf("%02X%02X%02X%02X", o[1]+0, o[2]+0, o[3]+0, o[4]+0) : ""
+		}
+		NR > 1 {
+			u = toupper($2)
+			if (hle != "" && (u == (hle p) || u == (hbe p))) { found=1; exit }
+		}
+		END { exit(found ? 0 : 1) }' /proc/net/udp 2>/dev/null; then
+			printf '0\n'
+			return 0
+		fi
+	fi
+	dns_probe_host_port "$vw_host" "$vw_port" "www.qq.com" || true
+	if [ "${LAST_DNS_PROBE:-0}" = "1" ]; then
+		printf '1\n'
+	else
+		printf '0\n'
+	fi
 }
 
 udp_host_port_up() {
@@ -190,13 +285,7 @@ udp_host_port_up() {
 		END { exit(found ? 0 : 1) }' /proc/net/udp 2>/dev/null && return 0
 	fi
 	if [ -r /proc/net/udp6 ]; then
-		v6o_has_ss="1"
-		v6o_list=$(v6only_inodes_sh) || v6o_has_ss="0"
-		def_v6o="0"
-		if [ "$v6o_has_ss" = "0" ] && [ -r /proc/sys/net/ipv6/bindv6only ]; then
-			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
-		fi
-		awk -v h="$uh_host" -v p=":${hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" '
+		awk -v h="$uh_host" -v p=":${hex}" '
 		BEGIN {
 			n = split(h, o, ".")
 			if (n == 4) {
@@ -206,17 +295,30 @@ udp_host_port_up() {
 		}
 		NR > 1 {
 			u = toupper($2)
-			ino = $10
 			if (hle != "" && (u == ("0000000000000000FFFF0000" hle p) || u == ("00000000000000000000FFFF" hbe p))) {
 				found=1; exit
 			}
-			if (u == ("00000000000000000000000000000000" p)) {
-				if (index(v6o, " " ino " ") == 0 && def_v6o != "1") {
-					found=1; exit
-				}
-			}
 		}
 		END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
+		if awk -v p=":${hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
+			v6o_has_ss="1"
+			v6o_list=$(v6only_inodes_sh) || v6o_has_ss="0"
+			if [ "$v6o_has_ss" = "1" ]; then
+				awk -v p=":${hex}" -v v6o=" ${v6o_list} " '
+				NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {
+					if (index(v6o, " " $10 " ") == 0) { found=1; exit }
+				}
+				END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
+			else
+				def_v6o="0"
+				if [ -r /proc/sys/net/ipv6/bindv6only ]; then
+					[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
+				fi
+				if [ "$def_v6o" != "1" ] && [ "$(v6wild_covers_ipv4_sh "$uh_port" "$uh_host" | tr -d '\r\n ')" = "1" ]; then
+					return 0
+				fi
+			fi
+		fi
 	fi
 	if [ ! -r /proc/net/udp ]; then
 		netstat -uln 2>/dev/null | grep -Eq "(0\.0\.0\.0|${uh_host})[:.]${uh_port}[ \t]" && return 0
@@ -363,10 +465,16 @@ list_udp_port_owners_sh() {
 		v6o_has_ss="1"
 		v6o_list=$(v6only_inodes_sh) || v6o_has_ss="0"
 		def_v6o="0"
-		if [ "$v6o_has_ss" = "0" ] && [ -r /proc/sys/net/ipv6/bindv6only ]; then
-			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
+		v6w_dual="0"
+		if [ "$v6o_has_ss" = "0" ]; then
+			if [ -r /proc/sys/net/ipv6/bindv6only ]; then
+				[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
+			fi
+			if [ "$def_v6o" != "1" ] && awk -v p=":${lupo_hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
+				v6w_dual=$(v6wild_covers_ipv4_sh "$lupo_port" "127.0.0.1" | tr -d '\r\n ')
+			fi
 		fi
-		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" '
+		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v v6o_known="$v6o_has_ss" -v def_v6o="$def_v6o" -v v6w_dual="$v6w_dual" '
 		function h2d(s,   i, c, v, d) {
 			v = 0
 			for (i = 1; i <= length(s); i++) {
@@ -381,8 +489,14 @@ list_udp_port_owners_sh() {
 			u = toupper(substr($2, 1, 32))
 			ino = $10
 			if (u == "00000000000000000000000000000000") {
-				if (index(v6o, " " ino " ") > 0 || def_v6o == "1") print "inet6_only|::|" ino
-				else print "inet6_dual|::|" ino
+				if (v6o_known == "1") {
+					if (index(v6o, " " ino " ") > 0) print "inet6_only|::|" ino
+					else print "inet6_dual|::|" ino
+				} else if (def_v6o == "1" || v6w_dual != "1") {
+					print "inet6_only|::|" ino
+				} else {
+					print "inet6_dual|::|" ino
+				}
 			} else if (u == "00000000000000000000000001000000" || u == "00000000000000000000000000000001") {
 				print "inet6_only|::1|" ino
 			} else if (substr(u, 1, 24) == "0000000000000000FFFF0000") {
@@ -967,18 +1081,22 @@ def valid_dns(r, tx):
                 return True
     return False
 
-def udp_q(host, port, name, timeout=2.0):
-    tx, pkt = make_q(name)
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(timeout)
-    try:
-        s.sendto(pkt, (host, port))
-        r, _ = s.recvfrom(2048)
-        return "1" if valid_dns(r, tx) else "0"
-    except OSError:
-        return "0"
-    finally:
-        s.close()
+def udp_q_any(host, port, names, timeout=1.3):
+    for name in names:
+        tx, pkt = make_q(name)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(timeout)
+        try:
+            s.sendto(pkt, (host, port))
+            r, _ = s.recvfrom(2048)
+            return "1" if valid_dns(r, tx) else "0"
+        except socket.timeout:
+            continue
+        except OSError:
+            return "0"
+        finally:
+            s.close()
+    return "0"
 
 def recv_n(s, n):
     b = b""
@@ -1014,9 +1132,9 @@ def socks5_tcp_dns(socks_port, target_ip, target_port, name, timeout=2.5):
     finally:
         s.close()
 
-d_res = udp_q(d_host, d_port, "www.qq.com", 1.8)
+d_res = udp_q_any(d_host, d_port, ("www.qq.com",), 1.5)
 if loc_ok:
-    t_res = udp_q("127.0.0.1", c_port, "www.google.com", 2.2)
+    t_res = udp_q_any("127.0.0.1", c_port, ("www.google.com", "www.google.com.hk", "www.google.co.jp", "www.google.co.uk", "www.google.de"), 1.2)
     u_res = socks5_tcp_dns(s_port, u_host, u_port, "www.google.com", 2.5)
 else:
     t_res, u_res = "0", "0"

@@ -111,6 +111,16 @@
 	font-weight: 600;
 	text-decoration: underline;
 }
+.mr-reselect-guide {
+	background: rgba(245, 158, 11, 0.14);
+	border: 1px solid rgba(251, 191, 36, 0.42);
+	border-radius: 6px;
+	padding: 10px 12px;
+	margin-bottom: 10px;
+	font-size: 12.5px;
+	line-height: 1.65;
+	color: #fde68a;
+}
 .mr-actions {
 	padding-top: 10px;
 	text-align: center;
@@ -169,6 +179,10 @@
 }
 .mr-tag-on {
 	color: #34d399;
+	font-weight: 600;
+}
+.mr-tag-sel {
+	color: #93c5fd;
 	font-weight: 600;
 }
 .mr-log {

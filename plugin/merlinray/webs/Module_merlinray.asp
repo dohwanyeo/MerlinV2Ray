@@ -73,7 +73,7 @@ function load_dbus() {
 }
 
 function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.8") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.9") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
@@ -88,23 +88,50 @@ function render_form() {
 		nodes = [];
 	}
 
-	var activeId = String(db_mr["mr_active_node"] || "1");
+	var needReselect = db_mr["mr_reselect_required"] === "1";
+	var isEnabled = db_mr["mr_enable"] === "1";
+	var rawActive = db_mr["mr_active_node"] ? String(db_mr["mr_active_node"]) : "";
+	var activeId = needReselect ? "" : rawActive;
+
+	if (needReselect) {
+		var msg = nodes.length
+			? "<strong>待重新选择节点：</strong>原选定节点在订阅更新后已移除、存在同名歧义或因要求关闭 TLS 证书校验被拒收，透明代理已安全停用。请从下方列表点击“选择”指定一个合规节点后再开启代理。"
+			: "<strong>订阅节点已全部拒收或失效：</strong>当前订阅中的节点均因要求关闭 TLS 证书校验被安全策略拒收，透明代理已安全停用。请更换合规订阅链接或手动导入有效节点。";
+		$("#mr_reselect_notice").html(msg).show();
+	} else {
+		$("#mr_reselect_notice").hide().html("");
+	}
+
 	if (!nodes.length) {
-		$("#mr_empty_guide").show();
+		if (needReselect) {
+			$("#mr_empty_guide").hide();
+		} else {
+			$("#mr_empty_guide").show();
+		}
 		$("#mr_node_table_wrap").hide();
+		$("#mr_node_tbody").html("");
 	} else {
 		$("#mr_empty_guide").hide();
 		$("#mr_node_table_wrap").show();
 		var html = "";
 		for (var i = 0; i < nodes.length; i++) {
 			var n = nodes[i];
-			var sel = String(n.id) === activeId;
+			var sel = (activeId !== "" && String(n.id) === activeId);
+			var actionHtml = "";
+			if (sel) {
+				actionHtml = isEnabled
+					? '<span class="mr-tag-on">当前使用</span>'
+					: '<span class="mr-tag-sel">已选定（未启用）</span>';
+			} else {
+				var btnLabel = (needReselect || !activeId) ? "选择" : "切换";
+				actionHtml = '<button type="button" class="mr-btn-sm" onclick="use_node(' + Number(n.id) + ')">' + btnLabel + '</button>';
+			}
 			html += '<tr class="' + (sel ? 'mr-row-active' : '') + '">';
 			html += '<td>#' + esc(n.id) + '</td>';
 			html += '<td><span class="mr-proto">' + esc(String(n.proto || "").toUpperCase()) + '</span></td>';
 			html += '<td>' + esc(n.name) + '</td>';
 			html += '<td>' + esc(n.host) + ':' + esc(n.port) + '</td>';
-			html += '<td>' + (sel ? '<span class="mr-tag-on">当前使用</span>' : '<button type="button" class="mr-btn-sm" onclick="use_node(' + Number(n.id) + ')">切换</button>') + '</td>';
+			html += '<td>' + actionHtml + '</td>';
 			html += '</tr>';
 		}
 		$("#mr_node_tbody").html(html);
@@ -130,6 +157,8 @@ function refresh_status(checkNet) {
 					} else {
 						$("#mr_run_state").html('<span class="mr-dot-off"></span>异常：代理或 DNS 子进程未就绪 (Xray:' + esc(st.xray_pid || "无") + ' / DNS:' + esc(st.cdns_pid || "无") + ')');
 					}
+				} else if ((st && st.reselect_required === "1") || db_mr["mr_reselect_required"] === "1") {
+					$("#mr_run_state").html('<span class="mr-dot-off"></span>未启动（待重新选择合规节点）');
 				} else {
 					$("#mr_run_state").html('<span class="mr-dot-off"></span>未启动');
 				}
@@ -205,7 +234,7 @@ function sync_subscription() {
 }
 
 function use_node(id) {
-	run_rpc("mr_sub.sh", "select", {"mr_active_node": String(id)});
+	run_rpc("mr_sub.sh", "select", {"mr_select_target": String(id)});
 }
 
 function upgrade_latest() {
@@ -240,7 +269,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.8</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.9</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>
@@ -276,6 +305,7 @@ function rollback_ver() {
 
 			<div class="mr-card">
 				<div class="mr-card-title">订阅与节点管理 <span class="mr-muted">上次同步：<span id="mr_last_sync">尚未同步</span></span></div>
+				<div id="mr_reselect_notice" class="mr-reselect-guide" style="display:none;"></div>
 				<div id="mr_empty_guide" class="mr-empty-guide" style="display:none;">
 					<strong>尚未添加订阅或节点：</strong>没有现成节点可直接选用搬瓦工官方直营
 					<a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer">Just My Socks (CN2 GIA / CMI 精品线)</a>，IP 被封免费自动更换，购买后复制后台订阅链接粘贴到下方即可一键导入全部 VLESS/Reality 节点；若有自有海外 VPS 也可直接部署标准 VLESS Reality 或 VMess 节点并导入链接。

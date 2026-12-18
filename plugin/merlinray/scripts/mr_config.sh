@@ -107,6 +107,7 @@ start_processes() {
 				-l "${MR_DNS_PORT}" \
 				-c "${wan_dns},223.5.5.5" \
 				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-o 2 \
 				-g "$MR_RULES/gfwlist.txt" \
 				-4 mr_chnroute \
 				-N >/dev/null 2>&1 &
@@ -117,6 +118,7 @@ start_processes() {
 				-l "${MR_DNS_PORT}" \
 				-c "${wan_dns},223.5.5.5" \
 				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-o 2 \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d gfw \
 				-N >/dev/null 2>&1 &
@@ -127,6 +129,7 @@ start_processes() {
 				-l "${MR_DNS_PORT}" \
 				-c "${wan_dns},223.5.5.5" \
 				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
+				-o 2 \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d chn \
 				-N >/dev/null 2>&1 &
