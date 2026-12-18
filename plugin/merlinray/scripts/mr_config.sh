@@ -303,7 +303,7 @@ teardown_dataplane() {
 	for setname in mr_whitelist mr_blacklist mr_gfwlist mr_chnroute; do
 		ipset destroy "$setname" >/dev/null 2>&1 || true
 	done
-	if mr_restart_and_verify_dnsmasq; then
+	if mr_restart_and_verify_dnsmasq 3 restore; then
 		TEARDOWN_DNS_OK="1"
 	else
 		TEARDOWN_DNS_OK="0"
@@ -393,9 +393,10 @@ do_watchdog() {
 			if [ "$MR_FRONT_OWNER" = "custom" ]; then
 				return 0
 			fi
-			fp_state=$(mr_probe_dns_frontend | tr -d '\r\n ')
+			fp_state=$(mr_probe_dns_frontend "proxy" | tr -d '\r\n ')
 			if [ "$fp_state" = "1" ] || [ "$fp_state" = "unverified" ]; then
 				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
+				mr_del mr_dns_restore_failed
 				return 0
 			fi
 			if [ "$MR_FRONT_OWNER" != "plugin" ]; then
@@ -408,18 +409,19 @@ do_watchdog() {
 				case "$wd_cnt" in ''|*[!0-9]*) wd_cnt=0 ;; esac
 			fi
 			if [ "$wd_cnt" -ge 3 ]; then
-				echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次上限，暂停重复重启以免干扰系统服务。"
+				echo_date "Watchdog 前端 dnsmasq 自愈已达连续 3 次服务调用上限，暂停重复重启以免干扰系统服务。"
 				return 1
 			fi
 			wd_cnt=$((wd_cnt + 1))
 			printf '%s\n' "$wd_cnt" >/tmp/merlinray_front_wd_tries
-			echo_date "Watchdog 检测到前端 dnsmasq（${MR_FRONT_HOST}:${MR_FRONT_PORT}）停止响应，正在执行受限恢复（第 ${wd_cnt}/3 次）..."
-			if mr_restart_and_verify_dnsmasq; then
+			echo_date "Watchdog 检测到前端 dnsmasq（${MR_FRONT_HOST}:${MR_FRONT_PORT}）停止响应，正在执行受限恢复（第 ${wd_cnt}/3 次调用）..."
+			if mr_restart_and_verify_dnsmasq 1 watchdog; then
 				rm -f /tmp/merlinray_front_wd_tries >/dev/null 2>&1 || true
-				echo_date "Watchdog 已恢复前端 dnsmasq 并核验本地 DNS 查询正常。"
+				mr_del mr_dns_restore_failed
+				echo_date "Watchdog 已恢复前端 dnsmasq 并核验本地 DNS 入口正常。"
 				return 0
 			fi
-			echo_date "Watchdog 重启前端 dnsmasq 后本地 DNS 查询仍未恢复！"
+			echo_date "Watchdog 重启前端 dnsmasq 后本地 DNS 入口仍未恢复！"
 			return 1
 		fi
 		return 0

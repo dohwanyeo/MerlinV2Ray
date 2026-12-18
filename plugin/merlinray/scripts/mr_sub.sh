@@ -10,9 +10,15 @@ BUILT_NODE_NAME=""
 parse_single_uri() {
 	uri="$1"
 	idx="$2"
+	sysca_def="$(mr_get mr_tls_system_ca)"
+	sysca_sup="0"
+	if [ -x "$MR_XRAY_BIN" ]; then
+		xv=$("$MR_XRAY_BIN" version 2>/dev/null | awk 'NR==1 {print $2}')
+		case "$xv" in 26.*|27.*|28.*|29.*) sysca_sup="1" ;; esac
+	fi
 	case "$uri" in
 		vless://*)
-			printf '%s\n' "$uri" | awk -v idx="$idx" '
+			printf '%s\n' "$uri" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" '
 			function init_hex(   i) {
 				for (i = 0; i < 10; i++) hex[sprintf("%d", i)] = i
 				hex["a"]=10; hex["b"]=11; hex["c"]=12; hex["d"]=13; hex["e"]=14; hex["f"]=15
@@ -129,6 +135,9 @@ parse_single_uri() {
 						}
 						tls_extra = ",\"alpn\":[" alist "]"
 					}
+					if (sysca_sup == "1" && (qp["useSystemCA"] == "1" || qp["useSystemCA"] == "true" || sysca_def == "1")) {
+						tls_extra = tls_extra ",\"useSystemCA\":true"
+					}
 					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins tls_extra "}"
 				}
 				if (net == "ws") {
@@ -152,7 +161,7 @@ parse_single_uri() {
 			b64_part=${b64_part%%#*}
 			decoded=$(printf '%s' "$b64_part" | mr_b64_decode)
 			[ -z "$decoded" ] && return 1
-			printf '%s\n' "$decoded" | awk -v idx="$idx" '
+			printf '%s\n' "$decoded" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" '
 			function jesc(s,   t) {
 				t = s
 				gsub(/\\/, "\\\\", t)
@@ -218,7 +227,11 @@ parse_single_uri() {
 
 				stream = "\"network\":\"" jesc(net) "\",\"security\":\"" jesc(sec) "\""
 				if (sec == "tls") {
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins "}"
+					vm_sysca = ""
+					if (sysca_sup == "1" && (jval(full, "useSystemCA") == "1" || jval(full, "useSystemCA") == "true" || sysca_def == "1")) {
+						vm_sysca = ",\"useSystemCA\":true"
+					}
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":" allow_ins vm_sysca "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -457,7 +470,7 @@ migrate_xray_schema() {
 		echo_date "旧版 xray.json 自动迁移至 7914 DNS 隧道架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.5 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.6 架构（补齐 127.0.0.1:7914 dns-tunnel 入站）。"
 	return 0
 }
 

@@ -1,11 +1,18 @@
 # Changelog
 
+## [1.0.6] - 2026-12-17
+
+- 停用与回滚阶段新增目标端口 `dnsmasq` 进程代数（`pid:starttime`）替换校验与“普通直连域名 + 随机防缓存原 `gfwlist` 分流域名对照宽带直连上游”双类探测：当固件服务重启命令返回 `0` 但旧 `dnsmasq` 未重载、原分流域名仍发往已停 `7913` 超时时，停用与回滚立即判恢复失败（返回非零、不误报恢复成功，仍安装态下保留 `mr_dns_restore_failed=1`，卸载时告警退出非零并清空全部 `mr_*` 键值零残留）。
+- 前端监听地址识别扩展至四层渐进提取（`service` 参数、`/etc/dnsmasq.conf`、`/tmp/etc/dnsmasq.conf`、`/jffs/configs/dnsmasq.conf.add` 及 `--conf-file` 的 `listen-address=`、`/proc/net/udp` 中 `dnsmasq` 实际绑定的本地 IP 与 RFC1918 局域网归属），完整兼容仅 LAN 监听、仅回环、通配、多地址与第三方自定义解析器五种形态。
+- `mr_config.sh watchdog` 将单轮重启预算设为 `1` 并在实际调用前递增计数，使同一连续故障周期实际调用 `service restart_dnsmasq` 严格封顶 `3` 次；启用态与停用态前端恢复正常时统一清理重试计数与过期 `mr_dns_restore_failed`。
+- 内嵌 Python DNS 校验器逐条解包应答区 `A` / `AAAA` RDATA 排除 `0.0.0.0` 与 `::`，与 BusyBox / `dig` 判据对齐；无查询工具时若前端 UDP 监听已消失则直判 `DNS_FRONT_OK=0` 并允许 `watchdog` 自愈；`mr_status.sh` 新增 `DNS_FRONT_OK` 字段同步面板降级态；`mr_sub.sh` 支持 `useSystemCA=1/true`（及 `mr_tls_system_ca=1`）原生启用系统/私有 CA 严格校验。
+
 ## [1.0.5] - 2026-12-17
 
-- 新增路由器客户端 DNS 入口（`dnsmasq`）在线探测与归属识别（`DNS_FRONT_PORT`、`DNS_FRONT_OWNER`、`DNS_FRONT_OK`）：当内部 `7913` 正常但前端 `dnsmasq` 停摆时，`--doctor` 立即返回 `HEALTH_STATE=degraded_dns_frontend` 与非零退出码；`mr_config.sh watchdog` 仅在确认 `DNS_FRONT_OWNER=plugin` 时执行最多连续 3 次有界自愈重启，绝不抢占 `AdGuardHome`/`SmartDNS` 或 `port=0` 自定义解析服务。
-- 废除停用（`mr_config.sh stop`）、数据面撤除（`teardown_dataplane`）与安装回滚退让阶段对 `service restart_dnsmasq` 的静默忽略写法：改为最多 3 次有界重启加前端 UDP 套接字监听与真 DNS 解析应答核验；持续失败时写入 `mr_dns_restore_failed=1`、返回非零退出码、在 `mr_rollback_reason` 追加 `:dns_restore_failed` 后缀并由停用态 `--doctor` 报告 `HEALTH_STATE=dns_restore_failed`，不再虚假提示已恢复直连。
-- 加固无 Python 环境下 `nslookup` 输出解析器：要求在 `Name:` 应答区后匹配至少一条非 `0.0.0.0` 的合法 IPv4/IPv6 `Address` 记录，拦截 `NOERROR` 空答案（`ANCOUNT=0`）误判正常。
-- 双站可索引页面页脚显式提供可直读的 `index.md` 入口（`404` 与 `noindex` 别名页自动豁免），主站 Worker 同时支持 `/sh` 与 `/sh/install.sh` 别名获取安装脚本。
+- 新增路由器客户端 DNS 入口（`dnsmasq`）在线探测与归属识别（`DNS_FRONT_PORT`、`DNS_FRONT_OWNER`、`DNS_FRONT_OK`）：当内部 `7913` 正常但前端 `dnsmasq` 停摆时，`--doctor` 立即返回 `HEALTH_STATE=degraded_dns_frontend` 与非零退出码；`mr_config.sh watchdog` 仅在确认 `DNS_FRONT_OWNER=plugin` 时触发受限自愈重启，绝不抢占第三方自定义解析服务。
+- 废除停用、数据面撤除与安装回滚退让阶段对 `service restart_dnsmasq` 的静默忽略写法，增加返回码、端口监听与真实 DNS 查询核验。
+- 加固无 Python 环境下 `nslookup` 输出解析器，拦截 `NOERROR` 空答案（`ANCOUNT=0`）误判正常。
+- 双站可索引页面页脚显式提供可直读的 `index.md` 入口，主站 Worker 同时支持 `/sh` 与 `/sh/install.sh` 获取安装脚本。
 
 ## [1.0.4] - 2026-12-17
 

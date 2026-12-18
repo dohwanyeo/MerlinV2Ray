@@ -73,7 +73,7 @@ function load_dbus() {
 }
 
 function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.5") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.6") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
@@ -122,10 +122,14 @@ function refresh_status(checkNet) {
 		success: function(res) {
 			try {
 				var st = typeof res.result === "string" ? JSON.parse(res.result) : res.result;
-				if (st && st.running) {
-					$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中 · Xray ' + esc(st.xray_version || "") + ' (PID ' + esc(st.xray_pid) + ' / DNS PID ' + esc(st.cdns_pid) + ')');
+				if (st && st.running && !st.degraded) {
+					$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中 · Xray ' + esc(st.xray_version || "") + ' (PID ' + esc(st.xray_pid) + ' / DNS PID ' + esc(st.cdns_pid) + ' / 前端 DNS ' + (st.DNS_FRONT_OK === "1" ? "正常" : esc(st.DNS_FRONT_OK || "已就绪")) + ')');
 				} else if (st && st.degraded) {
-					$("#mr_run_state").html('<span class="mr-dot-off"></span>异常：代理或 DNS 子进程未就绪 (Xray:' + esc(st.xray_pid || "无") + ' / DNS:' + esc(st.cdns_pid || "无") + ')');
+					if (st.running && st.DNS_FRONT_OK === "0") {
+						$("#mr_run_state").html('<span class="mr-dot-off"></span>降级：前端 dnsmasq 入口无响应 (端口 ' + esc(st.dns_front_port || "53") + ')');
+					} else {
+						$("#mr_run_state").html('<span class="mr-dot-off"></span>异常：代理或 DNS 子进程未就绪 (Xray:' + esc(st.xray_pid || "无") + ' / DNS:' + esc(st.cdns_pid || "无") + ')');
+					}
 				} else {
 					$("#mr_run_state").html('<span class="mr-dot-off"></span>未启动');
 				}
@@ -236,7 +240,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.5</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.6</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>

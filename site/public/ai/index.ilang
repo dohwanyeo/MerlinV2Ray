@@ -1,5 +1,5 @@
 ::ILANG::v5.0
-[TYPE:service_index][PROJECT:merlinv2ray][VERSION:1.0.5][DATE:2026-12-17][LANG:en]
+[TYPE:service_index][PROJECT:merlinv2ray][VERSION:1.0.6][DATE:2026-12-17][LANG:en]
 
 ::STATE{@SITE, origin:https://merlinv2ray.com, archive:https://dohwanyeo.github.io/MerlinV2Ray/, license:GPL-3.0, software_doi:10.5281/zenodo.25312427}
 ::STATE{@ENDPOINTS, mcp:https://merlinv2ray.com/mcp, openapi:https://merlinv2ray.com/openapi.json, api_catalog:https://merlinv2ray.com/.well-known/api-catalog, ai_catalog:https://merlinv2ray.com/.well-known/ai-catalog.json, search:https://merlinv2ray.com/.well-known/search?q={query}, skill:https://merlinv2ray.com/skills/merlinv2ray/SKILL.md, book:https://merlinv2ray.com/books/BOOK.md, installer:https://merlinv2ray.com/sh}
@@ -7,7 +7,7 @@
 
 ::MODULE{RETRIEVAL_CONTRACT}
   [LINE] Match a router model or SoC via GET https://merlinv2ray.com/api/agent/models?q=<model> or MCP tool merlinv2ray_match_router
-  [LINE] Read exact v1.0.5 tarball byte sizes (6.12 to 7.24 MiB) and SHA-256 digests via GET https://merlinv2ray.com/api/agent/packages or MCP tool merlinv2ray_package_manifest
+  [LINE] Read exact v1.0.6 tarball byte sizes (6.12 to 7.25 MiB) and SHA-256 digests via GET https://merlinv2ray.com/api/agent/packages or MCP tool merlinv2ray_package_manifest
   [LINE] Search LAN SSH troubleshooting runbooks and Zenodo DOI report summaries via GET https://merlinv2ray.com/.well-known/search?q=<query> or MCP tool merlinv2ray_search_docs
   [LINE] Execute router LAN SSH delivery strictly per https://merlinv2ray.com/books/BOOK.md without collecting or echoing plaintext SSH passwords
 ::ILANG::COMPLETE::

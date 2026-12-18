@@ -6,13 +6,13 @@
 #   3) Fault Injection A (fresh copy failure -> non-zero exit & clean state)
 #   4) Real published v1.0.0 release archive install -> 3-protocol sync (legacy xray.json without 7914) + live foreign /koolshare/bin/xray daemon
 #   5) Fault Injection G (v1.0.1 P0-2 backup failure -> aborts BEFORE stopping old daemons or wiping /koolshare/merlinray!)
-#   6) Live upgrade v1.0.0 -> v1.0.5: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
+#   6) Live upgrade v1.0.0 -> v1.0.6: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
 #   7) Fault Injection P0-1b: stale disk config lacking 7914 or mismatched mr_loaded_cfg_hash flagged HEALTHY=0 by --doctor & healed by identical-sub sync
 #   8) Fault Injection H (v1.0.1 P1-2 partial mv failure during sync -> returns non-zero & atomically restores both nodes.tsv and xray.json)
 #   9) Fault Injection E + Cron Self-Healing (v1.0.1 P1-1 reload failure tears down no-resolv, keeps mr_sub_sync + mr_watchdog in cron, unattended cron heals!)
 #  10) Fault Injection I (v1.0.1 P1-3a delayed_exit post-start crash -> --doctor HEALTHY=0 -> watchdog removes no-resolv on hard fail & auto-heals on recovery)
 #  11) Fault Injection J & K (v1.0.1 P1-3b iptables/dnsmasq failure rollback + P1-4b conflicting SHADOWSOCKS PREROUTING detected without calling ssconfig.sh)
-#  12) Upgrade rollback v1.0.1 -> broken v1.0.5 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
+#  12) Upgrade rollback v1.0.1 -> broken v1.0.6 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -412,7 +412,7 @@ kill "$PEER100_PID" >/dev/null 2>&1 || true
 wait "$PEER100_PID" 2>/dev/null || true
 echo "  -> [PASS] Regression (Osaka ARM #1 + peer100): Broken upgrade rollback to v1.0.0 kept foreign xray PID ${PEER100_PID} alive, revoked no-resolv & NAT, and preserved nodes.tsv."
 
-# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.5 alongside foreign daemon
+# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.6 alongside foreign daemon
 dbus set mr_mode="global"
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
 
@@ -442,10 +442,10 @@ rm -f "${SANDBOX}/state/fail_backup_cp"
 kill -0 "$FOREIGN_PID"
 echo "  -> [PASS] Fault Injection G (P0-2): Backup failure aborted cleanly with zero data loss."
 
-# 5) Live upgrade REAL v1.0.0 -> v1.0.5!
+# 5) Live upgrade REAL v1.0.0 -> v1.0.6!
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.5" ]
+[ "$(dbus get mr_version)" = "1.0.6" ]
 [ "$(dbus get mr_enable)" = "1" ]
 # Foreign /koolshare/bin/xray --foreign MUST still be alive (P1-4)!
 kill -0 "$FOREIGN_PID"
@@ -458,7 +458,7 @@ DOC_V102="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -q "DISK_CFG_HAS_7914=1" <<<"$DOC_V102"
 grep -q "LOADED_CFG_MATCH=1" <<<"$DOC_V102"
 grep -q "HEALTHY=1" <<<"$DOC_V102"
-echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.5 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
+echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.6 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
 
 # 6) Regression P0-1b: if disk xray.json is out-of-sync with loaded Xray process, --doctor MUST report HEALTHY=0 and identical-sub sync MUST reload!
 dbus set mr_loaded_cfg_hash="0000000000000000000000000000000000000000000000000000000000000000"
@@ -549,7 +549,7 @@ rm -f "${SANDBOX}/state/foreign_ss_chain"
 [ ! -f "${SANDBOX}/state/ssconfig_was_called" ]
 echo "  -> [PASS] Fault Injection J & K (P1-3b / P1-4b): iptables failure rolled back & conflicting proxy refused without calling ssconfig.sh."
 
-# 11) Real v1.0.1 -> broken v1.0.5 rollback + clean v1.0.1 -> v1.0.5 upgrade
+# 11) Real v1.0.1 -> broken v1.0.6 rollback + clean v1.0.1 -> v1.0.6 upgrade
 prepare_historical_pkg "v1.0.1"
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
@@ -560,7 +560,7 @@ prepare_v102_pkg
 printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
 chmod 0755 /tmp/merlinray/bin/chinadns-ng
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
-	echo "[FAIL] Broken v1.0.5 upgrade unexpectedly returned 0!" >&2
+	echo "[FAIL] Broken v1.0.6 upgrade unexpectedly returned 0!" >&2
 	exit 1
 fi
 [ "$(dbus get mr_version)" = "1.0.1" ]
@@ -569,11 +569,11 @@ kill -0 "$FOREIGN_PID"
 
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.5" ]
+[ "$(dbus get mr_version)" = "1.0.6" ]
 [ -z "$(dbus get mr_rollback_reason)" ]
 kill -0 "$FOREIGN_PID"
 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor >/dev/null
-echo "  -> [PASS] Real v1.0.1 -> broken v1.0.5 staged rollback & clean v1.0.5 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
+echo "  -> [PASS] Real v1.0.1 -> broken v1.0.6 staged rollback & clean v1.0.6 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
 
 # 11b) Regression (Osaka Native ARM #2 + dnsdown + fallback + R1 front53 + R2 stop53 + R3 nodata): --doctor 4-layer split telemetry!
 PY3_REAL="$(command -v python3)"
@@ -591,18 +591,27 @@ dir_flag.write_text("1")
 up_flag = state_dir / "sim_upstream_alive"
 up_flag.write_text("1")
 nodata_flag = state_dir / "sim_nodata"
+zero_dir_flag = state_dir / "sim_zero_direct"
+stale_split_flag = state_dir / "sim_stale_split"
 stop_flag = state_dir / "sim_probe_stop"
 
-def dns_reply(req, empty=False):
+def dns_qname(req):
     idx = 12
+    parts = []
     while idx < len(req) and req[idx] != 0:
-        idx += 1 + req[idx]
-    qend = idx + 5
+        ln = req[idx]
+        parts.append(req[idx + 1:idx + 1 + ln].decode("ascii", errors="ignore"))
+        idx += 1 + ln
+    return ".".join(parts).lower(), idx + 5
+
+def dns_reply(req, empty=False, zero_ip=False):
+    _, qend = dns_qname(req)
     if empty:
         return req[:2] + struct.pack("!HHHHH", 0x8180, 1, 0, 0, 0) + req[12:qend]
-    return req[:2] + struct.pack("!HHHHH", 0x8180, 1, 1, 0, 0) + req[12:qend] + b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + socket.inet_aton("192.0.2.111")
+    ip_bytes = b"\x00\x00\x00\x00" if zero_ip else socket.inet_aton("192.0.2.111")
+    return req[:2] + struct.pack("!HHHHH", 0x8180, 1, 1, 0, 0) + req[12:qend] + b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + ip_bytes
 
-def udp_srv(port, flag_file, honor_nodata=False):
+def udp_srv(port, flag_file, role="front"):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("127.0.0.1", port))
@@ -614,7 +623,12 @@ def udp_srv(port, flag_file, honor_nodata=False):
             continue
         if flag_file is not None and not flag_file.exists():
             continue
-        s.sendto(dns_reply(data, empty=(honor_nodata and nodata_flag.exists())), addr)
+        qn, _ = dns_qname(data)
+        if role == "front" and stale_split_flag.exists() and (qn.endswith(".0rz.tw") or qn.endswith(".github.io")):
+            continue
+        is_empty = (role == "trust" and nodata_flag.exists())
+        is_zero = (role == "direct" and zero_dir_flag.exists() and "qq.com" in qn)
+        s.sendto(dns_reply(data, empty=is_empty, zero_ip=is_zero), addr)
     s.close()
 
 def socks_srv(port):
@@ -646,7 +660,7 @@ def socks_srv(port):
                 pass
     s.close()
 
-for fn, args in [(udp_srv, (19153, front_flag, False)), (udp_srv, (19053, dir_flag, False)), (udp_srv, (17913, up_flag, True)), (socks_srv, (19456,))]:
+for fn, args in [(udp_srv, (19153, front_flag, "front")), (udp_srv, (19053, dir_flag, "direct")), (udp_srv, (17913, up_flag, "trust")), (socks_srv, (19456,))]:
     threading.Thread(target=fn, args=args, daemon=True).start()
 (state_dir / "sim_probe_ready").write_text("1")
 while not stop_flag.exists():
@@ -704,7 +718,13 @@ grep -qx "DNS_TRUST_OK=1" <<<"$DOC_FRONT_DOWN"
 grep -qx "UPSTREAM_OK=1" <<<"$DOC_FRONT_DOWN"
 grep -qx "HEALTH_STATE=degraded_dns_frontend" <<<"$DOC_FRONT_DOWN"
 grep -qx "HEALTHY=0" <<<"$DOC_FRONT_DOWN"
+STAT_DOWN="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 /bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"DNS_FRONT_OK":"0"' <<<"$STAT_DOWN"
+grep -q '"degraded":true' <<<"$STAT_DOWN"
 printf '1' > "${SANDBOX}/state/sim_front_alive"
+STAT_UP="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 /bin/sh /koolshare/scripts/mr_status.sh probe fast)"
+grep -q '"DNS_FRONT_OK":"1"' <<<"$STAT_UP"
+grep -q '"degraded":false' <<<"$STAT_UP"
 
 # R1b regression: custom third-party resolver owning frontend port (19154, comm=adguard) reports DNS_FRONT_OWNER=custom & unverified_probe!
 if DOC_CUSTOM="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19154 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
@@ -763,6 +783,22 @@ grep -qx "DNS_TRUST_OK=1" <<<"$DOC_NOPY_OK"
 grep -qx "UPSTREAM_OK=1" <<<"$DOC_NOPY_OK"
 grep -qx "HEALTH_STATE=healthy" <<<"$DOC_NOPY_OK"
 grep -qx "HEALTHY=1" <<<"$DOC_NOPY_OK"
+
+# P2-D regression (zeroanswer): A=0.0.0.0 on direct DNS MUST be rejected identically by BOTH BusyBox nslookup AND Python!
+printf '1' > "${SANDBOX}/state/sim_zero_direct"
+if DOC_ZERO_BB="$(PATH="${SANDBOX}/mocks:${NOPY_BIN}" MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
+	echo "[FAIL] BusyBox --doctor accepted A=0.0.0.0 as healthy!" >&2
+	exit 1
+fi
+grep -qx "DNS_DIRECT_OK=0" <<<"$DOC_ZERO_BB"
+grep -qx "HEALTH_STATE=degraded_direct_dns" <<<"$DOC_ZERO_BB"
+if DOC_ZERO_PY="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
+	echo "[FAIL] Python --doctor accepted A=0.0.0.0 as healthy!" >&2
+	exit 1
+fi
+grep -qx "DNS_DIRECT_OK=0" <<<"$DOC_ZERO_PY"
+grep -qx "HEALTH_STATE=degraded_direct_dns" <<<"$DOC_ZERO_PY"
+rm -f "${SANDBOX}/state/sim_zero_direct"
 
 # R3 regression: NOERROR empty DNS answer (ANCOUNT=0) on 7913 MUST be rejected by BusyBox nslookup branch as DNS_TRUST_OK=0!
 printf '1' > "${SANDBOX}/state/sim_nodata"
@@ -833,9 +869,20 @@ grep -qx "HEALTH_STATE=dns_restore_failed" <<<"$DOC_STOP_FAIL"
 grep -qx "HEALTHY=0" <<<"$DOC_STOP_FAIL"
 rm -f "${SANDBOX}/state/fail_dnsmasq"
 printf '1' > "${SANDBOX}/state/sim_front_alive"
-DOC_STOP_REC="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
+DOC_STOP_REC="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -qx "HEALTH_STATE=disabled" <<<"$DOC_STOP_REC"
 grep -qx "HEALTHY=1" <<<"$DOC_STOP_REC"
+
+# P1-A regression (stale53): plain domains resolve on 19153 while gfwlist domains drop on 19153 and resolve on 19053 -> MUST flag dns_restore_failed!
+printf '1' > "${SANDBOX}/state/sim_stale_split"
+if DOC_STALE="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
+	echo "[FAIL] Disabled --doctor missed stale gfwlist forwarder!" >&2
+	exit 1
+fi
+grep -qx "DNS_FRONT_OK=0" <<<"$DOC_STALE"
+grep -qx "HEALTH_STATE=dns_restore_failed" <<<"$DOC_STALE"
+grep -qx "HEALTHY=0" <<<"$DOC_STALE"
+rm -f "${SANDBOX}/state/sim_stale_split"
 
 touch "${SANDBOX}/state/sim_probe_stop"
 wait "$SIM_PID" 2>/dev/null || true

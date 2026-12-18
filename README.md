@@ -35,13 +35,13 @@
 
 ---
 
-# MerlinV2Ray: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包 (v1.0.5)
+# MerlinV2Ray: 华硕梅林与改版固件纯净无广告 V2Ray / Xray 离线安装包 (v1.0.6)
 
 为什么很多华硕梅林或官改路由器用户装完第三方透明代理插件后，路由器管理后台开始弹滚动广告，一升级或卸载就把同机其他插件搞崩，甚至出现界面显示“运行中”家里设备却集体断网打不开网页的情况？
 
 根源在于早期社区流传的插件包长期存在三处硬伤：后台面板直接拉取外部 Gist 未转义 HTML 渲染推广横幅；把二进制直接拍进共享 `/koolshare/bin/` 并用通用 `killall` 粗暴杀进程；启动脚本不校验防污染 DNS 子进程是否真正监听端口就直接向 `dnsmasq` 写入 `no-resolv`。
 
-**MerlinV2Ray (`v1.0.5`)** 专为刷入梅林改版与官改固件（含 `/koolshare` 软件中心环境）的路由器打造：**管理面板零远程外联与零轮播广告、私有 `/koolshare/merlinray/bin/` 二进制与 PID 隔离共存、Xray 本地 `7914` DNS 隧道加 `ChinaDNS-NG` 端口与已加载摘要对账及每 2 分钟自愈巡检、单包 `6.12 ~ 7.24 MiB` 轻量落地**，原生支持 `VLESS Reality`、`VMess` 与 `Shadowsocks` 标准 Base64 订阅，覆盖从 `RT-AC68U`（Linux `2.6.36` 老内核）到 `GT-BE98 PRO` / `TUF-BE6500`（Wi-Fi 7）共 **7 大硬件平台、67 条机型目录（63 款华硕与 4 款网件改版固件）**，并附 **4 篇 Zenodo 永久 DOI 归档技术报告**。
+**MerlinV2Ray (`v1.0.6`)** 专为刷入梅林改版与官改固件（含 `/koolshare` 软件中心环境）的路由器打造：**管理面板零远程外联与零轮播广告、私有 `/koolshare/merlinray/bin/` 二进制与 PID 隔离共存、Xray 本地 `7914` DNS 隧道加 `ChinaDNS-NG` 端口与已加载摘要对账及每 2 分钟自愈巡检、单包 `6.12 ~ 7.25 MiB` 轻量落地**，原生支持 `VLESS Reality`、`VMess` 与 `Shadowsocks` 标准 Base64 订阅，覆盖从 `RT-AC68U`（Linux `2.6.36` 老内核）到 `GT-BE98 PRO` / `TUF-BE6500`（Wi-Fi 7）共 **7 大硬件平台、67 条机型目录（63 款华硕与 4 款网件改版固件）**，并附 **4 篇 Zenodo 永久 DOI 归档技术报告**。
 
 ---
 
@@ -73,7 +73,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 > [!IMPORTANT]
 > **安装前只需确认两项路由器开关**：
-> 1. 路由器已刷带**“软件中心 (`/koolshare`)”**的华硕官改或梅林改版固件，且 `/jffs` 分区剩余可用空间不少于 **`15 MiB`**（单包 `6.12 ~ 7.24 MiB`，余量用于升级前完整快照校验）。
+> 1. 路由器已刷带**“软件中心 (`/koolshare`)”**的华硕官改或梅林改版固件，且 `/jffs` 分区剩余可用空间不少于 **`15 MiB`**（单包 `6.12 ~ 7.25 MiB`，余量用于升级前完整快照校验）。
 > 2. 若使用上方一键 SSH 或桌面 AI 部署，请在路由器后台“系统管理 -> 系统设置”中将 **Enable SSH** 设为 **`LAN Only`（仅局域网）**。若不想开 SSH，也可直接在下方下载对应 `.tar.gz` 包，进“软件中心 -> 离线安装”网页上传。
 
 ---
@@ -124,7 +124,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 为什么家用主路由跑透明代理最忌讳“野路子脚本直接改共享目录和 DNS”？因为主路由一旦 DNS 挂死或升级半途失败，全屋电脑、手机和智能家居会瞬间断网。本仓库在架构层做了五项硬隔离：
 
-| 核心工程维度 | 传统第三方改版插件常见做法 | MerlinV2Ray v1.0.5 纯净隔离架构 |
+| 核心工程维度 | 传统第三方改版插件常见做法 | MerlinV2Ray v1.0.6 纯净隔离架构 |
 | :--- | :--- | :--- |
 | **管理面板纯净度** | 打开面板即异步拉取外部 Gist 或远端脚本渲染机场滚动广告，存在路由器后台 DOM 注入隐患 | `Module_merlinray.asp` 面板 JS **零外部 HTTP 请求、零轮播推广横幅、零遥测上报**（CI Gate 5 硬拦截） |
 | **同机插件共存隔离** | 直接往共享 `/koolshare/bin/` 覆盖同名 `xray` 并执行 `killall`，装卸时极易把同机其他插件打挂 | 核心程序完全隔离在 `/koolshare/merlinray/bin/`，仅按私有 PID 文件与 `/proc/<pid>/cmdline` 启停自有进程 |
@@ -153,7 +153,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 | **`TR-2026-04`** | 面向透明网关的 VLESS-XTLS-Reality 客户端指纹伪装与五道自动化门禁验证 | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/research/reality-tls-transparent-gateway-verification/paper.pdf) |
 
 * **[学术研究门户与 20 篇核验参考文献总表](https://dohwanyeo.github.io/MerlinV2Ray/)**
-* **[`::ILANG::v5.0::ENGINEERING_BOOK` 路由器局域网 SSH 脱敏自动化交付协议 (`BOOK.md` v1.0.5)](https://dohwanyeo.github.io/MerlinV2Ray/ai/)**
+* **[`::ILANG::v5.0::ENGINEERING_BOOK` 路由器局域网 SSH 脱敏自动化交付协议 (`BOOK.md` v1.0.6)](https://dohwanyeo.github.io/MerlinV2Ray/ai/)**
 
 ---
 
@@ -193,7 +193,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 <summary><strong>3. 路由器上原本装了其他插件，安装或卸载 MerlinV2Ray 会不会冲突误删？</strong></summary>
 <br>
 
-不会。`v1.0.5` 将 `xray` 与 `chinadns-ng` 100% 放置在插件私有目录 `/koolshare/merlinray/bin/` 下，不向共享 `/koolshare/bin/` 写入任何文件；进程启停严格读取自有 PID 文件并核对 `/proc/<pid>/cmdline` 路径归属，全仓脚本零 `killall` 调用，安装、跨代升级、重启与卸载均不会误伤同机共存插件。
+不会。`v1.0.6` 将 `xray` 与 `chinadns-ng` 100% 放置在插件私有目录 `/koolshare/merlinray/bin/` 下，不向共享 `/koolshare/bin/` 写入任何文件；进程启停严格读取自有 PID 文件并核对 `/proc/<pid>/cmdline` 路径归属，全仓脚本零 `killall` 调用，安装、跨代升级、重启与卸载均不会误伤同机共存插件。
 
 </details>
 
@@ -201,7 +201,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 <summary><strong>4. 路由器 `/jffs` 分区空间只剩几 MB 装不进去怎么办？</strong></summary>
 <br>
 
-MerlinV2Ray 七大平台单包实测体积为 `6.12 ~ 7.24 MiB`，安装脚本自带 JFFS 空间动态核算预检。考虑到升级事务需先建立校验快照再替换旧二进制，建议保留不少于 `15 MiB` 可用空间。若老机型（如部分 `RT-AX56U` 早期固件）`/jffs` 剩余不足，可在软件中心卸载不再使用的闲置大体积插件后再安装。
+MerlinV2Ray 七大平台单包实测体积为 `6.12 ~ 7.25 MiB`，安装脚本自带 JFFS 空间动态核算预检。考虑到升级事务需先建立校验快照再替换旧二进制，建议保留不少于 `15 MiB` 可用空间。若老机型（如部分 `RT-AX56U` 早期固件）`/jffs` 剩余不足，可在软件中心卸载不再使用的闲置大体积插件后再安装。
 
 </details>
 
@@ -214,8 +214,8 @@ MerlinV2Ray 七大平台单包实测体积为 `6.12 ~ 7.24 MiB`，安装脚本�
 ```sh
 MerlinV2Ray/
 ├── CITATION.cff / .zenodo.json   # 学术引用元数据与 Zenodo 26 条关联标识符图谱
-├── books/BOOK.md                 # 正规 ::ILANG::v5.0::ENGINEERING_BOOK v1.0.5 路由器自动化工程书
-├── skills/merlinv2ray/SKILL.md   # Agent Skills 自动发现清单 (v1.0.5)
+├── books/BOOK.md                 # 正规 ::ILANG::v5.0::ENGINEERING_BOOK v1.0.6 路由器自动化工程书
+├── skills/merlinv2ray/SKILL.md   # Agent Skills 自动发现清单 (v1.0.6)
 ├── data/models.json              # 67 条梅林与改版固件机型目录 (63 华硕 + 4 网件改版)
 ├── data/research_reports.json    # 4 篇 Zenodo DOI 系统工程技术报告与核验文献库
 ├── sh/install.sh                 # 路由器 SSH 单行自动识机型安装、7914 对账体检与回退脚本 (/sh)

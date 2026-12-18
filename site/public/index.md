@@ -1,6 +1,6 @@
-# MerlinV2Ray v1.0.5: 给华硕与梅林路由器装一个干净、没广告、不断网的 V2Ray 插件
+# MerlinV2Ray v1.0.6: 给华硕与梅林路由器装一个干净、没广告、不断网的 V2Ray 插件
 
-受够了打开路由器后台全是滚动推广横幅、一升级就把别的插件搞崩、或者节点抽风害全家连国内网页都打不开？MerlinV2Ray 管理界面零广告外联、独立目录共存不冲突、节点异常自动切回宽带直连，单包 6.12 至 7.24 MiB（建议可用 JFFS 不少于 15 MiB）进软件中心直接上传就能用，支持 7 大平台共 67 款华硕与网件改版固件机型。
+受够了打开路由器后台全是滚动推广横幅、一升级就把别的插件搞崩、或者节点抽风害全家连国内网页都打不开？MerlinV2Ray 管理界面零广告外联、独立目录共存不冲突、节点异常自动切回宽带直连，单包 6.12 至 7.25 MiB（建议可用 JFFS 不少于 15 MiB）进软件中心直接上传就能用，支持 7 大平台共 67 款华硕与网件改版固件机型。
 
 ## 桌面 AI 一句话代装
 ```text
@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## 七大架构离线包总表（国内直连加速，由 version.json 清单生成）
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,595,442 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.14 MiB / 7,485,120 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,595,435 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,595,435 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.14 MiB / 7,485,124 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.14 MiB / 7,485,121 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.12 MiB / 6,412,956 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.25 MiB / 7,600,165 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.14 MiB / 7,490,217 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.25 MiB / 7,600,154 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.25 MiB / 7,600,155 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.14 MiB / 7,490,221 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.14 MiB / 7,490,218 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.12 MiB / 6,417,567 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 校验清单: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## 为什么很多老玩家换成了这套纯净版
@@ -37,7 +37,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ## 安装前常见问题
 1. **华硕原厂固件或原版英文梅林固件可以直接上传安装吗？** 需要路由器后台带有“软件中心”（常见于酷友社梅林改版固件和华硕官改固件）。未刷过的原厂固件需先刷入对应机型的官改或梅林改版固件。
 2. **路由器上已经装了其他工具，再装这个会冲突吗？** 不会冲突。程序完全放在独立专属目录，不覆盖其他插件文件；同一时间建议只开启一个透明代理插件接管网络。
-3. **老路由器安装前需要留多少 JFFS 可用空间？** 安装包仅 6.12 至 7.24 MiB，因在线升级会临时备份旧文件防出错，建议可用 JFFS 空间留出 15 MiB 以上。
+3. **老路由器安装前需要留多少 JFFS 可用空间？** 安装包仅 6.12 至 7.25 MiB，因在线升级会临时备份旧文件防出错，建议可用 JFFS 空间留出 15 MiB 以上。
 4. **万一节点失效或者不想用了卸载，会不会导致家里上不了网？** 不会。节点意外挂掉时每 2 分钟巡检会自动恢复宽带默认 DNS，停用或卸载也会干干净净还原网络设置。
 
 ## 排障手册与开源归档

@@ -273,17 +273,59 @@ mr_probe_dns_one() {
 	if type python3 >/dev/null 2>&1; then
 		python3 - "$pdo_host" "$pdo_port" "$pdo_qname" <<'PY' 2>/dev/null || printf '0\n'
 import os, socket, struct, sys
+
+def skip_name(buf, off):
+    while off < len(buf):
+        ln = buf[off]
+        if ln == 0:
+            return off + 1
+        if (ln & 0xC0) == 0xC0:
+            return off + 2 if off + 1 < len(buf) else -1
+        if (ln & 0xC0) != 0:
+            return -1
+        off += 1 + ln
+    return -1
+
+def valid_dns_ip(r, tx):
+    if len(r) < 28 or r[:2] != tx or (r[2] & 0x80) == 0 or (r[3] & 0x0F) != 0:
+        return False
+    qdc = int.from_bytes(r[4:6], "big")
+    anc = int.from_bytes(r[6:8], "big")
+    if qdc < 1 or anc < 1:
+        return False
+    off = 12
+    for _ in range(qdc):
+        off = skip_name(r, off)
+        if off < 0 or off + 4 > len(r):
+            return False
+        off += 4
+    for _ in range(anc):
+        off = skip_name(r, off)
+        if off < 0 or off + 10 > len(r):
+            break
+        rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", r[off:off + 10])
+        off += 10
+        if off + rdlen > len(r):
+            break
+        rdata = r[off:off + rdlen]
+        off += rdlen
+        if rclass == 1:
+            if rtype == 1 and rdlen == 4 and rdata != b"\x00\x00\x00\x00":
+                return True
+            if rtype == 28 and rdlen == 16 and rdata != (b"\x00" * 16):
+                return True
+    return False
+
 host, port, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 tx = os.urandom(2)
 lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
 pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.settimeout(1.5)
+s.settimeout(1.2)
 try:
     s.sendto(pkt, (host, port))
     r, _ = s.recvfrom(2048)
-    ok = len(r) >= 28 and r[:2] == tx and (r[2] & 0x80) != 0 and (r[3] & 0x0f) == 0 and int.from_bytes(r[6:8], "big") >= 1
-    print("1" if ok else "0")
+    print("1" if valid_dns_ip(r, tx) else "0")
 except OSError:
     print("0")
 finally:
@@ -293,7 +335,10 @@ PY
 	fi
 	if type dig >/dev/null 2>&1; then
 		pdo_ans=$(mr_run_short_timeout dig +time=2 +tries=1 +short -p "$pdo_port" "@${pdo_host}" "$pdo_qname" A 2>/dev/null || true)
-		if printf '%s\n' "$pdo_ans" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' && ! printf '%s\n' "$pdo_ans" | grep -qx '0.0.0.0'; then
+		if printf '%s\n' "$pdo_ans" | awk '
+			/^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && $0 != "0.0.0.0" { ok=1 }
+			/^[0-9a-fA-F:]+$/ && index($0, ":") > 0 && $0 != "::" { ok=1 }
+			END { exit(ok ? 0 : 1) }'; then
 			printf '1\n'
 		else
 			printf '0\n'
@@ -317,85 +362,250 @@ PY
 	printf 'unverified\n'
 }
 
+mr_fresh_nonce() {
+	n_hex=""
+	if [ -r /dev/urandom ] && type od >/dev/null 2>&1; then
+		n_hex=$(dd if=/dev/urandom bs=1 count=4 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+	fi
+	[ -n "$n_hex" ] || n_hex="$$$(date +%S 2>/dev/null || echo 0)"
+	printf '%s\n' "$n_hex"
+}
+
+mr_dnsmasq_gens_on_port() {
+	dgp_port="$1"
+	dgp_hex=$(printf '%04X' "$dgp_port" 2>/dev/null || true)
+	[ -n "$dgp_hex" ] || return 0
+	dgp_inos=""
+	for upf in /proc/net/udp /proc/net/udp6; do
+		[ -r "$upf" ] || continue
+		ip_part=$(awk -v p=":${dgp_hex}" 'NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {print $10}' "$upf" 2>/dev/null || true)
+		[ -n "$ip_part" ] && dgp_inos="${dgp_inos} ${ip_part}"
+	done
+	[ -n "$dgp_inos" ] || return 0
+	for fd in /proc/[0-9]*/fd/*; do
+		[ -L "$fd" ] || continue
+		lnk=$(readlink "$fd" 2>/dev/null || true)
+		case "$lnk" in
+			socket:\[*\]*)
+				s_ino=${lnk#socket:\[}
+				s_ino=${s_ino%\]*}
+				for want_ino in $dgp_inos; do
+					if [ "$s_ino" = "$want_ino" ]; then
+						opdir=${fd%/fd/*}
+						opid=${opdir#/proc/}
+						[ "$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null)" = "dnsmasq" ] || break
+						ocmd=$(tr '\000' ' ' <"$opdir/cmdline" 2>/dev/null || true)
+						case "$ocmd" in *"/state/dnsmasq"*) break ;; esac
+						ost=$(sed 's/^.*)//' "$opdir/stat" 2>/dev/null | awk '{if ($1 != "Z") print $20}')
+						[ -n "$ost" ] && printf '%s:%s\n' "$opid" "$ost"
+						break
+					fi
+				done
+				;;
+		esac
+	done | sort -u
+}
+
 mr_detect_dns_frontend() {
 	MR_FRONT_HOST="127.0.0.1"
-	MR_FRONT_PORT="53"
+	MR_FRONT_HOSTS="127.0.0.1"
+	MR_FRONT_PORT=""
 	MR_FRONT_CUSTOM="0"
 	MR_FRONT_OWNER="firmware"
+	MR_FRONT_LISTENING="0"
 
+	found_hosts=""
 	svc_bin=$(command -v service 2>/dev/null || true)
 	if [ -n "$svc_bin" ] && [ -r "$svc_bin" ] && ! mr_is_elf "$svc_bin" && grep -q 'dnsmasq' "$svc_bin" 2>/dev/null; then
 		sp=$(sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' "$svc_bin" 2>/dev/null | tail -n 1)
-		shost=$(sed -n 's/.*--listen-address=\([0-9.][0-9.]*\).*/\1/p' "$svc_bin" 2>/dev/null | head -n 1)
+		shosts=$(awk '{
+			line = $0
+			while (match(line, /--listen-address=[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
+				print substr(line, RSTART + 17, RLENGTH - 17)
+				line = substr(line, RSTART + RLENGTH)
+			}
+		}' "$svc_bin" 2>/dev/null || true)
 		[ -n "$sp" ] && MR_FRONT_PORT="$sp"
-		[ -n "$shost" ] && MR_FRONT_HOST="$shost"
-	else
-		cfg_port=""
-		for dcf in /etc/dnsmasq.conf /tmp/etc/dnsmasq.conf /jffs/configs/dnsmasq.conf.add; do
-			[ -r "$dcf" ] || continue
-			cp_val=$(sed -n 's/^[ \t]*port[ \t]*=[ \t]*\([0-9][0-9]*\).*/\1/p' "$dcf" 2>/dev/null | tail -n 1)
-			[ -n "$cp_val" ] && cfg_port="$cp_val"
-		done
+		[ -n "$shosts" ] && found_hosts="$shosts"
+	fi
+
+	extra_cfgs=""
+	for pdir in /proc/[0-9]*; do
+		[ -r "$pdir/comm" ] || continue
+		[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
+		pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+		if [ -z "$MR_FRONT_PORT" ]; then
+			pp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' | tail -n 1)
+			[ -n "$pp" ] && MR_FRONT_PORT="$pp"
+		fi
+		cfp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--conf-file=\([^ ]*\).*/\1/p' | tail -n 1)
+		if [ -n "$cfp" ] && [ "$cfp" != "/dev/null" ] && [ -r "$cfp" ]; then
+			extra_cfgs="${extra_cfgs} ${cfp}"
+		fi
+	done
+
+	cfg_port=""
+	cfg_hosts=""
+	for dcf in /etc/dnsmasq.conf /tmp/etc/dnsmasq.conf /jffs/configs/dnsmasq.conf.add $extra_cfgs; do
+		[ -r "$dcf" ] || continue
+		cp_val=$(sed -n 's/^[ \t]*port[ \t]*=[ \t]*\([0-9][0-9]*\).*/\1/p' "$dcf" 2>/dev/null | tail -n 1)
+		[ -n "$cp_val" ] && cfg_port="$cp_val"
+		ch_val=$(awk '{
+			sub(/#.*$/, "")
+			if ($0 ~ /^[ \t]*listen-address[ \t]*=/) {
+				sub(/^[ \t]*listen-address[ \t]*=[ \t]*/, "")
+				sub(/[ \t\r\n]+$/, "")
+				n = split($0, a, ",")
+				for (i = 1; i <= n; i++) {
+					gsub(/[ \t]/, "", a[i])
+					if (a[i] ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) print a[i]
+				}
+			}
+		}' "$dcf" 2>/dev/null || true)
+		[ -n "$ch_val" ] && cfg_hosts="${cfg_hosts} ${ch_val}"
+	done
+
+	if [ -z "$MR_FRONT_PORT" ]; then
 		if [ "$cfg_port" = "0" ]; then
 			MR_FRONT_PORT="0"
 			MR_FRONT_CUSTOM="1"
 		elif [ -n "$cfg_port" ]; then
 			MR_FRONT_PORT="$cfg_port"
 		else
-			for pdir in /proc/[0-9]*; do
-				[ -r "$pdir/comm" ] || continue
-				[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
-				pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
-				pp=$(printf '%s\n' "$pcmd" | sed -n 's/.*--port=\([0-9][0-9]*\).*/\1/p' | tail -n 1)
-				if [ -n "$pp" ]; then
-					MR_FRONT_PORT="$pp"
-					break
-				fi
-			done
+			MR_FRONT_PORT="53"
 		fi
 	fi
+	if [ -z "$found_hosts" ] && [ -n "$cfg_hosts" ]; then
+		found_hosts="$cfg_hosts"
+	fi
+	if [ -z "$found_hosts" ]; then
+		for pdir in /proc/[0-9]*; do
+			[ -r "$pdir/comm" ] || continue
+			[ "$(tr -d '\r\n ' <"$pdir/comm" 2>/dev/null)" = "dnsmasq" ] || continue
+			pcmd=$(tr '\000' ' ' <"$pdir/cmdline" 2>/dev/null || true)
+			ch_cmd=$(printf '%s\n' "$pcmd" | awk '{
+				line = $0
+				while (match(line, /--listen-address=[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
+					print substr(line, RSTART + 17, RLENGTH - 17)
+					line = substr(line, RSTART + RLENGTH)
+				}
+			}')
+			[ -n "$ch_cmd" ] && found_hosts="${found_hosts} ${ch_cmd}"
+		done
+	fi
 
-	[ -n "${MR_PROBE_FRONT_HOST:-}" ] && MR_FRONT_HOST="$MR_PROBE_FRONT_HOST"
 	[ -n "${MR_PROBE_FRONT_PORT:-}" ] && MR_FRONT_PORT="$MR_PROBE_FRONT_PORT"
+	lan_ip=$(nvram get lan_ipaddr 2>/dev/null | awk '{print $1}' || true)
+	bound_dnsmasq_hosts=""
+	wildcard_bound="0"
 
 	if [ "$MR_FRONT_PORT" = "0" ]; then
 		MR_FRONT_CUSTOM="1"
 	else
 		fhex=$(printf '%04X' "$MR_FRONT_PORT" 2>/dev/null || true)
 		if [ -n "$fhex" ]; then
-			inodes=""
-			for upf in /proc/net/udp /proc/net/udp6; do
-				[ -r "$upf" ] || continue
-				in_part=$(awk -v h="$MR_FRONT_HOST" -v p=":${fhex}" '
-				BEGIN {
-					n = split(h, o, ".")
-					if (n == 4) {
-						hle = sprintf("%02X%02X%02X%02X", o[4]+0, o[3]+0, o[2]+0, o[1]+0)
-						hbe = sprintf("%02X%02X%02X%02X", o[1]+0, o[2]+0, o[3]+0, o[4]+0)
-					} else { hle = ""; hbe = "" }
-				}
-				NR > 1 && $10 != "0" {
-					u = toupper($2)
-					if (u == ("00000000" p) || u == ("0100007F" p) || u == ("7F000001" p) || (hle != "" && (u == (hle p) || u == (hbe p))) || u == ("00000000000000000000000000000000" p) || u == ("00000000000000000000000001000000" p) || u == ("00000000000000000000000000000001" p)) {
-						print $10
+			sock_rows=""
+			if [ -r /proc/net/udp ]; then
+				sr4=$(awk -v p=":${fhex}" '
+				function h2d(s,   i, c, v, d) {
+					v = 0
+					for (i = 1; i <= length(s); i++) {
+						c = toupper(substr(s, i, 1))
+						d = index("0123456789ABCDEF", c) - 1
+						if (d < 0) return 0
+						v = v * 16 + d
 					}
-				}' "$upf" 2>/dev/null || true)
-				[ -n "$in_part" ] && inodes="${inodes} ${in_part}"
-			done
-			for ino in $inodes; do
+					return v
+				}
+				NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
+					a = substr($2, 1, 8)
+					ip = h2d(substr(a,7,2)) "." h2d(substr(a,5,2)) "." h2d(substr(a,3,2)) "." h2d(substr(a,1,2))
+					print ip ":" $10
+				}' /proc/net/udp 2>/dev/null || true)
+				[ -n "$sr4" ] && sock_rows="${sock_rows} ${sr4}"
+			fi
+			if [ -r /proc/net/udp6 ]; then
+				sr6=$(awk -v p=":${fhex}" '
+				NR > 1 && toupper($2) ~ (p "$") && $10 != "0" {
+					u = toupper(substr($2, 1, 32))
+					if (u == "00000000000000000000000000000000") print "0.0.0.0:" $10
+					else if (u == "00000000000000000000000001000000" || u == "00000000000000000000000000000001") print "127.0.0.1:" $10
+				}' /proc/net/udp6 2>/dev/null || true)
+				[ -n "$sr6" ] && sock_rows="${sock_rows} ${sr6}"
+			fi
+
+			for srow in $sock_rows; do
+				sip=${srow%%:*}
+				sino=${srow#*:}
+				is_local="0"
+				case "$sip" in
+					0.0.0.0|127.0.0.1|10.*|192.168.*) is_local="1" ;;
+					172.*)
+						sec_oct=$(printf '%s' "$sip" | cut -d. -f2)
+						if [ "${sec_oct:-0}" -ge 16 ] 2>/dev/null && [ "${sec_oct:-0}" -le 31 ] 2>/dev/null; then
+							is_local="1"
+						fi
+						;;
+				esac
+				[ -n "$lan_ip" ] && [ "$sip" = "$lan_ip" ] && is_local="1"
+				[ -n "${MR_PROBE_FRONT_HOST:-}" ] && [ "$sip" = "$MR_PROBE_FRONT_HOST" ] && is_local="1"
+				for fh in $found_hosts; do
+					[ "$sip" = "$fh" ] && is_local="1"
+				done
+
 				for fd in /proc/[0-9]*/fd/*; do
 					[ -L "$fd" ] || continue
 					lnk=$(readlink "$fd" 2>/dev/null || true)
-					if [ "$lnk" = "socket:[${ino}]" ]; then
+					if [ "$lnk" = "socket:[${sino}]" ]; then
 						opdir=${fd%/fd/*}
 						ocomm=$(tr -d '\r\n ' <"$opdir/comm" 2>/dev/null || true)
-						if [ -n "$ocomm" ] && [ "$ocomm" != "dnsmasq" ]; then
+						if [ "$ocomm" = "dnsmasq" ]; then
+							if [ "$sip" = "0.0.0.0" ]; then
+								wildcard_bound="1"
+							else
+								bound_dnsmasq_hosts="${bound_dnsmasq_hosts} ${sip}"
+							fi
+						elif [ -n "$ocomm" ] && [ "$is_local" = "1" ]; then
 							MR_FRONT_CUSTOM="1"
 						fi
+						break
 					fi
 				done
 			done
 		fi
+	fi
+
+	if [ -n "${MR_PROBE_FRONT_HOST:-}" ]; then
+		MR_FRONT_HOST="$MR_PROBE_FRONT_HOST"
+		MR_FRONT_HOSTS="$MR_PROBE_FRONT_HOST"
+	else
+		cand_src=""
+		if [ -n "$found_hosts" ]; then
+			cand_src="$found_hosts"
+		elif [ -n "$bound_dnsmasq_hosts" ] && [ "$wildcard_bound" != "1" ]; then
+			cand_src="$bound_dnsmasq_hosts"
+		fi
+		dedup_hosts=""
+		primary_host=""
+		for ch in $cand_src; do
+			[ "$ch" = "0.0.0.0" ] && continue
+			case " $dedup_hosts " in *" $ch "*) continue ;; esac
+			dedup_hosts="${dedup_hosts:+$dedup_hosts }$ch"
+			if [ -z "$primary_host" ] || { [ "$primary_host" = "127.0.0.1" ] && [ "$ch" != "127.0.0.1" ]; }; then
+				primary_host="$ch"
+			fi
+		done
+		if [ -n "$dedup_hosts" ]; then
+			MR_FRONT_HOSTS="$dedup_hosts"
+			MR_FRONT_HOST="${primary_host:-127.0.0.1}"
+		else
+			MR_FRONT_HOST="127.0.0.1"
+			MR_FRONT_HOSTS="127.0.0.1"
+		fi
+	fi
+
+	if [ "$MR_FRONT_PORT" != "0" ] && mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+		MR_FRONT_LISTENING="1"
 	fi
 
 	if [ "$MR_FRONT_CUSTOM" = "1" ]; then
@@ -408,29 +618,108 @@ mr_detect_dns_frontend() {
 }
 
 mr_probe_dns_frontend() {
+	p_mode="${1:-auto}"
+	if [ "$p_mode" = "auto" ]; then
+		if [ "$(mr_get mr_enable)" = "1" ]; then
+			p_mode="proxy"
+		else
+			p_mode="direct"
+		fi
+	fi
 	mr_detect_dns_frontend
 	if [ "$MR_FRONT_PORT" = "0" ]; then
 		printf 'unverified\n'
 		return 0
 	fi
-	any_unver="0"
-	for qd in www.qq.com inside00.example.test www.google.com; do
-		r=$(mr_probe_dns_one "$MR_FRONT_HOST" "$MR_FRONT_PORT" "$qd" | tr -d '\r\n ')
-		if [ "$r" = "1" ]; then
-			printf '1\n'
+	if ! mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+		printf '0\n'
+		return 0
+	fi
+
+	if [ "$p_mode" = "direct" ] && [ ! -f /jffs/configs/dnsmasq.d/merlinray.conf ]; then
+		for active_cf in /etc/dnsmasq.conf /tmp/etc/dnsmasq.conf; do
+			if [ -r "$active_cf" ] && grep -Eq '(merlinray\.conf|127\.0\.0\.1#7913)' "$active_cf" 2>/dev/null; then
+				printf '0\n'
+				return 0
+			fi
+		done
+	fi
+
+	nc=$(mr_fresh_nonce)
+	for fh in $MR_FRONT_HOSTS; do
+		if ! mr_udp_host_port_listening "$fh" "$MR_FRONT_PORT"; then
+			printf '0\n'
 			return 0
-		elif [ "$r" = "unverified" ]; then
-			any_unver="1"
+		fi
+		if [ "$p_mode" = "proxy" ]; then
+			h_ok="0"
+			any_unver="0"
+			for qd in "www.qq.com" "inside${nc}.example.test" "www.google.com" "mrprobe-${nc}.github.io"; do
+				r=$(mr_probe_dns_one "$fh" "$MR_FRONT_PORT" "$qd" | tr -d '\r\n ')
+				if [ "$r" = "1" ]; then
+					h_ok="1"
+					break
+				elif [ "$r" = "unverified" ]; then
+					any_unver="1"
+				fi
+			done
+			if [ "$h_ok" != "1" ]; then
+				if [ "$any_unver" = "1" ]; then
+					printf 'unverified\n'
+				else
+					printf '0\n'
+				fi
+				return 0
+			fi
+		else
+			plain_ok="0"
+			any_unver="0"
+			for qd in "inside${nc}.example.test" "www.qq.com" "www.baidu.com"; do
+				r=$(mr_probe_dns_one "$fh" "$MR_FRONT_PORT" "$qd" | tr -d '\r\n ')
+				if [ "$r" = "1" ]; then
+					plain_ok="1"
+					break
+				elif [ "$r" = "unverified" ]; then
+					any_unver="1"
+				fi
+			done
+			if [ "$plain_ok" != "1" ]; then
+				if [ "$any_unver" = "1" ]; then
+					printf 'unverified\n'
+				else
+					printf '0\n'
+				fi
+				return 0
+			fi
+			split_ok="0"
+			for sqd in "listed${nc}.0rz.tw" "mrprobe-${nc}.github.io"; do
+				sr=$(mr_probe_dns_one "$fh" "$MR_FRONT_PORT" "$sqd" | tr -d '\r\n ')
+				if [ "$sr" = "1" ]; then
+					split_ok="1"
+					break
+				fi
+			done
+			if [ "$split_ok" != "1" ]; then
+				wan_h=$(nvram get wan0_dns 2>/dev/null | awk '{print $1}' || true)
+				case "$wan_h" in ''|127.*|0.0.0.0) wan_h="223.5.5.5" ;; esac
+				wan_h="${MR_PROBE_DIRECT_HOST:-$wan_h}"
+				wan_p="${MR_PROBE_DIRECT_PORT:-53}"
+				for sqd in "listed${nc}.0rz.tw" "mrprobe-${nc}.github.io"; do
+					wr=$(mr_probe_dns_one "$wan_h" "$wan_p" "$sqd" | tr -d '\r\n ')
+					if [ "$wr" = "1" ]; then
+						printf '0\n'
+						return 0
+					fi
+				done
+			fi
 		fi
 	done
-	if [ "$any_unver" = "1" ]; then
-		printf 'unverified\n'
-	else
-		printf '0\n'
-	fi
+	printf '1\n'
 }
 
 mr_restart_and_verify_dnsmasq() {
+	max_tries="${1:-3}"
+	mode_ctx="${2:-restore}"
 	MR_DNS_RESTORE_RESULT="failed"
 	mr_detect_dns_frontend
 	if [ "$MR_FRONT_PORT" = "0" ]; then
@@ -439,7 +728,7 @@ mr_restart_and_verify_dnsmasq() {
 			MR_DNS_RESTORE_RESULT="unverified"
 			return 0
 		fi
-		mr_set mr_dns_restore_failed "1"
+		[ "$mode_ctx" = "restore" ] && mr_set mr_dns_restore_failed "1"
 		return 1
 	fi
 	if [ "$MR_FRONT_OWNER" = "custom" ]; then
@@ -451,8 +740,14 @@ mr_restart_and_verify_dnsmasq() {
 	if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ] || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
 		need_live_verify="1"
 	fi
+	probe_kind="direct"
+	[ "$mode_ctx" = "watchdog" ] && probe_kind="proxy"
 	r_try=1
-	while [ "$r_try" -le 3 ]; do
+	while [ "$r_try" -le "$max_tries" ]; do
+		pre_gens=""
+		if [ "$mode_ctx" = "restore" ] && [ "$need_live_verify" = "1" ]; then
+			pre_gens=$(mr_dnsmasq_gens_on_port "$MR_FRONT_PORT" || true)
+		fi
 		svc_rc=0
 		service restart_dnsmasq >/dev/null 2>&1 || svc_rc=$?
 		if [ "$svc_rc" -eq 0 ]; then
@@ -463,13 +758,22 @@ mr_restart_and_verify_dnsmasq() {
 			fi
 			mr_detect_dns_frontend
 			w_i=0
-			while [ "$w_i" -lt 5 ]; do
+			while [ "$w_i" -lt 6 ]; do
 				mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT" && break
 				sleep 0.1 2>/dev/null || sleep 1
 				w_i=$((w_i + 1))
 			done
-			if mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
-				fp_res=$(mr_probe_dns_frontend | tr -d '\r\n ')
+			gen_stale="0"
+			if [ "$mode_ctx" = "restore" ] && [ -n "$pre_gens" ]; then
+				post_gens=$(mr_dnsmasq_gens_on_port "$MR_FRONT_PORT" || true)
+				for og in $pre_gens; do
+					case " $post_gens " in
+						*" $og "*) gen_stale="1" ;;
+					esac
+				done
+			fi
+			if [ "$gen_stale" = "0" ] && mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+				fp_res=$(mr_probe_dns_frontend "$probe_kind" | tr -d '\r\n ')
 				if [ "$fp_res" = "1" ]; then
 					mr_del mr_dns_restore_failed
 					MR_DNS_RESTORE_RESULT="restored"
@@ -481,12 +785,12 @@ mr_restart_and_verify_dnsmasq() {
 				fi
 			fi
 		fi
-		if [ "$r_try" -lt 3 ]; then
+		if [ "$r_try" -lt "$max_tries" ]; then
 			sleep 0.25 2>/dev/null || sleep 1
 		fi
 		r_try=$((r_try + 1))
 	done
-	mr_set mr_dns_restore_failed "1"
+	[ "$mode_ctx" = "restore" ] && mr_set mr_dns_restore_failed "1"
 	MR_DNS_RESTORE_RESULT="failed"
 	return 1
 }
@@ -525,7 +829,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.5"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.6"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray live dual-process status, schema/loaded-hash sync & connectivity probe
+# MerlinV2Ray live dual-process status, schema/loaded-hash sync & DNS frontend probe
 
 . /koolshare/scripts/mr_base.sh
 
@@ -24,8 +24,32 @@ probe_status() {
 		both_up="true"
 	fi
 
+	enabled_flag="$(mr_get mr_enable)"
+	dns_front_ok="skip"
+	front_port="53"
+	front_owner="firmware"
+	if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ] || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
+		mr_detect_dns_frontend
+		front_port="$MR_FRONT_PORT"
+		front_owner="$MR_FRONT_OWNER"
+		if [ "$MR_FRONT_OWNER" = "custom" ] || [ "$MR_FRONT_PORT" = "0" ]; then
+			dns_front_ok="unverified"
+		elif ! mr_udp_host_port_listening "$MR_FRONT_HOST" "$MR_FRONT_PORT"; then
+			dns_front_ok="0"
+		elif [ "$enabled_flag" = "1" ]; then
+			dns_front_ok=$(mr_probe_dns_frontend "proxy" | tr -d '\r\n ')
+		else
+			dns_front_ok=$(mr_probe_dns_frontend "direct" | tr -d '\r\n ')
+		fi
+		[ -z "$dns_front_ok" ] && dns_front_ok="0"
+	fi
+
 	degraded="false"
-	if [ "$(mr_get mr_enable)" = "1" ] && [ "$both_up" != "true" ]; then
+	if [ "$enabled_flag" = "1" ]; then
+		if [ "$both_up" != "true" ] || [ "$dns_front_ok" = "0" ]; then
+			degraded="true"
+		fi
+	elif [ "$dns_front_ok" = "0" ] || [ "$(mr_get mr_dns_restore_failed)" = "1" ]; then
 		degraded="true"
 	fi
 
@@ -35,16 +59,17 @@ probe_status() {
 		if curl -4fsSI --connect-timeout 3 --max-time 5 "http://connectivitycheck.platform.hicloud.com/generate_204" >/dev/null 2>&1; then
 			cn_ok="ok"
 		fi
-		if [ "$both_up" = "true" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
+		if [ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
 			intl_ok="ok"
 		fi
 	else
-		[ "$both_up" = "true" ] && cn_ok="ready"
-		[ "$both_up" = "true" ] && intl_ok="running"
+		[ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && cn_ok="ready"
+		[ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && intl_ok="running"
 	fi
 
-	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
+	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s"}' \
 		"$both_up" "$degraded" "$schema_ok" "$cfg_synced" \
+		"$dns_front_ok" "$front_port" "$front_owner" \
 		"$xray_pid" "$cdns_pid" "$xray_ver" "$cn_ok" "$intl_ok" \
 		"$(mr_get mr_active_name)" "$(mr_get mr_mode)")
 

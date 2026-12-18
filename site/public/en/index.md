@@ -1,6 +1,6 @@
-# MerlinV2Ray v1.0.5: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
+# MerlinV2Ray v1.0.6: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
 
-Tired of router plugins injecting scrolling ad banners into your admin panel, breaking other installed tools on update, or dropping your whole home Wi-Fi offline when a proxy node hiccups? MerlinV2Ray runs with zero panel ads, isolated private directories, and automatic ISP DNS fallback in a compact 6.12 to 7.24 MiB package (>= 15 MiB free JFFS advised) across 7 hardware platforms and 67 router models (63 Asus + 4 Netgear KoolCenter ports).
+Tired of router plugins injecting scrolling ad banners into your admin panel, breaking other installed tools on update, or dropping your whole home Wi-Fi offline when a proxy node hiccups? MerlinV2Ray runs with zero panel ads, isolated private directories, and automatic ISP DNS fallback in a compact 6.12 to 7.25 MiB package (>= 15 MiB free JFFS advised) across 7 hardware platforms and 67 router models (63 Asus + 4 Netgear KoolCenter ports).
 
 ## 1-Sentence Desktop AI Setup
 ```text
@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## All 7 Hardware Packages (Direct Download from version.json)
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.24 MiB / 7,595,442 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.14 MiB / 7,485,120 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.24 MiB / 7,595,435 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.24 MiB / 7,595,435 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.14 MiB / 7,485,124 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.14 MiB / 7,485,121 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.12 MiB / 6,412,956 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.25 MiB / 7,600,165 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.14 MiB / 7,490,217 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.25 MiB / 7,600,154 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.25 MiB / 7,600,155 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.14 MiB / 7,490,221 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.14 MiB / 7,490,218 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.12 MiB / 6,417,567 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 Checksums: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## Why Router Owners Switch to MerlinV2Ray
@@ -37,7 +37,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ## Frequently Asked Questions
 1. **Can I install this on unmodified stock ASUS firmware?** Your router needs Software Center (/koolshare), pre-installed on KoolCenter and KoolShare modified Asuswrt / Merlin builds. Flash the matching modified firmware build first if on factory stock firmware.
 2. **Will installing or removing MerlinV2Ray break my other router plugins?** No. MerlinV2Ray uses a dedicated private folder and never overwrites shared Software Center binaries. Keep only one transparent-proxy plugin active at a time.
-3. **How much free JFFS storage space should my router have?** Each package is 6.12 to 7.24 MiB; at least 15 MiB of free JFFS space is recommended for temporary update backups.
+3. **How much free JFFS storage space should my router have?** Each package is 6.12 to 7.25 MiB; at least 15 MiB of free JFFS space is recommended for temporary update backups.
 4. **Will my home internet go down if my proxy node dies or I uninstall?** No. The 2-minute background check automatically restores normal ISP DNS on daemon failure, and stopping or uninstalling cleanly removes all routing rules.
 
 ## Troubleshooting & Open-Source Archive

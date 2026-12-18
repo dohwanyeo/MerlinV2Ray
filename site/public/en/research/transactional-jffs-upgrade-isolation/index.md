@@ -4,7 +4,7 @@
 - **Underlying Zenodo DOI**: [TR-2026-03 (10.5281/zenodo.25311966)](https://dohwanyeo.github.io/MerlinV2Ray/en/research/transactional-jffs-upgrade-isolation/)
 - **English Original PDF**: https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf (14478 B, MD5 7ae5b3454b0e074adaf8abdf934e132b)
 
-Older routers often expose only 32 to 64 MiB of /jffs flash. Because MerlinV2Ray v1.0.5 creates a SHA-256 verified backup snapshot prior to mutating files, confirming 15 MiB of effective headroom guarantees clean rollback even on interrupted writes.
+Older routers often expose only 32 to 64 MiB of /jffs flash. Because MerlinV2Ray v1.0.6 creates a SHA-256 verified backup snapshot prior to mutating files, confirming 15 MiB of effective headroom guarantees clean rollback even on interrupted writes.
 
 ## Router SSH Diagnostic & Action Matrix
 
