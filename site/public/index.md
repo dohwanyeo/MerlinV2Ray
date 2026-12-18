@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## 七大架构离线包总表（国内直连加速，由 version.json 清单生成）
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.25 MiB / 7,606,085 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.15 MiB / 7,495,767 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.25 MiB / 7,606,080 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.25 MiB / 7,606,079 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.15 MiB / 7,495,771 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.15 MiB / 7,495,768 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.13 MiB / 6,423,473 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.25 MiB / 7,606,057 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.15 MiB / 7,495,735 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.25 MiB / 7,606,051 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.25 MiB / 7,606,050 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.15 MiB / 7,495,739 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.15 MiB / 7,495,736 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.13 MiB / 6,423,444 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 校验清单: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## 为什么很多老玩家换成了这套纯净版
