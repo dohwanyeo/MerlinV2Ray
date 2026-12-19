@@ -46,19 +46,78 @@ mr_del() {
 	dbus remove "$1" >/dev/null 2>&1 || true
 }
 
+mr_set_checked() {
+	msc_k="$1"
+	msc_v="$2"
+	dbus set "${msc_k}=${msc_v}" >/dev/null 2>&1 || return 1
+	[ "$(mr_get "$msc_k")" = "$msc_v" ] || return 1
+	return 0
+}
+
+mr_del_checked() {
+	mdc_k="$1"
+	dbus remove "$mdc_k" >/dev/null 2>&1 || return 1
+	[ -z "$(mr_get "$mdc_k")" ] || return 1
+	return 0
+}
+
+mr_restore_kv() {
+	mrk_k="$1"
+	mrk_v="$2"
+	if [ -n "$mrk_v" ]; then
+		mr_set_checked "$mrk_k" "$mrk_v" || dbus set "${mrk_k}=${mrk_v}" >/dev/null 2>&1 || true
+	else
+		mr_del_checked "$mrk_k" || dbus remove "$mrk_k" >/dev/null 2>&1 || true
+	fi
+}
+
 mr_with_tx_lock() {
 	if [ "${MR_TX_LOCK_HELD:-0}" = "1" ]; then
 		"$@"
 		return $?
 	fi
 	tx_lck="/tmp/merlinray_tx.lock"
+	tx_flk="/tmp/merlinray_tx.flock"
+	tx_use_flock="0"
+	if type flock >/dev/null 2>&1; then
+		if ( exec 9>"$tx_flk" && flock -n 9 ) >/dev/null 2>&1; then
+			tx_use_flock="1"
+		elif [ -e "$tx_flk" ]; then
+			tx_use_flock="1"
+		fi
+	fi
+	if [ "$tx_use_flock" = "1" ]; then
+		exec 9>"$tx_flk" 2>/dev/null || tx_use_flock="0"
+	fi
+	if [ "$tx_use_flock" = "1" ]; then
+		if ! flock -w 30 9; then
+			exec 9>&- 2>/dev/null || true
+			echo_date "等待配置事务互斥锁超时，请稍后重试。"
+			return 1
+		fi
+	fi
 	tx_wait=0
+	tx_empty_grace=0
+	tx_pid_tmp="/tmp/.mr_tx_pid.$$"
+	printf '%s\n' "$$" >"$tx_pid_tmp" 2>/dev/null || {
+		[ "$tx_use_flock" = "1" ] && { flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true; }
+		echo_date "创建事务锁进程标识失败。"
+		return 1
+	}
 	while ! mkdir "$tx_lck" 2>/dev/null; do
 		tx_owner=$(sed -n '1p' "$tx_lck/pid" 2>/dev/null | tr -d '\r\n ')
 		case "$tx_owner" in
-			''|*[!0-9]*) ;;
+			''|*[!0-9]*|0)
+				if [ "$tx_use_flock" = "1" ] || [ "$tx_empty_grace" -ge 2 ]; then
+					rm -rf "$tx_lck" >/dev/null 2>&1 || true
+					tx_empty_grace=0
+					continue
+				fi
+				tx_empty_grace=$((tx_empty_grace + 1))
+				;;
 			*)
-				if ! kill -0 "$tx_owner" 2>/dev/null; then
+				tx_empty_grace=0
+				if [ "$tx_owner" = "$$" ] || ! kill -0 "$tx_owner" 2>/dev/null; then
 					rm -rf "$tx_lck" >/dev/null 2>&1 || true
 					continue
 				fi
@@ -66,12 +125,20 @@ mr_with_tx_lock() {
 		esac
 		tx_wait=$((tx_wait + 1))
 		if [ "$tx_wait" -ge 120 ]; then
+			rm -f "$tx_pid_tmp" >/dev/null 2>&1 || true
+			[ "$tx_use_flock" = "1" ] && { flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true; }
 			echo_date "等待配置事务互斥锁超时，请稍后重试。"
 			return 1
 		fi
 		sleep 0.25 2>/dev/null || sleep 1
 	done
-	printf '%s\n' "$$" >"$tx_lck/pid" 2>/dev/null || true
+	if ! mv -f "$tx_pid_tmp" "$tx_lck/pid" 2>/dev/null; then
+		rm -f "$tx_pid_tmp" >/dev/null 2>&1 || true
+		rm -rf "$tx_lck" >/dev/null 2>&1 || true
+		[ "$tx_use_flock" = "1" ] && { flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true; }
+		echo_date "写入配置事务锁属主标识失败。"
+		return 1
+	fi
 	MR_TX_LOCK_HELD="1"
 	export MR_TX_LOCK_HELD
 	"$@"
@@ -79,6 +146,10 @@ mr_with_tx_lock() {
 	MR_TX_LOCK_HELD="0"
 	export MR_TX_LOCK_HELD
 	rm -rf "$tx_lck" >/dev/null 2>&1 || true
+	if [ "$tx_use_flock" = "1" ]; then
+		flock -u 9 2>/dev/null || true
+		exec 9>&- 2>/dev/null || true
+	fi
 	return "$tx_rc"
 }
 
@@ -1136,7 +1207,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.10"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.11"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"

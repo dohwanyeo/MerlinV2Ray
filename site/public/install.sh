@@ -784,6 +784,44 @@ run_doctor() {
 		fi
 	fi
 
+	ACTIVE_NODE_MATCH="1"
+	if [ -s /koolshare/merlinray/xray.json ]; then
+		DOC_CFG_OB=$(sed -n 's/^[ \t]*\({"tag":"proxy".*}\)[ \t,]*$/\1/p' /koolshare/merlinray/xray.json 2>/dev/null | sed -n '1p')
+		DOC_NORM_CFG=$(printf '%s' "$DOC_CFG_OB" | awk '{gsub(/,"useSystemCA":(true|false)/, ""); gsub(/"useSystemCA":(true|false),/, ""); printf "%s", $0}')
+		DOC_ACT_ID=$(dbus get mr_active_node 2>/dev/null | tr -d '\r\n ')
+		DOC_ACT_NAME=$(dbus get mr_active_name 2>/dev/null | tr -d '\r\n')
+		DOC_ACT_HOST=$(dbus get mr_active_host 2>/dev/null | tr -d '\r\n ')
+		DOC_ACT_FP=$(dbus get mr_active_fp 2>/dev/null | tr -d '\r\n ')
+		if [ -s /koolshare/merlinray/nodes.tsv ]; then
+			if [ -z "$DOC_ACT_ID" ]; then
+				ACTIVE_NODE_MATCH="0"
+			else
+				DOC_ROW=$(awk -F '\t' -v id="$DOC_ACT_ID" '$1 == id {print; found=1; exit} END {if (!found) exit 1}' /koolshare/merlinray/nodes.tsv 2>/dev/null || true)
+				if [ -z "$DOC_ROW" ]; then
+					ACTIVE_NODE_MATCH="0"
+				else
+					DOC_ROW_NAME=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $3}')
+					DOC_ROW_HOST=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $4}')
+					DOC_ROW_OB=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $6}')
+					DOC_NORM_ROW=$(printf '%s' "$DOC_ROW_OB" | awk '{gsub(/,"useSystemCA":(true|false)/, ""); gsub(/"useSystemCA":(true|false),/, ""); printf "%s", $0}')
+					if [ -n "$DOC_NORM_CFG" ] && [ "$DOC_NORM_CFG" != "$DOC_NORM_ROW" ]; then
+						ACTIVE_NODE_MATCH="0"
+					elif [ -n "$DOC_ACT_NAME" ] && [ "$DOC_ACT_NAME" != "$DOC_ROW_NAME" ]; then
+						ACTIVE_NODE_MATCH="0"
+					elif [ -n "$DOC_ACT_HOST" ] && [ "$DOC_ACT_HOST" != "$DOC_ROW_HOST" ]; then
+						ACTIVE_NODE_MATCH="0"
+					elif [ -n "$DOC_ACT_FP" ] && [ -n "$DOC_NORM_ROW" ] && command -v sha256sum >/dev/null 2>&1; then
+						DOC_ROW_FP=$(printf '%s' "$DOC_NORM_ROW" | sha256sum 2>/dev/null | awk '{print $1}')
+						[ -n "$DOC_ROW_FP" ] && [ "$DOC_ACT_FP" != "$DOC_ROW_FP" ] && ACTIVE_NODE_MATCH="0"
+					fi
+				fi
+			fi
+		elif [ -n "$DOC_ACT_FP" ] && [ -n "$DOC_NORM_CFG" ] && command -v sha256sum >/dev/null 2>&1; then
+			DOC_CFG_FP=$(printf '%s' "$DOC_NORM_CFG" | sha256sum 2>/dev/null | awk '{print $1}')
+			[ -n "$DOC_CFG_FP" ] && [ "$DOC_ACT_FP" != "$DOC_CFG_FP" ] && ACTIVE_NODE_MATCH="0"
+		fi
+	fi
+
 	PORTS_LISTENING="1"
 	if [ "$ENABLE" = "1" ]; then
 		if is_elf_binary /koolshare/merlinray/bin/xray || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ]; then
@@ -800,7 +838,7 @@ run_doctor() {
 
 	LOCAL_HEALTHY="1"
 	if [ "$ENABLE" = "1" ]; then
-		if [ -z "$XRAY_PID" ] || [ -z "$CDNS_PID" ] || [ "$CFG_OK" != "1" ] || [ "$DISK_CFG_HAS_7914" != "1" ] || [ "$LOADED_CFG_MATCH" != "1" ] || [ "$PORTS_LISTENING" != "1" ]; then
+		if [ -z "$XRAY_PID" ] || [ -z "$CDNS_PID" ] || [ "$CFG_OK" != "1" ] || [ "$DISK_CFG_HAS_7914" != "1" ] || [ "$LOADED_CFG_MATCH" != "1" ] || [ "$ACTIVE_NODE_MATCH" != "1" ] || [ "$PORTS_LISTENING" != "1" ]; then
 			LOCAL_HEALTHY="0"
 		fi
 	else
@@ -1210,9 +1248,9 @@ PY
 		fi
 	fi
 
-	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nROUTING_MODE=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nLEGACY_LAYOUT=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_FRONT_PORT=%s\nDNS_FRONT_OWNER=%s\nDNS_FRONT_OK=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
+	printf 'MODEL=%s\nARCH=%s\nKERNEL=%s\nPLATFORM=%s\nJFFS_FREE_KB=%s\nINSTALLED_VERSION=%s\nENABLED=%s\nROUTING_MODE=%s\nNODE_COUNT=%s\nXRAY_BIN_OK=%s\nCDNS_BIN_OK=%s\nLEGACY_LAYOUT=%s\nXRAY_PID=%s\nCDNS_PID=%s\nDISK_CFG_HAS_7914=%s\nLOADED_CFG_MATCH=%s\nACTIVE_NODE_MATCH=%s\nPORTS_LISTENING=%s\nCONFIG_VALID=%s\nLOCAL_HEALTHY=%s\nDNS_FRONT_PORT=%s\nDNS_FRONT_OWNER=%s\nDNS_FRONT_OK=%s\nDNS_DIRECT_OK=%s\nDNS_TRUST_OK=%s\nUPSTREAM_OK=%s\nHEALTH_STATE=%s\nHEALTHY=%s\n' \
 		"${MODEL:-unknown}" "$UNAME_M" "$KVER" "$PLAT" "${JFFS_KB:-unknown}" "${INST_VER:-none}" "$ENABLE" "$ROUTING_MODE" "$NODES" \
-		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "$LEGACY_LAYOUT" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$PORTS_LISTENING" "$CFG_OK" \
+		"$XRAY_BIN_OK" "$CDNS_BIN_OK" "$LEGACY_LAYOUT" "${XRAY_PID:-none}" "${CDNS_PID:-none}" "$DISK_CFG_HAS_7914" "$LOADED_CFG_MATCH" "$ACTIVE_NODE_MATCH" "$PORTS_LISTENING" "$CFG_OK" \
 		"$LOCAL_HEALTHY" "$FRONT_PORT" "$FRONT_OWNER" "$DNS_FRONT_OK" "$DNS_DIRECT_OK" "$DNS_TRUST_OK" "$UPSTREAM_OK" "$HEALTH_STATE" "$HEALTHY"
 
 	[ "$HEALTHY" = "1" ] || return 1

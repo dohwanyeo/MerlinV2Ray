@@ -1,4 +1,4 @@
-# MerlinV2Ray v1.0.10: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
+# MerlinV2Ray v1.0.11: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
 
 Tired of router plugins injecting scrolling ad banners into your admin panel, breaking other installed tools on update, or dropping your whole home Wi-Fi offline when a proxy node hiccups? MerlinV2Ray runs with zero panel ads, isolated private directories, and automatic ISP DNS fallback in a compact 6.13 to 7.26 MiB package (>= 15 MiB free JFFS advised) across 7 hardware platforms and 67 router models (63 Asus + 4 Netgear KoolCenter ports).
 
@@ -13,13 +13,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ```
 
 ## All 7 Hardware Packages (Direct Download from version.json)
-- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.26 MiB / 7,612,211 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
-- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.15 MiB / 7,502,276 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
-- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.26 MiB / 7,612,204 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
-- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.26 MiB / 7,612,203 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
-- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.15 MiB / 7,502,280 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
-- qca (armv7l Linux 4.4, Xray v26.11.9, 7.15 MiB / 7,502,277 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
-- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.13 MiB / 6,429,902 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- hnd_v8 (aarch64 Linux 4.1/4.19, Xray v26.11.9, 7.26 MiB / 7,614,899 B): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- hnd (armv7l Linux 4.1/4.19, Xray v26.11.9, 7.16 MiB / 7,504,966 B): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- mtk (aarch64 Linux 5.4, Xray v26.11.9, 7.26 MiB / 7,614,892 B): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- ipq64 (aarch64 Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.26 MiB / 7,614,892 B): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- ipq32 (armv7l Linux 5.4 Wi-Fi 7, Xray v26.11.9, 7.16 MiB / 7,504,969 B): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- qca (armv7l Linux 4.4, Xray v26.11.9, 7.16 MiB / 7,504,967 B): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+- arm (armv7l Linux 2.6.36, Xray v25.1.30, 6.13 MiB / 6,432,556 B): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
 - SHA-256 Checksums: https://merlinv2ray.com/dl/latest/sha256sum.txt
 
 ## Why Router Owners Switch to MerlinV2Ray
@@ -43,4 +43,4 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ## Troubleshooting & Open-Source Archive
 - Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
 - AI Setup Guide: https://merlinv2ray.com/en/ai/
-- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25312427)
+- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25415302)

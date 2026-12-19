@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Gate 4: Strict BusyBox ash syntax + real v1.0.0/v1.0.1 release migration + 13 fault-injection regressions
+# Gate 4: Strict BusyBox ash syntax + real v1.0.0/v1.0.1 release migration + 23 fault-injection regressions
 # Covers every finding from both v1.0.0 and v1.0.1 independent audits:
 #   1) BusyBox ash -n syntax check across all scripts
 #   2) Wrong-platform rejection
 #   3) Fault Injection A (fresh copy failure -> non-zero exit & clean state)
 #   4) Real published v1.0.0 release archive install -> 3-protocol sync (legacy xray.json without 7914) + live foreign /koolshare/bin/xray daemon
 #   5) Fault Injection G (v1.0.1 P0-2 backup failure -> aborts BEFORE stopping old daemons or wiping /koolshare/merlinray!)
-#   6) Live upgrade v1.0.0 -> v1.0.10: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
+#   6) Live upgrade v1.0.0 -> v1.0.11: foreign /koolshare/bin/xray PID stays alive (P1-4 & peer100), xray.json auto-migrated to 7914 (P0-1), --doctor HEALTHY=1
 #   7) Fault Injection P0-1b: stale disk config lacking 7914 or mismatched mr_loaded_cfg_hash flagged HEALTHY=0 by --doctor & healed by identical-sub sync
 #   8) Fault Injection H (v1.0.1 P1-2 partial mv failure during sync -> returns non-zero & atomically restores both nodes.tsv and xray.json)
 #   9) Fault Injection E + Cron Self-Healing (v1.0.1 P1-1 reload failure tears down no-resolv, keeps mr_sub_sync + mr_watchdog in cron, unattended cron heals!)
 #  10) Fault Injection I (v1.0.1 P1-3a delayed_exit post-start crash -> --doctor HEALTHY=0 -> watchdog removes no-resolv on hard fail & auto-heals on recovery)
 #  11) Fault Injection J & K (v1.0.1 P1-3b iptables/dnsmasq failure rollback + P1-4b conflicting SHADOWSOCKS PREROUTING detected without calling ssconfig.sh)
-#  12) Upgrade rollback v1.0.1 -> broken v1.0.10 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
+#  12) Upgrade rollback v1.0.1 -> broken v1.0.11 -> rolls back to running v1.0.1 preserving foreign xray, 4-layer --doctor (R1-R3), & zero-residue uninstall
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +26,7 @@ for shfile in \
 	busybox ash -n "${shfile}"
 done
 
-echo ">>> [Gate 4.2] Running real historical release migration + 13 fault-injection regressions..."
+echo ">>> [Gate 4.2] Running real historical release migration + 23 fault-injection regressions..."
 SANDBOX="$(mktemp -d)"
 trap 'sudo rm -rf "${SANDBOX}"' EXIT
 
@@ -100,6 +100,10 @@ touch "\$DB"
 case "\$1" in
 	set)
 		k="\${2%%=*}"; v="\${2#*=}"
+		if [ -f "${SANDBOX}/state/fail_dbus_key" ] && [ "\$(cat "${SANDBOX}/state/fail_dbus_key")" = "\$k" ]; then
+			rm -f "${SANDBOX}/state/fail_dbus_key"
+			exit 1
+		fi
 		grep -v "^\${k}=" "\$DB" > "\${DB}.tmp" 2>/dev/null || true
 		printf '%s=%s\n' "\$k" "\$v" >> "\${DB}.tmp"
 		"${REAL_MV}" "\${DB}.tmp" "\$DB"
@@ -260,6 +264,14 @@ export PATH="${SANDBOX}/mocks:${PATH}"
 "${REAL_CP}" -f "${ROOT_DIR}/.build-work/bins/xray_arm64_raw" "${SANDBOX}/state/real_xray_arm64"
 "${REAL_CP}" -f "${ROOT_DIR}/.build-work/bins/cdns_arm64" "${SANDBOX}/state/real_cdns_arm64"
 chmod 0755 "${SANDBOX}/state/real_xray_arm64" "${SANDBOX}/state/real_cdns_arm64"
+if command -v qemu-aarch64-static >/dev/null 2>&1; then
+	ARM64_EXEC="qemu-aarch64-static "
+elif [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+	ARM64_EXEC=""
+else
+	echo "[FAIL] Missing qemu-aarch64-static on $(uname -m)" >&2
+	exit 1
+fi
 
 inject_sandbox_shims() {
 	target_bin_dir="$1"
@@ -270,9 +282,9 @@ if [ "\$1" = "run" ] && [ "\$2" = "-test" ]; then
 	if [ -f "${SANDBOX}/state/fail_xray_test" ]; then
 		exit 1
 	fi
-	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" "\$@"
+	exec ${ARM64_EXEC}"${SANDBOX}/state/real_xray_arm64" "\$@"
 elif [ "\$1" = "version" ]; then
-	exec qemu-aarch64-static "${SANDBOX}/state/real_xray_arm64" version
+	exec ${ARM64_EXEC}"${SANDBOX}/state/real_xray_arm64" version
 elif [ "\$1" = "--foreign" ]; then
 	trap 'kill "\$FPID" 2>/dev/null || true; exit 0' TERM INT
 	sleep 600 &
@@ -306,11 +318,11 @@ if [ -f "${SANDBOX}/state/fail_cdns" ]; then
 fi
 case "\$*" in
 	*"socks5://"*)
-		exec qemu-aarch64-static "${SANDBOX}/state/real_cdns_arm64" "\$@"
+		exec ${ARM64_EXEC}"${SANDBOX}/state/real_cdns_arm64" "\$@"
 		;;
 esac
 if [ "${enforce_7914}" = "1" ]; then
-	qemu-aarch64-static "${SANDBOX}/state/real_cdns_arm64" "\$@" --help >/dev/null 2>&1 || exit 1
+	${ARM64_EXEC}"${SANDBOX}/state/real_cdns_arm64" "\$@" --help >/dev/null 2>&1 || exit 1
 fi
 trap 'kill "\$SPID" 2>/dev/null || true; exit 0' TERM INT
 sleep 600 &
@@ -412,7 +424,7 @@ kill "$PEER100_PID" >/dev/null 2>&1 || true
 wait "$PEER100_PID" 2>/dev/null || true
 echo "  -> [PASS] Regression (Osaka ARM #1 + peer100): Broken upgrade rollback to v1.0.0 kept foreign xray PID ${PEER100_PID} alive, revoked no-resolv & NAT, and preserved nodes.tsv."
 
-# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.10 alongside foreign daemon
+# Re-enable v1.0.0 before testing backup failure & clean live upgrade to v1.0.11 alongside foreign daemon
 dbus set mr_mode="global"
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
 
@@ -442,10 +454,10 @@ rm -f "${SANDBOX}/state/fail_backup_cp"
 kill -0 "$FOREIGN_PID"
 echo "  -> [PASS] Fault Injection G (P0-2): Backup failure aborted cleanly with zero data loss."
 
-# 5) Live upgrade REAL v1.0.0 -> v1.0.10!
+# 5) Live upgrade REAL v1.0.0 -> v1.0.11!
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.10" ]
+[ "$(dbus get mr_version)" = "1.0.11" ]
 [ "$(dbus get mr_enable)" = "1" ]
 # Foreign /koolshare/bin/xray --foreign MUST still be alive (P1-4)!
 kill -0 "$FOREIGN_PID"
@@ -458,7 +470,7 @@ DOC_V102="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -q "DISK_CFG_HAS_7914=1" <<<"$DOC_V102"
 grep -q "LOADED_CFG_MATCH=1" <<<"$DOC_V102"
 grep -q "HEALTHY=1" <<<"$DOC_V102"
-echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.10 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
+echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.11 migrated xray.json to 7914, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
 
 # 6) Regression P0-1b: if disk xray.json is out-of-sync with loaded Xray process, --doctor MUST report HEALTHY=0 and identical-sub sync MUST reload!
 dbus set mr_loaded_cfg_hash="0000000000000000000000000000000000000000000000000000000000000000"
@@ -549,7 +561,7 @@ rm -f "${SANDBOX}/state/foreign_ss_chain"
 [ ! -f "${SANDBOX}/state/ssconfig_was_called" ]
 echo "  -> [PASS] Fault Injection J & K (P1-3b / P1-4b): iptables failure rolled back & conflicting proxy refused without calling ssconfig.sh."
 
-# 11) Real v1.0.1 -> broken v1.0.10 rollback + clean v1.0.1 -> v1.0.10 upgrade
+# 11) Real v1.0.1 -> broken v1.0.11 rollback + clean v1.0.1 -> v1.0.11 upgrade
 prepare_historical_pkg "v1.0.1"
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
@@ -560,7 +572,7 @@ prepare_v102_pkg
 printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
 chmod 0755 /tmp/merlinray/bin/chinadns-ng
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
-	echo "[FAIL] Broken v1.0.10 upgrade unexpectedly returned 0!" >&2
+	echo "[FAIL] Broken v1.0.11 upgrade unexpectedly returned 0!" >&2
 	exit 1
 fi
 [ "$(dbus get mr_version)" = "1.0.1" ]
@@ -569,11 +581,11 @@ kill -0 "$FOREIGN_PID"
 
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.10" ]
+[ "$(dbus get mr_version)" = "1.0.11" ]
 [ -z "$(dbus get mr_rollback_reason)" ]
 kill -0 "$FOREIGN_PID"
 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor >/dev/null
-echo "  -> [PASS] Real v1.0.1 -> broken v1.0.10 staged rollback & clean v1.0.10 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
+echo "  -> [PASS] Real v1.0.1 -> broken v1.0.11 staged rollback & clean v1.0.11 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
 
 # 11b) Regression (Osaka Native ARM #2 + dnsdown + fallback + R1 front53 + R2 stop53 + R3 nodata): --doctor 4-layer split telemetry!
 PY3_REAL="$(command -v python3)"
@@ -884,7 +896,7 @@ grep -qx "HEALTH_STATE=dns_restore_failed" <<<"$DOC_STALE"
 grep -qx "HEALTHY=0" <<<"$DOC_STALE"
 rm -f "${SANDBOX}/state/sim_stale_split"
 
-# v1.0.10 regressions: (a) wdbudget reset on healthy --doctor, (b) legacy_disabled_dns_ok vs local_fault, (c) dual-layer allowInsecure rejection
+# v1.0.11 regressions: (a) wdbudget reset on healthy --doctor, (b) legacy_disabled_dns_ok vs local_fault, (c) dual-layer allowInsecure rejection
 printf '3\n' >/tmp/merlinray_front_wd_tries
 printf '100\n' >/tmp/merlinray_front_wd_ts
 DOC_WDRST="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
@@ -895,7 +907,7 @@ grep -qx "HEALTH_STATE=disabled" <<<"$DOC_WDRST"
 mv /koolshare/merlinray/bin/xray /koolshare/merlinray/bin/xray.bak
 mv /koolshare/merlinray/bin/chinadns-ng /koolshare/merlinray/bin/chinadns-ng.bak
 if DOC_FAULT="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
-	echo "[FAIL] Missing v1.0.10 private binaries did not fail --doctor!" >&2
+	echo "[FAIL] Missing v1.0.11 private binaries did not fail --doctor!" >&2
 	exit 1
 fi
 grep -qx "LEGACY_LAYOUT=0" <<<"$DOC_FAULT"
@@ -913,7 +925,7 @@ grep -qx "HEALTH_STATE=legacy_disabled_dns_ok" <<<"$DOC_LEG"
 [ "$(dbus get mr_rollback_reason)" = "legacy_dns_unhealthy:1.0.0" ]
 mv /koolshare/merlinray/bin/xray.bak /koolshare/merlinray/bin/xray
 mv /koolshare/merlinray/bin/chinadns-ng.bak /koolshare/merlinray/bin/chinadns-ng
-dbus set mr_version="1.0.10"
+dbus set mr_version="1.0.11"
 dbus remove mr_rollback_reason
 
 PREV_XRAY_SHA_TLS="$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')"
@@ -941,7 +953,7 @@ fi
 [ "$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')" = "$PREV_XRAY_SHA_TLS" ]
 mv /tmp/nodes.clean.bak /koolshare/merlinray/nodes.tsv
 
-# v1.0.10 regressions: (a) stale/unversioned RPC select rejected, (b) cold_sibling vs cold_rotate when nodes.tsv is missing, (c) dns_restore_failed in mr_status.sh JSON
+# v1.0.11 regressions: (a) stale/unversioned RPC select rejected, (b) cold_sibling vs cold_rotate when nodes.tsv is missing, (c) dns_restore_failed in mr_status.sh JSON
 CUR_ACT_BEFORE="$(dbus get mr_active_node)"
 dbus set mr_select_target="2"
 if /bin/sh /koolshare/scripts/mr_sub.sh 901 select >/dev/null 2>&1; then
@@ -963,6 +975,61 @@ fi
 
 STAT_DRF_JSON="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 /bin/sh /koolshare/scripts/mr_status.sh probe fast)"
 grep -q '"dns_restore_failed":"0"' <<<"$STAT_DRF_JSON"
+
+# v1.0.11 regressions: (a) P1-1 s1:/m1: display-only select rejected + hydrate_meta restores v1:/u1:, (b) P1-2 DBus write failure rollback + --doctor ACTIVE_NODE_MATCH, (c) P1-3 orphan empty /tmp/merlinray_tx.lock directory reclamation
+dbus set mr_select_target="2"
+dbus set mr_select_ver="s1:1=vless/JMS-s3-Reality/443|2=vmess/JMS-LA-VMess/443|3=ss/JMS-s1-SS/1443"
+dbus set mr_select_uid="m1:vmess/JMS-LA-VMess/443"
+if /bin/sh /koolshare/scripts/mr_sub.sh 903 select >/dev/null 2>&1; then
+	echo "[FAIL] Display-only s1:/m1: RPC select was not rejected!" >&2
+	exit 1
+fi
+[ "$(dbus get mr_active_node)" = "$CUR_ACT_BEFORE" ]
+
+dbus remove mr_node_list_ver
+/bin/sh /koolshare/scripts/mr_sub.sh hydrate_meta >/dev/null
+case "$(dbus get mr_node_list_ver)" in
+	v1:[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+	*) echo "[FAIL] hydrate_meta did not generate v1:<16-hex> mr_node_list_ver!" >&2; exit 1 ;;
+esac
+grep -q '"uid":"u1:' <<<"$(dbus get mr_node_list)"
+
+PRE_DBFAIL_SHA="$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')"
+PRE_DBFAIL_ID="$(dbus get mr_active_node)"
+PRE_DBFAIL_NAME="$(dbus get mr_active_name)"
+ROW2_UID="$(python3 -c 'import json,sys; rows=json.loads(sys.argv[1]); print([r["uid"] for r in rows if str(r["id"])=="2"][0])' "$(dbus get mr_node_list)")"
+dbus set mr_select_target="2"
+dbus set mr_select_ver="$(dbus get mr_node_list_ver)"
+dbus set mr_select_uid="$ROW2_UID"
+printf 'mr_active_node' > "${SANDBOX}/state/fail_dbus_key"
+if /bin/sh /koolshare/scripts/mr_sub.sh 904 select >/dev/null 2>&1; then
+	echo "[FAIL] RPC select returned 0 despite failed mr_active_node DBus write!" >&2
+	exit 1
+fi
+[ "$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')" = "$PRE_DBFAIL_SHA" ]
+[ "$(dbus get mr_active_node)" = "$PRE_DBFAIL_ID" ]
+[ "$(dbus get mr_active_name)" = "$PRE_DBFAIL_NAME" ]
+
+# Re-enable and verify --doctor ACTIVE_NODE_MATCH=0 on artificial DBus row desync + stop reclaims orphan empty /tmp/merlinray_tx.lock
+printf '1' > "${SANDBOX}/state/sim_upstream_alive"
+/bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
+dbus set mr_active_node="2"
+if DOC_SPLIT="$(MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 MR_PROBE_DIRECT_HOST=127.0.0.1 MR_PROBE_DIRECT_PORT=19053 MR_PROBE_CDNS_PORT=17913 MR_PROBE_SOCKS_PORT=19456 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"; then
+	echo "[FAIL] --doctor missed mr_active_node vs xray.json split-brain!" >&2
+	exit 1
+fi
+grep -qx "ACTIVE_NODE_MATCH=0" <<<"$DOC_SPLIT"
+grep -qx "HEALTH_STATE=local_fault" <<<"$DOC_SPLIT"
+dbus set mr_active_node="$PRE_DBFAIL_ID"
+
+mkdir -p /tmp/merlinray_tx.lock
+rm -f /tmp/merlinray_tx.lock/pid
+LOCK_T0="$(date +%s)"
+MR_ENFORCE_NET_PROBE=1 MR_PROBE_FRONT_PORT=19153 /bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null
+LOCK_T1="$(date +%s)"
+[ ! -d /tmp/merlinray_tx.lock ]
+[ $((LOCK_T1 - LOCK_T0)) -lt 10 ]
+[ "$(dbus get mr_enable)" = "0" ]
 
 touch "${SANDBOX}/state/sim_probe_stop"
 wait "$SIM_PID" 2>/dev/null || true
@@ -987,4 +1054,4 @@ echo "  -> [PASS] Clean Uninstall left zero residue while foreign PID ${FOREIGN_
 [ "$CLEAN_SKIPD" = "1" ] && rm -f /usr/bin/skipd
 EOS
 
-echo "[PASS] Gate 4: BusyBox ash syntax + real v1.0.0/v1.0.1 migration + all 20 fault-injection regressions passed."
+echo "[PASS] Gate 4: BusyBox ash syntax + real v1.0.0/v1.0.1 migration + all 23 fault-injection regressions passed."

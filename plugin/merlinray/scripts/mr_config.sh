@@ -91,7 +91,7 @@ start_processes() {
 	mr_kill_owned "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN"
 	mr_del mr_loaded_cfg_hash
 
-	"$MR_XRAY_BIN" run -c "$MR_XRAY_JSON" >/dev/null 2>&1 &
+	( exec 8>&- 9>&- 2>/dev/null || true; MR_TX_LOCK_HELD="0"; exec "$MR_XRAY_BIN" run -c "$MR_XRAY_JSON" >/dev/null 2>&1 ) &
 	xpid=$!
 	printf '%s\n' "$xpid" >"$MR_XRAY_PIDFILE"
 
@@ -119,22 +119,22 @@ start_processes() {
 	fi
 	case "$mode" in
 		chn)
-			"$MR_CDNS_BIN" "$@" \
+			( exec 8>&- 9>&- 2>/dev/null || true; MR_TX_LOCK_HELD="0"; exec "$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-4 mr_chnroute \
-				-N >/dev/null 2>&1 &
+				-N >/dev/null 2>&1 ) &
 			;;
 		global)
-			"$MR_CDNS_BIN" "$@" \
+			( exec 8>&- 9>&- 2>/dev/null || true; MR_TX_LOCK_HELD="0"; exec "$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d gfw \
-				-N >/dev/null 2>&1 &
+				-N >/dev/null 2>&1 ) &
 			;;
 		*)
-			"$MR_CDNS_BIN" "$@" \
+			( exec 8>&- 9>&- 2>/dev/null || true; MR_TX_LOCK_HELD="0"; exec "$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d chn \
-				-N >/dev/null 2>&1 &
+				-N >/dev/null 2>&1 ) &
 			;;
 	esac
 	cpid=$!

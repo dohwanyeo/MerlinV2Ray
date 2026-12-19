@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.10"
+[ -z "$PLVER" ] && PLVER="1.0.11"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -1346,11 +1346,17 @@ install_file "$DIR/res/icon-merlinray.png" /koolshare/res/icon-merlinray.png 064
 [ -z "$(dbus get mr_auto_sync 2>/dev/null)" ] && dbus set mr_auto_sync="1"
 [ -z "$(dbus get mr_enable 2>/dev/null)" ] && dbus set mr_enable="0"
 
-# Migrate v1.0.0 xray.json lacking 127.0.0.1:7914 dns-tunnel inbound even when currently disabled
+# Migrate legacy xray.json schema and hydrate v1:/u1: node-table identity digests even when currently disabled
 if [ -s /koolshare/merlinray/xray.json ]; then
 	if ! /bin/sh /koolshare/scripts/mr_sub.sh migrate_schema; then
 		if [ "$WAS_ENABLED" = "1" ]; then
 			rollback_and_fail "旧版 xray.json 迁移至 7914 DNS 隧道架构未通过"
+		fi
+	fi
+elif [ -s /koolshare/merlinray/nodes.tsv ]; then
+	if ! /bin/sh /koolshare/scripts/mr_sub.sh hydrate_meta; then
+		if [ "$WAS_ENABLED" = "1" ]; then
+			rollback_and_fail "旧版节点表完整性摘要迁移未通过"
 		fi
 	fi
 fi

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.11] - 2026-12-19
+
+- 升级路径完整节点表摘要补齐与严格 `v1:`/`u1:` 选点门禁（`plugin/merlinray/install.sh`、`mr_sub.sh`、`Module_merlinray.asp`）：升级安装与 `migrate_xray_schema`（含既有 `xray.json` 已符合 `7914` 结构及未启用状态）均从真实 `nodes.tsv` 立即生成完整连接参数列表版本 `mr_node_list_ver`（`v1:`）与行级标识 `uid`（`u1:`），并回填活动节点指纹；彻底移除面板 `s1:`/`m1:` 纯显示字段降级分支，缺少可靠版本标识时面板禁用行切换并提示先同步订阅，后端严格拒绝仅含显示字段的切换请求，防止同名同端口节点更换地址或密钥后被旧页面误选。
+- 关键 DBus 状态写入读回校验、事务回滚与运行配置一致性守护（`mr_base.sh`、`mr_sub.sh`、`sh/install.sh`）：新增 `mr_set_checked`、`mr_del_checked` 与 `mr_restore_kv`，对节点切换及订阅同步涉及的关键 DBus 键执行退出码与读回双重核验，任一键持久化失败立即回滚 `xray.json`/`nodes.tsv` 与全部已写键并返回非零错误；同步前交叉核对 `mr_active_node`、`mr_active_fp` 与当前通过校验的 `xray.json` 出站定义，拒绝仅凭陈旧行号把正在运行的节点切回原行，并在 `sh/install.sh --doctor` 中新增 `ACTIVE_NODE_MATCH` 失步检出。
+- 内核 `flock` 事务锁与残留空锁目录即时回收（`mr_base.sh`、`mr_config.sh`、`uninstall.sh`）：`mr_with_tx_lock` 接入内核文件锁 `/tmp/merlinray_tx.flock` 并在启动 `xray`、`chinadns-ng` 后台守护进程前显式关闭锁文件描述符，避免进程异常退出或外部残留无属主空目录 `/tmp/merlinray_tx.lock` 阻塞 `mr_config.sh stop`；无 `flock` 环境同步采用原子 `pid` 落盘与短窗口无属主空目录回收。
+- 外部修复本地主 DNS 后的面板横幅实时消警（`Module_merlinray.asp`）：`refresh_status` 在每次加载及手动点击“检测连通性”收到 `mr_status.sh` 最新探测结果后同步刷新 `db_mr` 与 `#mr_reselect_notice` 横幅，当外部已恢复 `dnsmasq` 解析且仍处于待重选节点状态时，首次打开面板即撤除“本地主 DNS 恢复失败”告警并准确保留待重选提示。
+
 ## [1.0.10] - 2026-12-19
 
 - 面板节点切换列表版本与非凭据标识原子校验（`Module_merlinray.asp`、`mr_sub.sh`、`mr_base.sh`、`mr_config.sh`）：面板渲染节点表时同步绑定列表版本摘要 `mr_node_list_ver` 与行级非凭据标识 `uid`（离线无摘要回退结构签名），点击“选择”或“切换”时一并提交 `mr_select_target`、`mr_select_ver` 与 `mr_select_uid`；`sync`/`cron`、`select` 与 `apply`/`reload` 共用事务互斥锁 `/tmp/merlinray_tx.lock`，后端在锁内实时复算当前节点表版本与目标唯一性，旧页面未刷新或目标存在重复歧义时立即拒绝切换并保持既有连接。

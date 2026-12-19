@@ -1,4 +1,4 @@
-# MerlinV2Ray v1.0.10 AI Engineering Book & Read-Only MCP Service
+# MerlinV2Ray v1.0.11 AI Engineering Book & Read-Only MCP Service
 
 This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (6.13 to 7.26 MiB) alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` for deterministic router SSH delivery:
 
@@ -11,24 +11,24 @@ This endpoint provides the English execution guide, public read-only MCP/OpenAPI
 
 | Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,211 B) |
-| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,276 B) |
-| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,204 B) |
-| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,203 B) |
-| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,280 B) |
-| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,277 B) |
-| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.13 MiB (6,429,902 B) |
+| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,614,899 B) |
+| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.16 MiB (7,504,966 B) |
+| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,614,892 B) |
+| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,614,892 B) |
+| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.16 MiB (7,504,969 B) |
+| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.16 MiB (7,504,967 B) |
+| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.13 MiB (6,432,556 B) |
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK
 [TYPE:engineering_book]
 [ID:MERLINV2RAY-ROUTER-AGENT-BOOK]
-[VERSION:1.0.10]
+[VERSION:1.0.11]
 [DATE:2026-12-19]
 [LANG:zh]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 
-::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.10}
+::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.11}
 ::STATE{@USER, kind:person, role:router_owner, chooses:意图卡片上的动作与节点来源, never_asked_for:平台包名 内核架构 分区计算 聊天框内明文SSH密码}
 ::STATE{@AGENT, kind:model, role:desktop_operator, runs_on:user_computer_with_ssh_client, targets:router_lan_ssh}
 ::STATE{@SERVICE, site:https://merlinv2ray.com, script:https://merlinv2ray.com/sh, version_feed:https://merlinv2ray.com/dl/version.json, module:merlinray, private_bin:/koolshare/merlinray/bin, platforms:arm hnd hnd_v8 qca mtk ipq32 ipq64}
@@ -64,7 +64,7 @@ This endpoint provides the English execution guide, public read-only MCP/OpenAPI
 
 ::MODULE{P3|title:分层验收回读}
   [STEP] 1 安装 启用或回退后在路由器 SSH 执行 curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
-  [STEP] 2 核对输出字段 LEGACY_LAYOUT ROUTING_MODE LOCAL_HEALTHY DNS_FRONT_PORT DNS_FRONT_OWNER DNS_FRONT_OK DNS_DIRECT_OK DNS_TRUST_OK UPSTREAM_OK HEALTH_STATE 与 HEALTHY 当 ENABLED=1 时确认 XRAY_PID 与 CDNS_PID 均非 none 且 DISK_CFG_HAS_7914=1 且 LOADED_CFG_MATCH=1 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION ROUTING_MODE NODE_COUNT HEALTH_STATE 与后台面板入口 Module_merlinray.asp
+  [STEP] 2 核对输出字段 LEGACY_LAYOUT ROUTING_MODE LOCAL_HEALTHY DNS_FRONT_PORT DNS_FRONT_OWNER DNS_FRONT_OK DNS_DIRECT_OK DNS_TRUST_OK UPSTREAM_OK HEALTH_STATE 与 HEALTHY 当 ENABLED=1 时确认 XRAY_PID 与 CDNS_PID 均非 none 且 DISK_CFG_HAS_7914=1 且 LOADED_CFG_MATCH=1 且 ACTIVE_NODE_MATCH=1 再向 @USER 汇报 MODEL PLATFORM INSTALLED_VERSION ROUTING_MODE NODE_COUNT HEALTH_STATE 与后台面板入口 Module_merlinray.asp
 
 ::RUBRIC{M1: 纯净安装就绪|check:cmd|run:"test "$(dbus get softcenter_module_merlinray_install)" = "1" && test -x /koolshare/merlinray/bin/xray && test -x /koolshare/merlinray/bin/chinadns-ng"|expect:0}
 ::RUBRIC{M2: 双核心与全链路启用就绪|check:cmd|run:"test "$(dbus get mr_enable)" = "1" && curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor | grep -q '^HEALTHY=1$' && /koolshare/merlinray/bin/xray run -test -c /koolshare/merlinray/xray.json >/dev/null"|expect:0}
