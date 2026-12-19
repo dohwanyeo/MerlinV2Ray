@@ -229,7 +229,7 @@ const jsonLdBlocks = isPages
                     </div>
 
                     <h2 class="mt-4 text-xl font-semibold leading-snug tracking-tight text-foreground">
-                      <a href={reportHref} class="hover:underline">
+                      <a href={reportHref} target="_blank" rel="noopener noreferrer" class="hover:underline">
                         {lang === "zh" ? r.titleZh : r.titleEn}
                       </a>
                     </h2>
@@ -252,7 +252,7 @@ const jsonLdBlocks = isPages
 
                   <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-muted pt-4 text-xs font-semibold">
                     <div class="flex flex-wrap items-center gap-4">
-                      <a href={reportHref} class="text-foreground underline underline-offset-4 hover:text-accent">
+                      <a href={reportHref} target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-4 hover:text-accent">
                         {lang === "zh" ? "阅读全文与图表" : "Read Full HTML"}
                       </a>
                       <a href={pdfHref} target="_blank" rel="noopener noreferrer" class="font-mono text-accent underline underline-offset-4">
@@ -304,7 +304,7 @@ const jsonLdBlocks = isPages
                           </div>
                         </td>
                         <td class="px-4 py-3.5 font-mono text-xs whitespace-nowrap">
-                          <a href={`${langPrefix}/research/${r.slug}/#${dt.termCode.toLowerCase()}`} class="text-accent underline underline-offset-4">
+                          <a href={`${langPrefix}/research/${r.slug}/#${dt.termCode.toLowerCase()}`} target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-4">
                             {r.reportNumber}
                           </a>
                         </td>
@@ -371,7 +371,7 @@ const jsonLdBlocks = isPages
       <section class="border-b border-muted pt-14 pb-16 lg:pt-20 lg:pb-20">
         <Wrapper>
           <p class="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
-            ROUTER FIELD ENGINEERING RUNBOOKS · LIVE LAN SSH DIAGNOSTICS · v1.0.2
+            ROUTER FIELD ENGINEERING RUNBOOKS · LIVE LAN SSH DIAGNOSTICS · v1.0.9
           </p>
           <Text tag="h1" variant="display2XL" class="mt-4 max-w-5xl text-foreground">
             {lang === "zh" ? fgPortal.h1Zh : fgPortal.h1En}
@@ -389,6 +389,8 @@ const jsonLdBlocks = isPages
             </a>
             <a
               href={lang === "zh" ? "/#models" : "/en/#models"}
+              target="_blank"
+              rel="noopener noreferrer"
               class="rounded-lg border border-foreground bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-foreground hover:text-background"
             >
               {lang === "zh" ? "返回 67 机型在线选包器" : "67-Model Package Matcher"}
@@ -434,7 +436,7 @@ const jsonLdBlocks = isPages
                     </div>
 
                     <h2 class="mt-4 text-xl font-semibold leading-snug tracking-tight text-foreground">
-                      <a href={guideHref} class="hover:underline">
+                      <a href={guideHref} target="_blank" rel="noopener noreferrer" class="hover:underline">
                         {lang === "zh" ? g.h1Zh : g.h1En}
                       </a>
                     </h2>
@@ -445,7 +447,7 @@ const jsonLdBlocks = isPages
                   </div>
 
                   <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-muted pt-4 text-xs font-semibold">
-                    <a href={guideHref} class="text-foreground underline underline-offset-4 hover:text-accent">
+                    <a href={guideHref} target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-4 hover:text-accent">
                       {lang === "zh" ? "进入 SSH 实操清单" : "Open SSH Checklist"}
                     </a>
                     <div class="flex flex-wrap items-center gap-4 font-mono">
