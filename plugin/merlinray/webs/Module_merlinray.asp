@@ -21,6 +21,16 @@
 <script type="text/javascript">
 var db_mr = {};
 var logTimer = null;
+var mr_rendered_ver = "";
+var mr_rendered_uids = {};
+
+function mr_clean_tok(v) {
+	return String(v == null ? "" : v).replace(/[\|=\/:;\r\n\t]/g, "_");
+}
+
+function mr_row_struct_sig(n) {
+	return mr_clean_tok(String(n.proto || "").toLowerCase()) + "/" + mr_clean_tok(n.name) + "/" + mr_clean_tok(n.port);
+}
 
 function esc(s) {
 	return String(s == null ? "" : s)
@@ -73,7 +83,7 @@ function load_dbus() {
 }
 
 function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.9") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.10") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
@@ -88,16 +98,52 @@ function render_form() {
 		nodes = [];
 	}
 
+	mr_rendered_ver = "";
+	mr_rendered_uids = {};
+	if (nodes.length) {
+		var hasServerVer = !!db_mr["mr_node_list_ver"];
+		for (var vi = 0; vi < nodes.length; vi++) {
+			if (!nodes[vi] || !nodes[vi].uid) {
+				hasServerVer = false;
+				break;
+			}
+		}
+		if (hasServerVer) {
+			mr_rendered_ver = String(db_mr["mr_node_list_ver"]);
+			for (var ui = 0; ui < nodes.length; ui++) {
+				mr_rendered_uids[String(nodes[ui].id)] = String(nodes[ui].uid);
+			}
+		} else {
+			var sigParts = [];
+			for (var si = 0; si < nodes.length; si++) {
+				var rsig = mr_row_struct_sig(nodes[si]);
+				sigParts.push(String(nodes[si].id) + "=" + rsig);
+				mr_rendered_uids[String(nodes[si].id)] = "m1:" + rsig;
+			}
+			mr_rendered_ver = "s1:" + sigParts.join("|");
+		}
+	}
+
 	var needReselect = db_mr["mr_reselect_required"] === "1";
+	var dnsRestoreFailed = db_mr["mr_dns_restore_failed"] === "1";
 	var isEnabled = db_mr["mr_enable"] === "1";
 	var rawActive = db_mr["mr_active_node"] ? String(db_mr["mr_active_node"]) : "";
 	var activeId = needReselect ? "" : rawActive;
 
 	if (needReselect) {
-		var msg = nodes.length
-			? "<strong>待重新选择节点：</strong>原选定节点在订阅更新后已移除、存在同名歧义或因要求关闭 TLS 证书校验被拒收，透明代理已安全停用。请从下方列表点击“选择”指定一个合规节点后再开启代理。"
-			: "<strong>订阅节点已全部拒收或失效：</strong>当前订阅中的节点均因要求关闭 TLS 证书校验被安全策略拒收，透明代理已安全停用。请更换合规订阅链接或手动导入有效节点。";
+		var msg = "";
+		if (dnsRestoreFailed) {
+			msg = nodes.length
+				? "<strong>严重告警：本地主 DNS 恢复失败，当前无法解析域名！</strong>原选定节点在订阅更新后已移除、存在同名歧义或因要求关闭 TLS 证书校验被拒收，透明代理已停用，但本地 dnsmasq 直连 DNS 未能恢复。请先检查路由器 DNS 服务状态，再从下方列表点击“选择”指定合规节点。"
+				: "<strong>严重告警：本地主 DNS 恢复失败，当前无法解析域名！</strong>当前订阅中的节点均因要求关闭 TLS 证书校验被安全策略拒收，透明代理已停用，但本地 dnsmasq 直连 DNS 未能恢复。请先修复路由器 DNS 服务，再更换合规订阅链接或手动导入有效节点。";
+		} else {
+			msg = nodes.length
+				? "<strong>待重新选择节点：</strong>原选定节点在订阅更新后已移除、存在同名歧义或因要求关闭 TLS 证书校验被拒收，透明代理已安全停用。请从下方列表点击“选择”指定一个合规节点后再开启代理。"
+				: "<strong>订阅节点已全部拒收或失效：</strong>当前订阅中的节点均因要求关闭 TLS 证书校验被安全策略拒收，透明代理已安全停用。请更换合规订阅链接或手动导入有效节点。";
+		}
 		$("#mr_reselect_notice").html(msg).show();
+	} else if (dnsRestoreFailed && !isEnabled) {
+		$("#mr_reselect_notice").html("<strong>严重告警：本地主 DNS 恢复失败，当前无法解析域名！</strong>透明代理已停用，但本地 dnsmasq 直连 DNS 未能恢复，请立即检查路由器 DNS 服务状态。").show();
 	} else {
 		$("#mr_reselect_notice").hide().html("");
 	}
@@ -152,8 +198,13 @@ function refresh_status(checkNet) {
 				if (st && st.running && !st.degraded) {
 					$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中 · Xray ' + esc(st.xray_version || "") + ' (PID ' + esc(st.xray_pid) + ' / DNS PID ' + esc(st.cdns_pid) + ' / 前端 DNS ' + (st.DNS_FRONT_OK === "1" ? "正常" : esc(st.DNS_FRONT_OK || "已就绪")) + ')');
 				} else if (st && st.degraded) {
+					var frontPort = esc(st.dns_front_port || "53");
+					var dnsBroken = (st.DNS_FRONT_OK === "0" || st.dns_restore_failed === "1" || db_mr["mr_dns_restore_failed"] === "1");
 					if (st.running && st.DNS_FRONT_OK === "0") {
-						$("#mr_run_state").html('<span class="mr-dot-off"></span>降级：前端 dnsmasq 入口无响应 (端口 ' + esc(st.dns_front_port || "53") + ')');
+						$("#mr_run_state").html('<span class="mr-dot-off"></span>降级：前端 dnsmasq 入口无响应 (端口 ' + frontPort + ')');
+					} else if (!st.running && dnsBroken) {
+						var pendingNote = ((st.reselect_required === "1" || db_mr["mr_reselect_required"] === "1") ? " · 代理已停用且待重新选择合规节点" : " · 代理已停用");
+						$("#mr_run_state").html('<span class="mr-dot-off"></span>故障：本地主 DNS 恢复失败，当前无法解析域名 (端口 ' + frontPort + ' 无响应' + pendingNote + ')');
 					} else {
 						$("#mr_run_state").html('<span class="mr-dot-off"></span>异常：代理或 DNS 子进程未就绪 (Xray:' + esc(st.xray_pid || "无") + ' / DNS:' + esc(st.cdns_pid || "无") + ')');
 					}
@@ -234,7 +285,12 @@ function sync_subscription() {
 }
 
 function use_node(id) {
-	run_rpc("mr_sub.sh", "select", {"mr_select_target": String(id)});
+	var key = String(id);
+	run_rpc("mr_sub.sh", "select", {
+		"mr_select_target": key,
+		"mr_select_ver": mr_rendered_ver || "",
+		"mr_select_uid": mr_rendered_uids[key] || ""
+	});
 }
 
 function upgrade_latest() {
@@ -269,7 +325,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.9</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.10</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>

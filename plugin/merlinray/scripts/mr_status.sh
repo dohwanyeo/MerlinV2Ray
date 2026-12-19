@@ -74,9 +74,11 @@ probe_status() {
 
 	reselect_req="$(mr_get mr_reselect_required)"
 	[ "$reselect_req" = "1" ] || reselect_req="0"
-	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s","reselect_required":"%s"}' \
+	dns_restore_fail="$(mr_get mr_dns_restore_failed)"
+	[ "$dns_restore_fail" = "1" ] || dns_restore_fail="0"
+	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s","reselect_required":"%s"}' \
 		"$both_up" "$degraded" "$schema_ok" "$cfg_synced" \
-		"$dns_front_ok" "$front_port" "$front_owner" \
+		"$dns_front_ok" "$front_port" "$front_owner" "$dns_restore_fail" \
 		"$xray_pid" "$cdns_pid" "$xray_ver" "$cn_ok" "$intl_ok" \
 		"$(mr_get mr_active_name)" "$(mr_get mr_mode)" "$reselect_req")
 

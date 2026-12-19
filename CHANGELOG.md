@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.10] - 2026-12-19
+
+- 面板节点切换列表版本与非凭据标识原子校验（`Module_merlinray.asp`、`mr_sub.sh`、`mr_base.sh`、`mr_config.sh`）：面板渲染节点表时同步绑定列表版本摘要 `mr_node_list_ver` 与行级非凭据标识 `uid`（离线无摘要回退结构签名），点击“选择”或“切换”时一并提交 `mr_select_target`、`mr_select_ver` 与 `mr_select_uid`；`sync`/`cron`、`select` 与 `apply`/`reload` 共用事务互斥锁 `/tmp/merlinray_tx.lock`，后端在锁内实时复算当前节点表版本与目标唯一性，旧页面未刷新或目标存在重复歧义时立即拒绝切换并保持既有连接。
+- 缺失 `nodes.tsv` 冷恢复路径的先验兄弟节点排除校验（`mr_sub.sh`）：每次成功同步或切换节点时在 DBus 持久化非当前行的归一化出站摘要集合 `mr_prior_other_fps`（单节点表记为 `NONE`）；当 `nodes.tsv` 丢失或不可读时，仅在具备独立先验排除记录且候选节点未曾作为旧表其他行存在的前提下才允许按 `mr_active_rot_fp` 执行纯换地址热切，彻底消除旧表既有备用兄弟节点在主节点删除后误接管的风险。
+- 旧版 `ss`（输出 `ino:` 但无 `v6only:` 字段）下的 IPv6 通配 `[::]:53` 双栈归属逐套接字核验（`mr_base.sh`、`plugin/merlinray/install.sh`、`sh/install.sh`）：废除按全局 `ss -ulne` 成功与否将未标 `v6only:1` 通配套接字一律归为双栈的假设；凡目标端口 `[::]:port` 通配行未在 `ss` 输出中显式带 `v6only:1`，统一执行 `bindv6only` 与内核 `AF_INET` UDP 端口绑定冲突探针（无 Python 回退 IPv4 DNS 实测），确保 `iproute2 4.1.1 / ss150706` 等旧工具环境中主 IPv4 `dnsmasq` 失效仍被准确检出并由 Watchdog 及停用流程自愈恢复。
+- `ChinaDNS-NG` 上游响应超时默认值恢复（`mr_config.sh`）：移除 `chn`、`global`、`gfw` 三种分流模式下硬编码的 `-o 2`（2 秒超时）参数，恢复 `ChinaDNS-NG` 默认 5 秒上游超时窗口（同时保留可选 `mr_cdns_timeout` 自定义覆写），解决跨境高延迟节点 2.7 秒慢响应及上游 4 秒空闲断连重连期间首包查询被提前丢弃的问题。
+- 全订阅 TLS 策略拒收与本地 DNS 恢复失败并发时的显式故障提示（`mr_sub.sh`、`mr_status.sh`、`Module_merlinray.asp`）：订阅自动停用路径完整保留 `mr_config.sh stop` 退出码与日志并追加本地主 DNS 恢复失败告警；`mr_status.sh` 输出 `dns_restore_failed` 状态位，面板运行状态栏与待重选横幅在 `!running` 且本地主 DNS 端口无响应时优先置顶提示“本地主 DNS 恢复失败，当前无法解析域名”。
+
 ## [1.0.9] - 2026-12-18
 
 - 订阅同步同名节点消歧与严格换 IP 骨架指纹核验（`mr_sub.sh`）：第二级“上游自动换 IP”匹配仅在候选节点未作为其他行存在于旧节点表，且除服务器 `address` 外的协议、显示名、端口、密钥或 UUID、加密套件、传输层与 TLS/Reality 参数逐项完全一致（`mr_active_rot_fp`）时生效；旧表原有同名异参兄弟节点在主用节点被移除后绝不误触发静默切换，自动停用代理并进入 `mr_reselect_required=1` 待重选状态。

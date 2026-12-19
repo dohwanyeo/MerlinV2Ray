@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.9"
+[ -z "$PLVER" ] && PLVER="1.0.10"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -455,15 +455,12 @@ udp_host_port_listening() {
 		}
 		END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
 		if awk -v p=":${hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
-			v6o_has_ss="1"
-			v6o_list=$(v6only_inodes_inst) || v6o_has_ss="0"
-			if [ "$v6o_has_ss" = "1" ]; then
-				awk -v p=":${hex}" -v v6o=" ${v6o_list} " '
+			v6o_list=$(v6only_inodes_inst 2>/dev/null || true)
+			if awk -v p=":${hex}" -v v6o=" ${v6o_list} " '
 				NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {
 					if (index(v6o, " " $10 " ") == 0) { found=1; exit }
 				}
-				END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
-			else
+				END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null; then
 				def_v6o="0"
 				if [ -r /proc/sys/net/ipv6/bindv6only ]; then
 					[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
@@ -687,19 +684,16 @@ list_udp_port_owners_inst() {
 		[ -n "$lr4" ] && lupo_rows="${lupo_rows} ${lr4}"
 	fi
 	if [ -r /proc/net/udp6 ]; then
-		v6o_has_ss="1"
-		v6o_list=$(v6only_inodes_inst) || v6o_has_ss="0"
+		v6o_list=$(v6only_inodes_inst 2>/dev/null || true)
 		def_v6o="0"
 		v6w_dual="0"
-		if [ "$v6o_has_ss" = "0" ]; then
-			if [ -r /proc/sys/net/ipv6/bindv6only ]; then
-				[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
-			fi
-			if [ "$def_v6o" != "1" ] && awk -v p=":${lupo_hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
-				v6w_dual=$(v6wild_covers_ipv4_inst "$lupo_port" "127.0.0.1" | tr -d '\r\n ')
-			fi
+		if [ -r /proc/sys/net/ipv6/bindv6only ]; then
+			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
 		fi
-		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v v6o_known="$v6o_has_ss" -v def_v6o="$def_v6o" -v v6w_dual="$v6w_dual" '
+		if [ "$def_v6o" != "1" ] && awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" && index(v6o, " " $10 " ") == 0 {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
+			v6w_dual=$(v6wild_covers_ipv4_inst "$lupo_port" "127.0.0.1" | tr -d '\r\n ')
+		fi
+		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" -v v6w_dual="$v6w_dual" '
 		function h2d(s,   i, c, v, d) {
 			v = 0
 			for (i = 1; i <= length(s); i++) {
@@ -714,10 +708,7 @@ list_udp_port_owners_inst() {
 			u = toupper(substr($2, 1, 32))
 			ino = $10
 			if (u == "00000000000000000000000000000000") {
-				if (v6o_known == "1") {
-					if (index(v6o, " " ino " ") > 0) print "inet6_only|::|" ino
-					else print "inet6_dual|::|" ino
-				} else if (def_v6o == "1" || v6w_dual != "1") {
+				if (index(v6o, " " ino " ") > 0 || def_v6o == "1" || v6w_dual != "1") {
 					print "inet6_only|::|" ino
 				} else {
 					print "inet6_dual|::|" ino

@@ -508,6 +508,154 @@ mr_rotation_skeleton_fp() {
 	mr_str_sha256 "${rsf_pr}	${rsf_nm}	${rsf_masked}"
 }
 
+mr_node_row_uid() {
+	nru_pr="$1"
+	nru_nm="$2"
+	nru_ob="$3"
+	nru_nob=$(mr_norm_outbound_identity "$nru_ob")
+	nru_h=$(mr_str_sha256 "${nru_pr}	${nru_nm}	${nru_nob}" || true)
+	[ -n "$nru_h" ] || return 1
+	nru_16="${nru_h%"${nru_h#????????????????}"}"
+	printf 'u1:%s\n' "$nru_16"
+}
+
+mr_build_node_summary_and_ver() {
+	bns_tsv="$1"
+	NODE_SUMMARY_JSON="[]"
+	NODE_LIST_VER="v1:empty"
+	[ -s "$bns_tsv" ] || return 0
+	bns_json="["
+	bns_acc=""
+	bns_sep=""
+	while IFS='	' read -r b_id b_pr b_nm b_ho b_po b_ob; do
+		[ -n "$b_id" ] || continue
+		b_uid=$(mr_node_row_uid "$b_pr" "$b_nm" "$b_ob" || true)
+		bns_json="${bns_json}${bns_sep}{\"id\":${b_id},\"proto\":\"${b_pr}\",\"name\":\"${b_nm}\",\"host\":\"${b_ho}\",\"port\":${b_po},\"uid\":\"${b_uid}\"}"
+		bns_acc="${bns_acc}${bns_acc:+|}${b_id}=${b_uid}"
+		bns_sep=","
+	done <"$bns_tsv"
+	bns_json="${bns_json}]"
+	bns_vh=$(mr_str_sha256 "$bns_acc" || true)
+	bns_v16="${bns_vh%"${bns_vh#????????????????}"}"
+	NODE_SUMMARY_JSON="$bns_json"
+	NODE_LIST_VER="v1:${bns_v16:-empty}"
+}
+
+mr_calc_other_fps() {
+	cof_tsv="$1"
+	cof_act="$2"
+	[ -s "$cof_tsv" ] && [ -n "$cof_act" ] || { printf '\n'; return 0; }
+	cof_out=""
+	while IFS='	' read -r c_id _c_pr _c_nm _c_ho _c_po c_ob; do
+		[ -n "$c_id" ] || continue
+		[ "$c_id" = "$cof_act" ] && continue
+		c_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$c_ob")" || true)
+		[ -n "$c_fp" ] || continue
+		case " $cof_out " in
+			*" $c_fp "*) ;;
+			*) cof_out="${cof_out:+$cof_out }$c_fp" ;;
+		esac
+	done <"$cof_tsv"
+	if [ -z "$cof_out" ]; then
+		printf 'NONE\n'
+	else
+		printf '%s\n' "$cof_out"
+	fi
+}
+
+mr_verify_rpc_select_identity() {
+	vrs_tsv="$1"
+	vrs_id="$2"
+	vrs_ver="$3"
+	vrs_uid="$4"
+	if [ ! -s "$vrs_tsv" ]; then
+		echo_date "当前节点列表为空，请先同步订阅或导入节点链接。"
+		return 1
+	fi
+	case "$vrs_id" in
+		''|*[!0-9]*|0)
+			echo_date "指定节点序号 #${vrs_id:-unknown} 无效，保持现有连接配置。"
+			return 1
+			;;
+	esac
+	if ! awk -F '\t' -v id="$vrs_id" '$1 == id {found=1; exit} END {exit(found ? 0 : 1)}' "$vrs_tsv" 2>/dev/null; then
+		echo_date "指定节点 #${vrs_id} 在当前节点表中不存在，保持现有连接配置。"
+		return 1
+	fi
+	if [ -z "$vrs_ver" ] || [ -z "$vrs_uid" ]; then
+		echo_date "节点切换请求缺少列表版本或目标节点标识（可能来自未刷新的旧页面），已拒绝切换并保持原连接，请刷新面板页面后重试！"
+		return 1
+	fi
+	case "$vrs_ver" in
+		v1:*)
+			mr_build_node_summary_and_ver "$vrs_tsv"
+			vrs_row_uid=""
+			vrs_uid_cnt=0
+			while IFS='	' read -r vr_id vr_pr vr_nm _vr_ho _vr_po vr_ob; do
+				[ -n "$vr_id" ] || continue
+				vr_u=$(mr_node_row_uid "$vr_pr" "$vr_nm" "$vr_ob" || true)
+				[ "$vr_id" = "$vrs_id" ] && vrs_row_uid="$vr_u"
+				[ "$vr_u" = "$vrs_uid" ] && vrs_uid_cnt=$((vrs_uid_cnt + 1))
+			done <"$vrs_tsv"
+			if [ "$vrs_ver" != "$NODE_LIST_VER" ] || [ "$vrs_row_uid" != "$vrs_uid" ]; then
+				echo_date "节点列表已在后台更新（旧页面版本或行号与当前节点表不匹配），为防止误连其他节点已拒绝切换，请刷新面板后重新选择！"
+				return 1
+			fi
+			if [ "$vrs_uid_cnt" -ne 1 ]; then
+				echo_date "目标节点在当前节点表中存在重复连接项（标识不唯一），已拒绝切换并保持原连接，请先清理重复节点并刷新面板！"
+				return 1
+			fi
+			return 0
+			;;
+		s1:*)
+			vrs_sres=$(awk -F '\t' -v tid="$vrs_id" -v suid="$vrs_uid" '
+			function clean_tok(v,   t) {
+				t = v
+				gsub(/[\|=\/:;\r\n\t]/, "_", t)
+				return t
+			}
+			{
+				rsig = clean_tok(tolower($2)) "/" clean_tok($3) "/" clean_tok($5)
+				msig = "m1:" rsig
+				ver = ver (NR > 1 ? "|" : "") $1 "=" rsig
+				if ($1 == tid) tsig = msig
+				if (msig == suid) cnt++
+			}
+			END {
+				printf "s1:%s\t%s\t%d\n", ver, tsig, cnt + 0
+			}' "$vrs_tsv" 2>/dev/null || true)
+			vrs_cur_sver=$(printf '%s' "$vrs_sres" | awk -F '\t' '{print $1}')
+			vrs_t_msig=$(printf '%s' "$vrs_sres" | awk -F '\t' '{print $2}')
+			vrs_m_cnt=$(printf '%s' "$vrs_sres" | awk -F '\t' '{print $3}')
+			if [ "$vrs_ver" != "$vrs_cur_sver" ] || [ "$vrs_t_msig" != "$vrs_uid" ]; then
+				echo_date "节点列表已在后台更新（旧页面版本或行号与当前节点表不匹配），为防止误连其他节点已拒绝切换，请刷新面板后重新选择！"
+				return 1
+			fi
+			if [ "${vrs_m_cnt:-0}" -ne 1 ]; then
+				echo_date "目标节点在当前节点表中存在同名同端口重复项（标识不唯一），已拒绝切换并保持原连接，请刷新面板后核对节点列表！"
+				return 1
+			fi
+			return 0
+			;;
+		*)
+			echo_date "节点切换请求版本校验无效，已拒绝切换并保持原连接，请刷新面板后重新选择！"
+			return 1
+			;;
+	esac
+}
+
+mr_stop_proxy_for_reselect() {
+	STOP_DNS_RESTORE_FAILED="0"
+	if [ "$(mr_get mr_enable)" = "1" ]; then
+		if ! /bin/sh /koolshare/scripts/mr_config.sh stop; then
+			STOP_DNS_RESTORE_FAILED="1"
+		fi
+	fi
+	if [ "$(mr_get mr_dns_restore_failed)" = "1" ]; then
+		STOP_DNS_RESTORE_FAILED="1"
+	fi
+}
+
 resolve_active_identity_in_tsv() {
 	rai_tsv="$1"
 	rai_old_tsv="$2"
@@ -517,102 +665,65 @@ resolve_active_identity_in_tsv() {
 	rai_name="$6"
 	rai_proto="$7"
 	rai_rot_fp="$8"
+	rai_prior_other_fps="${9:-$(mr_get mr_prior_other_fps)}"
 	[ -s "$rai_tsv" ] || { printf 'missing\n'; return 1; }
-	if [ -n "$rai_ob" ]; then
-		if [ -n "$rai_old_tsv" ] && [ -s "$rai_old_tsv" ]; then
-			rai_res=$(RAI_OB="$rai_ob" RAI_NM="$rai_name" RAI_PR="$rai_proto" RAI_PID="$rai_prev_id" awk -F '\t' '
-			function norm_ob(s,   t) {
-				t = s
-				gsub(/,"useSystemCA":(true|false)/, "", t)
-				gsub(/"useSystemCA":(true|false),/, "", t)
-				return t
+	if [ -n "$rai_ob" ] && [ -n "$rai_old_tsv" ] && [ -s "$rai_old_tsv" ]; then
+		rai_res=$(RAI_OB="$rai_ob" RAI_NM="$rai_name" RAI_PR="$rai_proto" RAI_PID="$rai_prev_id" awk -F '\t' '
+		function norm_ob(s,   t) {
+			t = s
+			gsub(/,"useSystemCA":(true|false)/, "", t)
+			gsub(/"useSystemCA":(true|false),/, "", t)
+			return t
+		}
+		function mask_addr(s,   t) {
+			t = norm_ob(s)
+			gsub(/"address":"([^"\\]|\\.)*"/, "\"address\":\"*\"", t)
+			return t
+		}
+		BEGIN {
+			ob = norm_ob(ENVIRON["RAI_OB"])
+			nm = ENVIRON["RAI_NM"]
+			pr = ENVIRON["RAI_PR"]
+			pid = ENVIRON["RAI_PID"]
+			mob = mask_addr(ob)
+		}
+		FNR == NR {
+			if (pid != "" && $1 != pid && $6 != "") {
+				prior_other[norm_ob($6)] = 1
 			}
-			function mask_addr(s,   t) {
-				t = norm_ob(s)
-				gsub(/"address":"([^"\\]|\\.)*"/, "\"address\":\"*\"", t)
-				return t
-			}
-			BEGIN {
-				ob = norm_ob(ENVIRON["RAI_OB"])
-				nm = ENVIRON["RAI_NM"]
-				pr = ENVIRON["RAI_PR"]
-				pid = ENVIRON["RAI_PID"]
-				mob = mask_addr(ob)
-			}
-			FNR == NR {
-				if (pid != "" && $1 != pid && $6 != "") {
-					prior_other[norm_ob($6)] = 1
-				}
-				next
-			}
-			{
-				nob = norm_ob($6)
-				if (nob == ob) {
-					ob_cnt++
-					ob_id = $1
-					if (nm != "" && $3 == nm) {
-						nm_cnt++
-						nm_id = $1
-					}
-				}
-				if (!(nob in prior_other) && nm != "" && $3 == nm && (pr == "" || $2 == pr) && mask_addr(nob) == mob) {
-					rot_cnt++
-					rot_id = $1
+			next
+		}
+		{
+			nob = norm_ob($6)
+			if (nob == ob) {
+				ob_cnt++
+				ob_id = $1
+				if (nm != "" && $3 == nm) {
+					nm_cnt++
+					nm_id = $1
 				}
 			}
-			END {
-				if (ob_cnt == 1) printf "ok:%s\n", ob_id
-				else if (ob_cnt > 1 && nm_cnt == 1) printf "ok:%s\n", nm_id
-				else if (ob_cnt > 1) printf "ambiguous\n"
-				else if (rot_cnt == 1) printf "ok:%s\n", rot_id
-				else if (rot_cnt > 1) printf "ambiguous\n"
-				else printf "missing\n"
-			}' "$rai_old_tsv" "$rai_tsv" 2>/dev/null || true)
-		else
-			rai_res=$(RAI_OB="$rai_ob" RAI_NM="$rai_name" RAI_PR="$rai_proto" awk -F '\t' '
-			function norm_ob(s,   t) {
-				t = s
-				gsub(/,"useSystemCA":(true|false)/, "", t)
-				gsub(/"useSystemCA":(true|false),/, "", t)
-				return t
+			if (!(nob in prior_other) && nm != "" && $3 == nm && (pr == "" || $2 == pr) && mask_addr(nob) == mob) {
+				rot_cnt++
+				rot_id = $1
 			}
-			function mask_addr(s,   t) {
-				t = norm_ob(s)
-				gsub(/"address":"([^"\\]|\\.)*"/, "\"address\":\"*\"", t)
-				return t
-			}
-			BEGIN {
-				ob = norm_ob(ENVIRON["RAI_OB"])
-				nm = ENVIRON["RAI_NM"]
-				pr = ENVIRON["RAI_PR"]
-				mob = mask_addr(ob)
-			}
-			{
-				nob = norm_ob($6)
-				if (nob == ob) {
-					ob_cnt++
-					ob_id = $1
-					if (nm != "" && $3 == nm) {
-						nm_cnt++
-						nm_id = $1
-					}
-				}
-				if (nm != "" && $3 == nm && (pr == "" || $2 == pr) && mask_addr(nob) == mob) {
-					rot_cnt++
-					rot_id = $1
-				}
-			}
-			END {
-				if (ob_cnt == 1) printf "ok:%s\n", ob_id
-				else if (ob_cnt > 1 && nm_cnt == 1) printf "ok:%s\n", nm_id
-				else if (ob_cnt > 1) printf "ambiguous\n"
-				else if (rot_cnt == 1) printf "ok:%s\n", rot_id
-				else if (rot_cnt > 1) printf "ambiguous\n"
-				else printf "missing\n"
-			}' "$rai_tsv" 2>/dev/null || true)
-		fi
+		}
+		END {
+			if (ob_cnt == 1) printf "ok:%s\n", ob_id
+			else if (ob_cnt > 1 && nm_cnt == 1) printf "ok:%s\n", nm_id
+			else if (ob_cnt > 1) printf "ambiguous\n"
+			else if (rot_cnt == 1) printf "ok:%s\n", rot_id
+			else if (rot_cnt > 1) printf "ambiguous\n"
+			else printf "missing\n"
+		}' "$rai_old_tsv" "$rai_tsv" 2>/dev/null || true)
 		printf '%s\n' "${rai_res:-missing}"
 		return 0
+	fi
+	if [ -z "$rai_fp" ] && [ -n "$rai_ob" ]; then
+		rai_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$rai_ob")" || true)
+	fi
+	if [ -z "$rai_rot_fp" ] && [ -n "$rai_ob" ] && [ -n "$rai_name" ]; then
+		rai_rot_fp=$(mr_rotation_skeleton_fp "$rai_proto" "$rai_name" "$rai_ob" || true)
 	fi
 	if [ -n "$rai_fp" ]; then
 		rai_ob_cnt=0
@@ -633,11 +744,19 @@ resolve_active_identity_in_tsv() {
 					rai_nm_id="$r_id"
 				fi
 			fi
-			if [ -n "$rai_rot_fp" ] && [ -n "$rai_name" ] && [ "$r_nm" = "$rai_name" ] && { [ -z "$rai_proto" ] || [ "$r_pr" = "$rai_proto" ]; }; then
-				r_rfp=$(mr_rotation_skeleton_fp "$r_pr" "$r_nm" "$r_ob" || true)
-				if [ -n "$r_rfp" ] && [ "$r_rfp" = "$rai_rot_fp" ]; then
-					rai_rot_cnt=$((rai_rot_cnt + 1))
-					rai_rot_id="$r_id"
+			if [ -n "$rai_rot_fp" ] && [ -n "$rai_prior_other_fps" ] && [ -n "$rai_name" ] && [ "$r_nm" = "$rai_name" ] && { [ -z "$rai_proto" ] || [ "$r_pr" = "$rai_proto" ]; }; then
+				r_is_prior_other="0"
+				if [ "$rai_prior_other_fps" != "NONE" ]; then
+					case " $rai_prior_other_fps " in
+						*" $r_fp "*|*" $r_raw_fp "*) r_is_prior_other="1" ;;
+					esac
+				fi
+				if [ "$r_is_prior_other" = "0" ]; then
+					r_rfp=$(mr_rotation_skeleton_fp "$r_pr" "$r_nm" "$r_ob" || true)
+					if [ -n "$r_rfp" ] && [ "$r_rfp" = "$rai_rot_fp" ]; then
+						rai_rot_cnt=$((rai_rot_cnt + 1))
+						rai_rot_id="$r_id"
+					fi
 				fi
 			fi
 		done <"$rai_tsv"
@@ -693,6 +812,8 @@ build_xray_config() {
 	mr_set mr_active_name "$BUILT_NODE_NAME"
 	[ -n "$BUILT_NODE_FP" ] && mr_set mr_active_fp "$BUILT_NODE_FP"
 	[ -n "$BUILT_NODE_ROT_FP" ] && mr_set mr_active_rot_fp "$BUILT_NODE_ROT_FP"
+	bxc_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$BUILT_NODE_ID")
+	[ -n "$bxc_other_fps" ] && mr_set mr_prior_other_fps "$bxc_other_fps"
 	echo_date "已生成并通过校验：当前节点 #${BUILT_NODE_ID} [${BUILT_NODE_NAME}] (${BUILT_NODE_HOST})"
 	return 0
 }
@@ -730,14 +851,15 @@ scrub_legacy_insecure_nodes_tsv() {
 	fi
 	commit_staged_file "$clean_tsv" "$MR_NODES_TSV" || { rm -f "$clean_tsv" "$prev_scrub_tsv"; return 1; }
 	new_cnt=$(wc -l <"$MR_NODES_TSV" | tr -d ' \t\r\n')
-	new_sum=$(awk -F '\t' 'BEGIN {printf "["} {printf "%s{\"id\":%s,\"proto\":\"%s\",\"name\":\"%s\",\"host\":\"%s\",\"port\":%s}", (NR>1?",":""), $1, $2, $3, $4, $5} END {printf "]"}' "$MR_NODES_TSV")
+	mr_build_node_summary_and_ver "$MR_NODES_TSV"
 	mr_set mr_node_count "$new_cnt"
-	mr_set mr_node_list "$new_sum"
+	mr_set mr_node_list "$NODE_SUMMARY_JSON"
+	mr_set mr_node_list_ver "$NODE_LIST_VER"
 	echo_date "已从旧版节点表中剔除要求跳过 TLS 证书校验的不安全节点，保留 ${new_cnt} 个合规节点。"
 	if [ -n "$old_sel_id" ] || [ -n "$old_sel_fp" ]; then
 		if [ -n "$old_sel_ob" ] && mr_has_insecure_tls_setting "$old_sel_ob"; then
 			rm -f "$prev_scrub_tsv"
-			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp
+			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
 			mr_set mr_reselect_required "1"
 			rm -f "$MR_XRAY_JSON"
 			echo_date "原选定旧版节点要求跳过 TLS 证书校验已被剔除，请手动重新选择合规节点！"
@@ -754,9 +876,11 @@ scrub_legacy_insecure_nodes_tsv() {
 					sc_rfp=$(mr_rotation_skeleton_fp "$old_sel_proto" "$old_sel_name" "$old_sel_ob" || true)
 					[ -n "$sc_rfp" ] && mr_set mr_active_rot_fp "$sc_rfp"
 				fi
+				sc_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$sc_new_id")
+				[ -n "$sc_other_fps" ] && mr_set mr_prior_other_fps "$sc_other_fps"
 				;;
 			*)
-				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp
+				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
 				mr_set mr_reselect_required "1"
 				rm -f "$MR_XRAY_JSON"
 				echo_date "原选定节点在清理不安全节点后无法唯一匹配，请手动重新选择节点！"
@@ -785,19 +909,33 @@ migrate_xray_schema() {
 	fi
 	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
 	if ! build_xray_config ""; then
-		echo_date "旧版 xray.json 自动迁移至 v1.0.9 合规架构失败。"
+		echo_date "旧版 xray.json 自动迁移至 v1.0.10 合规架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.9 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.10 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
 	return 0
 }
 
 select_node_atomic() {
 	target_id="$1"
-	if [ -z "$target_id" ]; then
-		target_id=$(mr_get mr_select_target)
+	sel_mode="${2:-cli}"
+	sel_ver=""
+	sel_uid=""
+	if [ -z "$target_id" ] || [ "$sel_mode" = "rpc" ]; then
+		if [ -z "$target_id" ]; then
+			target_id=$(mr_get mr_select_target)
+		fi
+		sel_ver=$(mr_get mr_select_ver)
+		sel_uid=$(mr_get mr_select_uid)
+		mr_del mr_select_target
+		mr_del mr_select_ver
+		mr_del mr_select_uid
+		mr_verify_rpc_select_identity "$MR_NODES_TSV" "$target_id" "$sel_ver" "$sel_uid" || return 1
+	else
+		mr_del mr_select_target
+		mr_del mr_select_ver
+		mr_del mr_select_uid
 	fi
-	mr_del mr_select_target
 	[ -n "$target_id" ] || target_id=$(mr_get mr_active_node)
 	mkdir -p "$MR_DIR" || return 1
 	cand_cfg="$MR_DIR/.xray.sel.$$.json"
@@ -811,6 +949,7 @@ select_node_atomic() {
 	prev_name=$(mr_get mr_active_name)
 	prev_fp=$(mr_get mr_active_fp)
 	prev_rot_fp=$(mr_get mr_active_rot_fp)
+	prev_other_fps=$(mr_get mr_prior_other_fps)
 	prev_req=$(mr_get mr_reselect_required)
 	if [ -f "$MR_XRAY_JSON" ]; then
 		cp -f "$MR_XRAY_JSON" "$prev_cfg" || { rm -f "$cand_cfg" "$prev_cfg"; return 1; }
@@ -831,6 +970,8 @@ select_node_atomic() {
 	mr_set mr_active_name "$BUILT_NODE_NAME"
 	[ -n "$BUILT_NODE_FP" ] && mr_set mr_active_fp "$BUILT_NODE_FP"
 	[ -n "$BUILT_NODE_ROT_FP" ] && mr_set mr_active_rot_fp "$BUILT_NODE_ROT_FP"
+	sel_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$BUILT_NODE_ID")
+	[ -n "$sel_other_fps" ] && mr_set mr_prior_other_fps "$sel_other_fps"
 	echo_date "已生成并通过校验：当前节点 #${BUILT_NODE_ID} [${BUILT_NODE_NAME}] (${BUILT_NODE_HOST})"
 
 	if [ "$(mr_get mr_enable)" = "1" ]; then
@@ -850,6 +991,7 @@ select_node_atomic() {
 			if [ -n "$prev_name" ]; then mr_set mr_active_name "$prev_name"; else mr_del mr_active_name; fi
 			if [ -n "$prev_fp" ]; then mr_set mr_active_fp "$prev_fp"; else mr_del mr_active_fp; fi
 			if [ -n "$prev_rot_fp" ]; then mr_set mr_active_rot_fp "$prev_rot_fp"; else mr_del mr_active_rot_fp; fi
+			if [ -n "$prev_other_fps" ]; then mr_set mr_prior_other_fps "$prev_other_fps"; else mr_del mr_prior_other_fps; fi
 			if [ "$prev_req" = "1" ]; then mr_set mr_reselect_required "1"; else mr_del mr_reselect_required; fi
 			rm -f "$prev_cfg"
 			return 1
@@ -861,16 +1003,18 @@ select_node_atomic() {
 
 restore_sync_snapshot() {
 	had_t="$1"; prev_t="$2"; had_c="$3"; prev_c="$4"
-	p_list="$5"; p_cnt="$6"; p_id="$7"; p_host="$8"; p_name="$9"; p_fp="${10:-}"; p_rot_fp="${11:-}"
+	p_list="$5"; p_cnt="$6"; p_id="$7"; p_host="$8"; p_name="$9"; p_fp="${10:-}"; p_rot_fp="${11:-}"; p_ver="${12:-}"; p_other_fps="${13:-}"
 	if [ "$had_t" = "1" ] && [ -f "$prev_t" ]; then mv -f "$prev_t" "$MR_NODES_TSV" >/dev/null 2>&1 || true; else rm -f "$MR_NODES_TSV" >/dev/null 2>&1 || true; fi
 	if [ "$had_c" = "1" ] && [ -f "$prev_c" ]; then mv -f "$prev_c" "$MR_XRAY_JSON" >/dev/null 2>&1 || true; else rm -f "$MR_XRAY_JSON" >/dev/null 2>&1 || true; fi
 	if [ -n "$p_list" ]; then mr_set mr_node_list "$p_list"; else mr_del mr_node_list; fi
+	if [ -n "$p_ver" ]; then mr_set mr_node_list_ver "$p_ver"; else mr_del mr_node_list_ver; fi
 	if [ -n "$p_cnt" ]; then mr_set mr_node_count "$p_cnt"; else mr_del mr_node_count; fi
 	if [ -n "$p_id" ]; then mr_set mr_active_node "$p_id"; else mr_del mr_active_node; fi
 	if [ -n "$p_host" ]; then mr_set mr_active_host "$p_host"; else mr_del mr_active_host; fi
 	if [ -n "$p_name" ]; then mr_set mr_active_name "$p_name"; else mr_del mr_active_name; fi
 	if [ -n "$p_fp" ]; then mr_set mr_active_fp "$p_fp"; else mr_del mr_active_fp; fi
 	if [ -n "$p_rot_fp" ]; then mr_set mr_active_rot_fp "$p_rot_fp"; else mr_del mr_active_rot_fp; fi
+	if [ -n "$p_other_fps" ]; then mr_set mr_prior_other_fps "$p_other_fps"; else mr_del mr_prior_other_fps; fi
 	rm -f "$prev_t" "$prev_c" >/dev/null 2>&1 || true
 }
 
@@ -936,26 +1080,32 @@ refresh_nodes_from_sources() {
 		if [ "$rejected_tls" -gt 0 ]; then
 			rm -f "$MR_NODES_TSV" "$MR_XRAY_JSON"
 			mr_set mr_node_list "[]"
+			mr_set mr_node_list_ver "v1:empty"
 			mr_set mr_node_count "0"
-			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_applied_hash
+			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps; mr_del mr_applied_hash
 			mr_set mr_reselect_required "1"
 			mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
-			if [ "$(mr_get mr_enable)" = "1" ]; then
-				/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || true
+			mr_stop_proxy_for_reselect
+			if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
+				echo_date "当前订阅中的全部节点（共 ${rejected_tls} 个）均因要求关闭 TLS 证书校验被安全策略拒收，代理进程与转发规则已停用；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请立即检查 dnsmasq 服务状态后再更换合规订阅！"
+			else
+				echo_date "当前订阅中的全部节点（共 ${rejected_tls} 个）均因要求关闭 TLS 证书校验被安全策略拒收，已停用代理并进入待重选状态，请更换合规订阅或手动导入有效节点！"
 			fi
-			echo_date "当前订阅中的全部节点（共 ${rejected_tls} 个）均因要求关闭 TLS 证书校验被安全策略拒收，已停用代理并进入待重选状态，请更换合规订阅或手动导入有效节点！"
 			return 1
 		fi
 		echo_date "未解析到有效节点（支持 VLESS Reality/TLS、VMess、Shadowsocks 链接与 Base64 订阅），保留现有配置。"
 		return 1
 	fi
 
-	summary_json=$(awk -F '\t' 'BEGIN {printf "["} {printf "%s{\"id\":%s,\"proto\":\"%s\",\"name\":\"%s\",\"host\":\"%s\",\"port\":%s}", (NR>1?",":""), $1, $2, $3, $4, $5} END {printf "]"}' "$work_tsv")
+	mr_build_node_summary_and_ver "$work_tsv"
+	summary_json="$NODE_SUMMARY_JSON"
+	summary_ver="$NODE_LIST_VER"
 	prev_id=$(mr_get mr_active_node)
 	prev_host=$(mr_get mr_active_host)
 	prev_name=$(mr_get mr_active_name)
 	prev_fp=$(mr_get mr_active_fp)
 	prev_rot_fp=$(mr_get mr_active_rot_fp)
+	prev_other_fps=$(mr_get mr_prior_other_fps)
 	prev_req=$(mr_get mr_reselect_required)
 	prev_ob=""
 	prev_proto=""
@@ -971,6 +1121,7 @@ refresh_nodes_from_sources() {
 	if [ "$prev_req" = "1" ]; then
 		if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
 			mr_set mr_node_list "$summary_json"
+			mr_set mr_node_list_ver "$summary_ver"
 			mr_set mr_node_count "$count"
 			mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
 		fi
@@ -982,7 +1133,7 @@ refresh_nodes_from_sources() {
 	elif [ -z "$prev_id" ] && [ -z "$prev_fp" ]; then
 		resolved_target_id="1"
 	else
-		id_match=$(resolve_active_identity_in_tsv "$work_tsv" "$MR_NODES_TSV" "$prev_id" "$prev_ob" "$prev_fp" "$prev_name" "$prev_proto" "$prev_rot_fp")
+		id_match=$(resolve_active_identity_in_tsv "$work_tsv" "$MR_NODES_TSV" "$prev_id" "$prev_ob" "$prev_fp" "$prev_name" "$prev_proto" "$prev_rot_fp" "$prev_other_fps")
 		case "$id_match" in
 			ok:*)
 				resolved_target_id=${id_match#ok:}
@@ -990,29 +1141,35 @@ refresh_nodes_from_sources() {
 			ambiguous)
 				if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
 					mr_set mr_node_list "$summary_json"
+					mr_set mr_node_list_ver "$summary_ver"
 					mr_set mr_node_count "$count"
 				fi
 				rm -f "$work_tsv" "$cand_cfg" "$MR_XRAY_JSON"
-				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp
+				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
 				mr_set mr_reselect_required "1"
-				if [ "$(mr_get mr_enable)" = "1" ]; then
-					/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || true
+				mr_stop_proxy_for_reselect
+				if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
+					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中存在多条相同连接参数的重复歧义，已停用代理并拒绝自动切换；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请检查 dnsmasq 服务状态后再手动重新选择节点！"
+				else
+					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中存在多条相同连接参数的重复歧义，拒绝自动切换节点，请手动重新选择节点！"
 				fi
-				echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中存在多条相同连接参数的重复歧义，拒绝自动切换节点，请手动重新选择节点！"
 				return 1
 				;;
 			*)
 				if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
 					mr_set mr_node_list "$summary_json"
+					mr_set mr_node_list_ver "$summary_ver"
 					mr_set mr_node_count "$count"
 				fi
 				rm -f "$work_tsv" "$cand_cfg" "$MR_XRAY_JSON"
-				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp
+				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
 				mr_set mr_reselect_required "1"
-				if [ "$(mr_get mr_enable)" = "1" ]; then
-					/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || true
+				mr_stop_proxy_for_reselect
+				if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
+					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中已删除或因不安全 TLS 参数被拒绝，已停用代理并拒绝悄悄切换节点；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请检查 dnsmasq 服务状态后再手动重新选择节点！"
+				else
+					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中已删除或因不安全 TLS 参数被拒绝，拒绝悄悄切换至首行节点，请手动重新选择节点！"
 				fi
-				echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中已删除或因不安全 TLS 参数被拒绝，拒绝悄悄切换至首行节点，请手动重新选择节点！"
 				return 1
 				;;
 		esac
@@ -1039,24 +1196,28 @@ refresh_nodes_from_sources() {
 		had_prev_cfg="1"
 	fi
 	prev_list=$(mr_get mr_node_list)
+	prev_ver=$(mr_get mr_node_list_ver)
 	prev_count=$(mr_get mr_node_count)
 
 	if ! commit_staged_file "$work_tsv" "$MR_NODES_TSV" || ! commit_staged_file "$cand_cfg" "$MR_XRAY_JSON"; then
 		rm -f "$work_tsv" "$cand_cfg"
 		echo_date "原子提交节点表或 xray.json 失败，已完整恢复原有配置。"
 		restore_sync_snapshot "$had_prev_tsv" "$prev_tsv" "$had_prev_cfg" "$prev_cfg" \
-			"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name" "$prev_fp" "$prev_rot_fp"
+			"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name" "$prev_fp" "$prev_rot_fp" "$prev_ver" "$prev_other_fps"
 		return 1
 	fi
 
 	mr_del mr_reselect_required
 	mr_set mr_node_list "$summary_json"
+	mr_set mr_node_list_ver "$summary_ver"
 	mr_set mr_node_count "$count"
 	mr_set mr_active_node "$BUILT_NODE_ID"
 	mr_set mr_active_host "$BUILT_NODE_HOST"
 	mr_set mr_active_name "$BUILT_NODE_NAME"
 	[ -n "$BUILT_NODE_FP" ] && mr_set mr_active_fp "$BUILT_NODE_FP"
 	[ -n "$BUILT_NODE_ROT_FP" ] && mr_set mr_active_rot_fp "$BUILT_NODE_ROT_FP"
+	new_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$BUILT_NODE_ID")
+	[ -n "$new_other_fps" ] && mr_set mr_prior_other_fps "$new_other_fps"
 	echo_date "成功解析并通过配置预检：共 ${count} 个节点，当前节点 #${BUILT_NODE_ID} [${BUILT_NODE_NAME}] (${BUILT_NODE_HOST})。"
 
 	need_reload="0"
@@ -1083,7 +1244,7 @@ refresh_nodes_from_sources() {
 		if ! /bin/sh /koolshare/scripts/mr_config.sh reload; then
 			echo_date "热重载未通过，已回滚候选节点表与配置，保留旧状态供下次重试！"
 			restore_sync_snapshot "$had_prev_tsv" "$prev_tsv" "$had_prev_cfg" "$prev_cfg" \
-				"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name" "$prev_fp" "$prev_rot_fp"
+				"$prev_list" "$prev_count" "$prev_id" "$prev_host" "$prev_name" "$prev_fp" "$prev_rot_fp" "$prev_ver" "$prev_other_fps"
 			return 1
 		fi
 	fi
@@ -1096,28 +1257,28 @@ refresh_nodes_from_sources() {
 
 case "$1" in
 	sync)
-		refresh_nodes_from_sources
+		mr_with_tx_lock refresh_nodes_from_sources
 		;;
 	cron)
 		if [ "$(mr_get mr_auto_sync)" = "1" ]; then
 			mkdir -p "$(dirname "$MR_LOG")" >/dev/null 2>&1 || true
-			refresh_nodes_from_sources >>"$MR_LOG" 2>&1
+			mr_with_tx_lock refresh_nodes_from_sources >>"$MR_LOG" 2>&1
 		fi
 		;;
 	select)
-		select_node_atomic "$2"
+		mr_with_tx_lock select_node_atomic "$2" "cli"
 		;;
 	build)
-		build_xray_config "$2"
+		mr_with_tx_lock build_xray_config "$2"
 		;;
 	migrate_schema)
-		migrate_xray_schema
+		mr_with_tx_lock migrate_xray_schema
 		;;
 	*)
 		if [ -n "$2" ]; then
 			case "$2" in
-				sync) mr_rpc_run "$1" refresh_nodes_from_sources ;;
-				select) mr_rpc_run "$1" select_node_atomic "$3" ;;
+				sync) mr_rpc_run "$1" mr_with_tx_lock refresh_nodes_from_sources ;;
+				select) mr_rpc_run "$1" mr_with_tx_lock select_node_atomic "$3" "rpc" ;;
 			esac
 		fi
 		;;

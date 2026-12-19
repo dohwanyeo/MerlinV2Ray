@@ -1,4 +1,4 @@
-# MerlinV2Ray v1.0.9 AI Engineering Book & Read-Only MCP Service
+# MerlinV2Ray v1.0.10 AI Engineering Book & Read-Only MCP Service
 
 This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (6.13 to 7.26 MiB) alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` for deterministic router SSH delivery:
 
@@ -11,24 +11,24 @@ This endpoint provides the English execution guide, public read-only MCP/OpenAPI
 
 | Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,609,431 B) |
-| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,499,503 B) |
-| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,609,422 B) |
-| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,609,423 B) |
-| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,499,508 B) |
-| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,499,504 B) |
-| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.13 MiB (6,427,114 B) |
+| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,211 B) |
+| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,276 B) |
+| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,204 B) |
+| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.26 MiB (7,612,203 B) |
+| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,280 B) |
+| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.15 MiB (7,502,277 B) |
+| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.13 MiB (6,429,902 B) |
 
 ```ilang
 ::ILANG::v5.0::ENGINEERING_BOOK
 [TYPE:engineering_book]
 [ID:MERLINV2RAY-ROUTER-AGENT-BOOK]
-[VERSION:1.0.9]
-[DATE:2026-12-18]
+[VERSION:1.0.10]
+[DATE:2026-12-19]
 [LANG:zh]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 
-::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.9}
+::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.10}
 ::STATE{@USER, kind:person, role:router_owner, chooses:意图卡片上的动作与节点来源, never_asked_for:平台包名 内核架构 分区计算 聊天框内明文SSH密码}
 ::STATE{@AGENT, kind:model, role:desktop_operator, runs_on:user_computer_with_ssh_client, targets:router_lan_ssh}
 ::STATE{@SERVICE, site:https://merlinv2ray.com, script:https://merlinv2ray.com/sh, version_feed:https://merlinv2ray.com/dl/version.json, module:merlinray, private_bin:/koolshare/merlinray/bin, platforms:arm hnd hnd_v8 qca mtk ipq32 ipq64}

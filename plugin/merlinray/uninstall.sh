@@ -14,7 +14,7 @@ if [ -x /koolshare/scripts/mr_config.sh ]; then
 	/bin/sh /koolshare/scripts/mr_config.sh stop >/dev/null 2>&1 || STOP_RC=$?
 fi
 
-rm -rf /koolshare/merlinray
+rm -rf /koolshare/merlinray /tmp/merlinray_tx.lock
 rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \

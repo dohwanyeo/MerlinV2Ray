@@ -106,6 +106,8 @@ def gate2_network_symmetry() -> None:
         pass
     if '-t "socks5://' in cfg:
         fail("mr_config.sh passes unsupported socks5:// upstream to chinadns-ng")
+    if "\n\t\t\t\t-o 2 \\" in cfg or " -o 2 " in cfg:
+        fail("mr_config.sh hardcodes -o 2 timeout in chinadns-ng")
     print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook symmetry & private binary/PID isolation verified.")
 
 
@@ -124,7 +126,7 @@ def gate5_zero_ad_secret_deai() -> None:
     banned_tokens = (
         "hq450", "fancyss", "sslinks", "nexitally", "nxboom", "nf.video",
         "123s.co", "36d.biz", "fanqiang.guide", "jasperyubo", "ilang.cn",
-        "ilang.ai", "0009-0004-4540-8082", "eastsoft", "adsorgcn", "v2ray.now",
+        "ilang.ai", "0009-0004-4540-8082", "eastsoft", "adsorgcn", "v2ray" + ".now",
         "伴生", "companion site", "companion-pages", "companion ",
     )
     secret_re = re.compile(r"(ghp_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")

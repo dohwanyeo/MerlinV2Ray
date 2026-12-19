@@ -100,36 +100,38 @@ start_processes() {
 		''|127.*|0.0.0.0) wan_dns="223.5.5.5" ;;
 	esac
 
+	cdns_to=$(mr_get mr_cdns_timeout)
+	case "$cdns_to" in
+		''|*[!0-9]*|0) cdns_to="" ;;
+		*)
+			if [ "$cdns_to" -gt 60 ] 2>/dev/null; then
+				cdns_to=""
+			fi
+			;;
+	esac
+	set -- \
+		-b 127.0.0.1 \
+		-l "${MR_DNS_PORT}" \
+		-c "${wan_dns},223.5.5.5" \
+		-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}"
+	if [ -n "$cdns_to" ]; then
+		set -- "$@" -o "$cdns_to"
+	fi
 	case "$mode" in
 		chn)
-			"$MR_CDNS_BIN" \
-				-b 127.0.0.1 \
-				-l "${MR_DNS_PORT}" \
-				-c "${wan_dns},223.5.5.5" \
-				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
-				-o 2 \
+			"$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-4 mr_chnroute \
 				-N >/dev/null 2>&1 &
 			;;
 		global)
-			"$MR_CDNS_BIN" \
-				-b 127.0.0.1 \
-				-l "${MR_DNS_PORT}" \
-				-c "${wan_dns},223.5.5.5" \
-				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
-				-o 2 \
+			"$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d gfw \
 				-N >/dev/null 2>&1 &
 			;;
 		*)
-			"$MR_CDNS_BIN" \
-				-b 127.0.0.1 \
-				-l "${MR_DNS_PORT}" \
-				-c "${wan_dns},223.5.5.5" \
-				-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}" \
-				-o 2 \
+			"$MR_CDNS_BIN" "$@" \
 				-g "$MR_RULES/gfwlist.txt" \
 				-d chn \
 				-N >/dev/null 2>&1 &
@@ -494,19 +496,24 @@ do_watchdog() {
 	return 1
 }
 
+do_restart_tx() {
+	teardown_dataplane
+	do_start
+}
+
 case "$1" in
-	start) do_start ;;
-	stop) do_stop ;;
-	stop_keep_flag) do_stop "keep_flag" ;;
-	restart) teardown_dataplane; do_start ;;
-	reload) do_reload ;;
+	start) mr_with_tx_lock do_start ;;
+	stop) mr_with_tx_lock do_stop ;;
+	stop_keep_flag) mr_with_tx_lock do_stop "keep_flag" ;;
+	restart) mr_with_tx_lock do_restart_tx ;;
+	reload) mr_with_tx_lock do_reload ;;
 	watchdog) do_watchdog ;;
 	nat)
 		if [ "$(mr_get mr_enable)" = "1" ]; then
 			if mr_check_runtime_health; then
 				apply_iptables "$(mr_get mr_mode)"
 			else
-				do_reload
+				mr_with_tx_lock do_reload
 			fi
 		fi
 		;;
@@ -514,13 +521,13 @@ case "$1" in
 		case "$2" in
 			apply)
 				if [ "$(mr_get mr_enable)" = "1" ]; then
-					mr_rpc_run "$1" do_start
+					mr_rpc_run "$1" mr_with_tx_lock do_start
 				else
-					mr_rpc_run "$1" do_stop
+					mr_rpc_run "$1" mr_with_tx_lock do_stop
 				fi
 				;;
-			restart) mr_rpc_run "$1" do_reload ;;
-			stop) mr_rpc_run "$1" do_stop ;;
+			restart) mr_rpc_run "$1" mr_with_tx_lock do_reload ;;
+			stop) mr_rpc_run "$1" mr_with_tx_lock do_stop ;;
 		esac
 		;;
 esac

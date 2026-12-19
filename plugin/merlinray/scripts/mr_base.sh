@@ -46,6 +46,42 @@ mr_del() {
 	dbus remove "$1" >/dev/null 2>&1 || true
 }
 
+mr_with_tx_lock() {
+	if [ "${MR_TX_LOCK_HELD:-0}" = "1" ]; then
+		"$@"
+		return $?
+	fi
+	tx_lck="/tmp/merlinray_tx.lock"
+	tx_wait=0
+	while ! mkdir "$tx_lck" 2>/dev/null; do
+		tx_owner=$(sed -n '1p' "$tx_lck/pid" 2>/dev/null | tr -d '\r\n ')
+		case "$tx_owner" in
+			''|*[!0-9]*) ;;
+			*)
+				if ! kill -0 "$tx_owner" 2>/dev/null; then
+					rm -rf "$tx_lck" >/dev/null 2>&1 || true
+					continue
+				fi
+				;;
+		esac
+		tx_wait=$((tx_wait + 1))
+		if [ "$tx_wait" -ge 120 ]; then
+			echo_date "等待配置事务互斥锁超时，请稍后重试。"
+			return 1
+		fi
+		sleep 0.25 2>/dev/null || sleep 1
+	done
+	printf '%s\n' "$$" >"$tx_lck/pid" 2>/dev/null || true
+	MR_TX_LOCK_HELD="1"
+	export MR_TX_LOCK_HELD
+	"$@"
+	tx_rc=$?
+	MR_TX_LOCK_HELD="0"
+	export MR_TX_LOCK_HELD
+	rm -rf "$tx_lck" >/dev/null 2>&1 || true
+	return "$tx_rc"
+}
+
 mr_is_elf() {
 	bin="$1"
 	[ -r "$bin" ] || return 1
@@ -233,15 +269,12 @@ mr_udp_host_port_listening() {
 		}
 		END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
 		if awk -v p=":${hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
-			v6o_has_ss="1"
-			v6o_list=$(mr_v6only_inodes) || v6o_has_ss="0"
-			if [ "$v6o_has_ss" = "1" ]; then
-				awk -v p=":${hex}" -v v6o=" ${v6o_list} " '
+			v6o_list=$(mr_v6only_inodes 2>/dev/null || true)
+			if awk -v p=":${hex}" -v v6o=" ${v6o_list} " '
 				NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {
 					if (index(v6o, " " $10 " ") == 0) { found=1; exit }
 				}
-				END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null && return 0
-			else
+				END { exit(found ? 0 : 1) }' /proc/net/udp6 2>/dev/null; then
 				def_v6o="0"
 				if [ -r /proc/sys/net/ipv6/bindv6only ]; then
 					[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
@@ -568,19 +601,16 @@ mr_list_udp_port_owners() {
 		[ -n "$lr4" ] && lupo_rows="${lupo_rows} ${lr4}"
 	fi
 	if [ -r /proc/net/udp6 ]; then
-		v6o_has_ss="1"
-		v6o_list=$(mr_v6only_inodes) || v6o_has_ss="0"
+		v6o_list=$(mr_v6only_inodes 2>/dev/null || true)
 		def_v6o="0"
 		v6w_dual="0"
-		if [ "$v6o_has_ss" = "0" ]; then
-			if [ -r /proc/sys/net/ipv6/bindv6only ]; then
-				[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
-			fi
-			if [ "$def_v6o" != "1" ] && awk -v p=":${lupo_hex}" 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
-				v6w_dual=$(mr_v6wild_covers_ipv4 "$lupo_port" "127.0.0.1" | tr -d '\r\n ')
-			fi
+		if [ -r /proc/sys/net/ipv6/bindv6only ]; then
+			[ "$(tr -d '\r\n ' </proc/sys/net/ipv6/bindv6only 2>/dev/null)" = "1" ] && def_v6o="1"
 		fi
-		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v v6o_known="$v6o_has_ss" -v def_v6o="$def_v6o" -v v6w_dual="$v6w_dual" '
+		if [ "$def_v6o" != "1" ] && awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " 'NR > 1 && toupper($2) == ("00000000000000000000000000000000" p) && $10 != "0" && index(v6o, " " $10 " ") == 0 {found=1; exit} END {exit(found ? 0 : 1)}' /proc/net/udp6 2>/dev/null; then
+			v6w_dual=$(mr_v6wild_covers_ipv4 "$lupo_port" "127.0.0.1" | tr -d '\r\n ')
+		fi
+		lr6=$(awk -v p=":${lupo_hex}" -v v6o=" ${v6o_list} " -v def_v6o="$def_v6o" -v v6w_dual="$v6w_dual" '
 		function h2d(s,   i, c, v, d) {
 			v = 0
 			for (i = 1; i <= length(s); i++) {
@@ -595,10 +625,7 @@ mr_list_udp_port_owners() {
 			u = toupper(substr($2, 1, 32))
 			ino = $10
 			if (u == "00000000000000000000000000000000") {
-				if (v6o_known == "1") {
-					if (index(v6o, " " ino " ") > 0) print "inet6_only|::|" ino
-					else print "inet6_dual|::|" ino
-				} else if (def_v6o == "1" || v6w_dual != "1") {
+				if (index(v6o, " " ino " ") > 0 || def_v6o == "1" || v6w_dual != "1") {
 					print "inet6_only|::|" ino
 				} else {
 					print "inet6_dual|::|" ino
@@ -1109,7 +1136,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.9"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.10"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"

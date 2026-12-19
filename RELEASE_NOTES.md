@@ -1,14 +1,14 @@
-## MerlinV2Ray v1.0.9 (Strict IP-Only Rotation Skeleton Disambiguation, Pending-Reselect WebUI Rendering, `ss`-Free IPv6 Wildcard Socket Probing, Zero-Interruption Metadata Sync & Full-Subscription TLS Policy Revocation)
+## MerlinV2Ray v1.0.10 (Atomic Node-Table Version & Identity Selection Guard, Cold-Recovery Sibling Exclusion Proof, Legacy-`ss` Per-Socket IPv6 Dual-Stack Probing, Default 5s Upstream DNS Timeout Restoration & Explicit DNS-Restore Failure Alerting)
 
-面向华硕梅林与 KoolCenter 软件中心路由器的 **v1.0.9** 终审收官版本（经真实 ARM32/ARM64 双栈内核环境 110+ 组全量基线与交叉对抗场景实测通过，历史版本 `v1.0.0` 至 `v1.0.8` 归档原样保留，发布工作流强制校验 7 大离线包跨主机 SHA-256 逐字节一致）：
+面向华硕梅林与 KoolCenter 软件中心路由器的 **v1.0.10** 终审收官版本（经大阪原生 ARM32/ARM64 双栈内核环境 135+ 组全量基线与对抗场景实测通过，历史版本 `v1.0.0` 至 `v1.0.9` 归档原样保留，发布工作流强制校验 7 大离线包跨主机 SHA-256 逐字节一致）：
 
-### v1.0.9 核心修复与加固
+### v1.0.10 核心修复与加固
 
-1. **同名异参节点严格消歧与纯换 IP 骨架指纹绑定（`P1 · 1`）**：`mr_sub.sh` 新增掩码服务器地址后的连接骨架指纹（`mr_active_rot_fp`）与旧表兄弟节点排他校验。仅当新订阅候选节点原本不存在于旧表其他行，且协议、名称、端口、凭证、加密算法及 TLS/Reality 参数与原选定节点完全一致（唯独服务器 IP 或主机名变更）时才按上游换 IP 自动热切；当原选定节点被删除而旧表中早已存在另一条同名异参节点时，严格拒绝误切并安全停用进入待重选状态。
-2. **WebUI 待重选状态显式提示与单节点可选修复（`P1 · 2`）**：`Module_merlinray.asp` 彻底移除 `mr_active_node || "1"` 默认首行高亮，新增待重选状态提示横幅并区分“当前使用”与“已选定（未启用）”。处于 `mr_reselect_required=1` 时不再将任何行标为当前使用，即使列表仅剩 1 条合规节点也完整渲染“选择”按钮，点击后经 `mr_select_target` 后端配置校验通过再原子写入激活节点。
-3. **缺失 `ss` 或不支持 `ss -ulne` 时的 IPv6 通配 `[::]:53` 内核探测（`P1 · 3`）**：`mr_base.sh`、`plugin/merlinray/install.sh` 与 `sh/install.sh` 严格核验 `ss -ulne` 返回码与 `ino:` 字段；当路由器或精简固件无 `ss` 或不支持扩展套接字信息时，自动采用内核 `AF_INET` UDP 端口占用探针（无 Python 时自动回退 IPv4 DNS 实测）精确识别 `IPV6_V6ONLY=1` 纯 IPv6 监听，消除独立 IPv6 服务对已退出 IPv4 主 `dnsmasq` 的遮蔽，保证诊断告警、Watchdog 自愈与停用直连恢复全部生效且不触碰 IPv6 独立进程。
-4. **生效节点未变时的零中断元数据同步（`P2 · 1`）**：订阅轮询或同步仅改变列表顺序、改名或增删非当前节点而当前生效 `xray.json` 摘要与运行健康态未变时，`mr_sub.sh` 仅原子提交节点表元数据，不重启 `xray` 与 `chinadns-ng`，既有活跃 TCP 长连接全程零中断。
-5. **全订阅节点触发 TLS 安全拒收时的统一停用撤销（`P2 · 2`）**：当订阅中唯一节点或全部节点均因开启跳过 TLS 证书校验被策略拒收时，与部分节点拒收保持完全一致的安全语义，立即清理旧配置、停用代理恢复直连 DNS 并进入待重选状态（网络拉取失败或非节点格式错误仍保留原配置不断网）。
+1. **面板切换节点列表版本与非凭据标识原子校验（`P1 · 1`）**：`Module_merlinray.asp` 渲染节点表时记录列表版本摘要与每行非凭据标识，`use_node` 同时提交行号、列表版本与目标节点非凭据标识；`mr_sub.sh` 与 `mr_config.sh` 的 `sync`/`cron`、`select`、`apply`/`reload` 全程共用 `/tmp/merlinray_tx.lock` 事务互斥锁，后端在锁内原子核验当前列表版本与目标节点唯一性。当后台定时同步已重排或替换节点而旧页面尚未刷新时，无论不同名节点还是同名异端口节点均严格拒绝误切、保持原连接并提示刷新页面。
+2. **缺失 `nodes.tsv` 冷恢复时的先验兄弟节点排除证明（`P1 · 2`）**：`mr_sub.sh` 在每次同步与选点落盘时持久化非当前节点的出站摘要集合 `mr_prior_other_fps`（单节点表记为 `NONE`）。当 `nodes.tsv` 被误删或不可读时，仅在具备先验排除记录且候选节点不属于旧表既有其他行的前提下才允许按 `mr_active_rot_fp` 自动换 IP 热切；旧表早已存在的同名同端口同凭据异址备用节点在主节点删除后立即停用并进入待重选状态，单节点正常换 IP 冷恢复继续保持无感更新。
+3. **旧版 `ss` 无 `v6only` 字段环境下的 IPv6 通配 `[::]:53` 内核实测判定（`P1 · 3`）**：`mr_base.sh`、`plugin/merlinray/install.sh` 与 `sh/install.sh` 不再因 `ss -ulne` 输出含 `ino:` 就将缺失 `v6only:1` 的 `[::]:port` 通配套接字假定为双栈监听。凡目标端口 `[::]:port` 通配行未显式报告 `v6only:1`，一律结合 `bindv6only` 与内核 `AF_INET` UDP 绑定冲突探针（无 Python 环境自动回退 IPv4 DNS 实测）逐端口核验真实双栈覆盖能力，在旧版 `iproute2 4.1.1 / ss150706`、裁剪输出及无 `ss` 环境下均准确检出主 IPv4 `dnsmasq` 故障并完成自愈与停用恢复。
+4. **`ChinaDNS-NG` 默认 5 秒上游响应超时恢复（`P1 · 4`）**：`mr_config.sh` 移除 `chn`、`global`、`gfw` 三种模式下硬编码的 `-o 2` 参数，恢复 `ChinaDNS-NG` 默认 5 秒上游响应等待窗口（支持可选 `mr_cdns_timeout` 自定义配置），确保 2.7 秒高延迟跨境有效应答以及上游 4 秒 TCP 空闲断连后的首次客户端 DNS 查询稳定返回。
+5. **TLS 全部拒收且本地 DNS 恢复失败时的置顶故障反馈（`P2 · 1`）**：`mr_sub.sh` 在自动停用分支中完整捕获 `mr_config.sh stop` 返回状态并写入显式本地 DNS 故障告警；`mr_status.sh` 导出 `dns_restore_failed` 字段，`Module_merlinray.asp` 在代理已停用但本地主 DNS 端口恢复失败时于状态栏与提示横幅明确显示“本地主 DNS 恢复失败，当前无法解析域名”，不再笼统显示子进程未就绪。
 
 ### 系统工程技术报告与软件归档（Zenodo 永久 DOI，CC BY 4.0 / GPL-3.0）
 
@@ -26,13 +26,13 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 
 ### 7 大平台离线安装包（单包 `6.13 ~ 7.26 MiB`，建议可用 JFFS `>= 15 MiB`）
 
-- `merlinray_hnd_v8.tar.gz` (`7.26 MiB`, `7,609,431 B`) : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
-- `merlinray_hnd.tar.gz` (`7.15 MiB`, `7,499,503 B`) : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
-- `merlinray_mtk.tar.gz` (`7.26 MiB`, `7,609,422 B`) : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
-- `merlinray_ipq64.tar.gz` (`7.26 MiB`, `7,609,423 B`) : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
-- `merlinray_ipq32.tar.gz` (`7.15 MiB`, `7,499,508 B`) : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
-- `merlinray_qca.tar.gz` (`7.15 MiB`, `7,499,504 B`) : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
-- `merlinray_arm.tar.gz` (`6.13 MiB`, `6,427,114 B`) : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
+- `merlinray_hnd_v8.tar.gz` (`7.26 MiB`, `7,612,211 B`) : 博通 ARMv8 64位 Linux 4.1/4.19（RT-AX86U、RT-AX86U PRO、RT-AX88U、RT-AX88U PRO、GT-AX6000、GT-AX11000、GT-AX11000 PRO、RT-BE86U、RT-BE88U、RT-BE96U、GT-BE98、GT-BE98 PRO、RT-AC86U、GT-AC2900、RT-AX68U）
+- `merlinray_hnd.tar.gz` (`7.15 MiB`, `7,502,276 B`) : 博通 ARMv7 32位 Linux 4.1/4.19（TUF-AX3000、TUF-AX3000 V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-AX56U V2、RT-AX57、ZenWiFi XT8、TUF-BE3600、RT-BE58U）
+- `merlinray_mtk.tar.gz` (`7.26 MiB`, `7,612,204 B`) : 联发科 ARMv8 64位 Linux 5.4（TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 (ROG 魔盒)、GS-BE7200X）
+- `merlinray_ipq64.tar.gz` (`7.26 MiB`, `7,612,203 B`) : 高通 Wi-Fi 7 64位 Linux 5.4（TUF-BE6500）
+- `merlinray_ipq32.tar.gz` (`7.15 MiB`, `7,502,280 B`) : 高通 Wi-Fi 7 32位 Linux 5.4（ZenWiFi BD4）
+- `merlinray_qca.tar.gz` (`7.15 MiB`, `7,502,277 B`) : 高通 IPQ8074 32位 ABI Linux 4.4（RT-AX89X）
+- `merlinray_arm.tar.gz` (`6.13 MiB`, `6,429,902 B`) : 经典 384/386 Linux 2.6.36 Go 1.23 构建（RT-AC68U、RT-AC66U B1、RT-AC88U、RT-AC3100、RT-AC5300、R6300V2）
 
 - 官方网站与 67 条机型查包器：<https://merlinv2ray.com/>
 - 学术技术报告与 DOI 归档门户：<https://dohwanyeo.github.io/MerlinV2Ray/>
