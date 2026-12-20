@@ -1,10 +1,10 @@
 ---
 name: merlinv2ray
-version: "1.0.12"
+version: "1.0.13"
 description: Install, configure, verify, or roll back the clean ad-free MerlinV2Ray (Xray VLESS/Reality + VMess + ChinaDNS-NG) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH with private binary isolation, 7914 DNS tunnel schema reconciliation, verified dnsmasq frontend recovery, and 4-layer health diagnostics.
 ---
 
-# MerlinV2Ray Router Skill (v1.0.12)
+# MerlinV2Ray Router Skill (v1.0.13)
 
 Use this skill when a user asks to install, update, import a subscription into, roll back, or uninstall V2Ray / Xray on an Asuswrt-Merlin or KoolCenter router, or to look up router package compatibility and SHA-256 checksums.
 
@@ -18,7 +18,7 @@ Use this skill when a user asks to install, update, import a subscription into, 
 ## Public Read-Only Discovery & Lookup Endpoints
 
 - **Streamable HTTP MCP**: `https://merlinv2ray.com/mcp` (tools: `merlinv2ray_match_router`, `merlinv2ray_package_manifest`, `merlinv2ray_search_docs`; card: `https://merlinv2ray.com/.well-known/mcp/server-card.json`)
-- **Router Hardware Lookup API**: `GET https://merlinv2ray.com/api/agent/models?q=<router_model_or_soc>` (returns matched entries from the 67-router directory with exact `v1.0.12` archive bytes, MiB, SHA-256, and `source_url`; returns `not_found: true` when unlisted)
+- **Router Hardware Lookup API**: `GET https://merlinv2ray.com/api/agent/models?q=<router_model_or_soc>` (returns matched entries from the 67-router directory with exact `v1.0.13` archive bytes, MiB, SHA-256, and `source_url`; returns `not_found: true` when unlisted)
 - **7-Platform Package Manifest API**: `GET https://merlinv2ray.com/api/agent/packages` (or `?platform=hnd_v8`; returns exact bytes, MiB, Xray-core version, and SHA-256 from `version.json`)
 - **Search for Agents**: `GET https://merlinv2ray.com/.well-known/search?q=<keyword>` (returns Markdown search results across models, packages, SSH runbooks, and DOI reports; OpenAPI spec at `https://merlinv2ray.com/openapi.json`)
 

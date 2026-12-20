@@ -1,12 +1,12 @@
 ::ILANG::v5.0::ENGINEERING_BOOK
 [TYPE:engineering_book]
 [ID:MERLINV2RAY-ROUTER-AGENT-BOOK]
-[VERSION:1.0.12]
-[DATE:2026-12-19]
+[VERSION:1.0.13]
+[DATE:2026-12-20]
 [LANG:zh]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 
-::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.12}
+::STATE{@MERLINV2RAY, kind:project, site:https://merlinv2ray.com, research:https://dohwanyeo.github.io/MerlinV2Ray/, repo:https://github.com/dohwanyeo/MerlinV2Ray, version:1.0.13}
 ::STATE{@USER, kind:person, role:router_owner, chooses:意图卡片上的动作与节点来源, never_asked_for:平台包名 内核架构 分区计算 聊天框内明文SSH密码}
 ::STATE{@AGENT, kind:model, role:desktop_operator, runs_on:user_computer_with_ssh_client, targets:router_lan_ssh}
 ::STATE{@SERVICE, site:https://merlinv2ray.com, script:https://merlinv2ray.com/sh, version_feed:https://merlinv2ray.com/dl/version.json, module:merlinray, private_bin:/koolshare/merlinray/bin, platforms:arm hnd hnd_v8 qca mtk ipq32 ipq64}

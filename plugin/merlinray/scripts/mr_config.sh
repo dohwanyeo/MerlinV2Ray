@@ -354,6 +354,10 @@ do_start() {
 
 do_stop() {
 	keep="$1"
+	# Publish the user's stop intent first so any queued background task re-reads it inside the lock
+	if [ "$keep" != "keep_flag" ]; then
+		mr_set mr_enable "0"
+	fi
 	echo_date "正在停止 MerlinV2Ray 并清理转发与 DNS 规则..."
 	teardown_dataplane
 	if [ "$keep" = "keep_flag" ]; then
@@ -415,7 +419,18 @@ mr_write_wd_front_state() {
 }
 
 do_watchdog() {
+	# Runs inside the shared transaction lock: re-read the user's switch after any stop/start finished
 	[ "$(mr_get mr_enable)" = "1" ] || return 0
+	if mr_runtime_procs_alive; then
+		# Daemons are alive and listening; if on-disk config or DBus active records drifted, repair them
+		# from the live connection instead of restarting Xray and breaking established sessions.
+		wd_rl=0
+		/bin/sh /koolshare/scripts/mr_sub.sh reconcile_live || wd_rl=$?
+		if [ "$wd_rl" = "2" ]; then
+			echo_date "Watchdog 检测到运行中连接与磁盘配置或活动记录冲突且无法唯一确认，已保持现有代理进程不重启。"
+			return 1
+		fi
+	fi
 	if mr_check_runtime_health; then
 		if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ] || [ "${MR_ENFORCE_NET_PROBE:-0}" = "1" ]; then
 			mr_detect_dns_frontend
@@ -500,21 +515,28 @@ do_restart_tx() {
 	do_start
 }
 
+do_nat() {
+	[ "$(mr_get mr_enable)" = "1" ] || return 0
+	if mr_check_runtime_health; then
+		apply_iptables "$(mr_get mr_mode)"
+	else
+		do_reload
+	fi
+}
+
 case "$1" in
 	start) mr_with_tx_lock do_start ;;
 	stop) mr_with_tx_lock do_stop ;;
 	stop_keep_flag) mr_with_tx_lock do_stop "keep_flag" ;;
 	restart) mr_with_tx_lock do_restart_tx ;;
 	reload) mr_with_tx_lock do_reload ;;
-	watchdog) do_watchdog ;;
+	watchdog)
+		[ "$(mr_get mr_enable)" = "1" ] || exit 0
+		mr_with_tx_lock do_watchdog
+		;;
 	nat)
-		if [ "$(mr_get mr_enable)" = "1" ]; then
-			if mr_check_runtime_health; then
-				apply_iptables "$(mr_get mr_mode)"
-			else
-				mr_with_tx_lock do_reload
-			fi
-		fi
+		[ "$(mr_get mr_enable)" = "1" ] || exit 0
+		mr_with_tx_lock do_nat
 		;;
 	*)
 		case "$2" in

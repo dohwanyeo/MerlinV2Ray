@@ -9,7 +9,7 @@
       {
         "type": "mcp",
         "endpoint": "https://merlinv2ray.com/mcp",
-        "description": "Public read-only MCP lookup for 67 router models, 7-platform v1.0.12 package checksums, and LAN SSH troubleshooting guides."
+        "description": "Public read-only MCP lookup for 67 router models, 7-platform v1.0.13 package checksums, and LAN SSH troubleshooting guides."
       }
     ]
   },

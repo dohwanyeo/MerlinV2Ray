@@ -466,7 +466,7 @@ EOF
 		return 1
 	fi
 
-	if [ -x "$MR_XRAY_BIN" ]; then
+	if [ -x "$MR_XRAY_BIN" ] && [ "${MR_PROBE_NO_TEST:-0}" != "1" ]; then
 		if ! "$MR_XRAY_BIN" run -test -c "$out_cfg" >/dev/null 2>&1; then
 			echo_date "Xray 配置预检未通过（节点：${node_name}），已拒绝覆盖现有节点列表与运行配置。"
 			rm -f "$out_cfg"
@@ -513,20 +513,39 @@ PY
 	return 1
 }
 
+mr_tbl_commit_fail_msg() {
+	if [ "${MR_TBL_COMMIT_STAGE:-}" = "ver_stuck" ]; then
+		echo_date "无法清除 DBus 中旧的节点列表版本标识，已停止发布新节点列表并保留上一份完整列表快照；面板将按节点表权威版本禁用切换，请检查路由器存储后重新同步订阅！"
+	else
+		echo_date "写入节点列表摘要至 DBus 未完成，已置空节点列表版本标识以禁用旧列表操作，请重新同步订阅刷新列表！"
+	fi
+}
+
 mr_commit_node_table_dbus() {
 	cnt_list="$1"
 	cnt_count="$2"
 	cnt_ver="$3"
-	mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+	MR_TBL_COMMIT_STAGE=""
+	# Fail closed: never publish a new list or count until the old version marker is verifiably gone
+	if ! mr_del_checked mr_node_list_ver; then
+		dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+		if [ -n "$(mr_get mr_node_list_ver)" ]; then
+			MR_TBL_COMMIT_STAGE="ver_stuck"
+			return 1
+		fi
+	fi
 	if ! mr_set_checked mr_node_list "$cnt_list"; then
+		MR_TBL_COMMIT_STAGE="list"
 		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
 		return 1
 	fi
 	if ! mr_set_checked mr_node_count "$cnt_count"; then
+		MR_TBL_COMMIT_STAGE="count"
 		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
 		return 1
 	fi
 	if ! mr_set_checked mr_node_list_ver "$cnt_ver"; then
+		MR_TBL_COMMIT_STAGE="ver"
 		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
 		return 1
 	fi
@@ -567,6 +586,7 @@ mr_probe_tsv_row_cfg_sha() {
 		ptr_id="$2"
 		[ -s "$ptr_tsv" ] && [ -n "$ptr_id" ] || exit 1
 		ptr_tmp="/tmp/.mr_probe_cfg.$$.${ptr_id}.json"
+		MR_PROBE_NO_TEST="1"
 		if build_xray_config_from_tsv "$ptr_tsv" "$ptr_id" "$ptr_tmp" "0" >/dev/null 2>&1; then
 			ptr_sha=$(mr_sha256 "$ptr_tmp" 2>/dev/null || true)
 			rm -f "$ptr_tmp" >/dev/null 2>&1 || true
@@ -633,8 +653,109 @@ mr_enter_reselect_state() {
 	mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
 	mr_stop_proxy_for_reselect
 	if [ "$ers_tbl_ok" != "1" ]; then
-		echo_date "写入节点列表摘要至 DBus 未完成，已置空节点列表版本标识以禁用旧列表操作，请重新同步订阅刷新列表！"
+		mr_tbl_commit_fail_msg
 	fi
+}
+
+# Background-only reconciliation (cron sync and watchdog). The running Xray process and its loaded
+# digest are authoritative over a lagging xray.json and lagging DBus active-node records. It is never
+# used on explicit user selection, start or reload paths.
+# rc 0: consistent or repaired without restarting Xray
+# rc 1: nothing to reconcile (disabled, reselect pending, no live process or no loaded digest)
+# rc 2: conflict that cannot be resolved uniquely, keep the running connection untouched
+# rc 3: runtime digest matches no candidate row and no valid conflicting disk config (legacy reload allowed)
+mr_live_reconcile() {
+	[ "$(mr_get mr_enable)" = "1" ] || return 1
+	mr_is_reselect_required && return 1
+	lr_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+	lr_loaded=$(mr_get mr_loaded_cfg_hash)
+	[ -n "$lr_xpid" ] && [ -n "$lr_loaded" ] && [ -s "$MR_NODES_TSV" ] || return 1
+	lr_disk=""
+	[ -s "$MR_XRAY_JSON" ] && lr_disk=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null || true)
+	lr_act=$(mr_get mr_active_node)
+	lr_act_sha=""
+	lr_probe="/tmp/.mr_live_probe.$$.json"
+	lr_live_id=""
+	if [ -n "$lr_act" ]; then
+		MR_PROBE_NO_TEST="1"
+		if build_xray_config_from_tsv "$MR_NODES_TSV" "$lr_act" "$lr_probe" "0" >/dev/null 2>&1; then
+			lr_act_sha=$(mr_sha256 "$lr_probe" 2>/dev/null || true)
+			if [ -n "$lr_act_sha" ] && [ "$lr_act_sha" = "$lr_loaded" ]; then
+				lr_live_id="$lr_act"
+			fi
+		fi
+		MR_PROBE_NO_TEST="0"
+	fi
+	if [ -z "$lr_live_id" ]; then
+		rm -f "$lr_probe" >/dev/null 2>&1 || true
+		lr_live_id=$(mr_find_tsv_row_by_loaded_sha "$MR_NODES_TSV" "$lr_loaded" || true)
+		if [ -z "$lr_live_id" ]; then
+			if [ -n "$lr_disk" ] && mr_verify_xray_schema "$MR_XRAY_JSON" && [ -n "$lr_act_sha" ] && [ "$lr_disk" != "$lr_act_sha" ]; then
+				echo_date "检测到当前运行连接的已加载配置无法在节点表中唯一确认，且磁盘配置与活动节点记录互相冲突，已保持现有连接不重启，请手动重新选择节点以消除冲突！"
+				return 2
+			fi
+			return 3
+		fi
+		MR_PROBE_NO_TEST="1"
+		if ! build_xray_config_from_tsv "$MR_NODES_TSV" "$lr_live_id" "$lr_probe" "0" >/dev/null 2>&1; then
+			MR_PROBE_NO_TEST="0"
+			rm -f "$lr_probe" >/dev/null 2>&1 || true
+			return 2
+		fi
+		MR_PROBE_NO_TEST="0"
+		lr_tmp_sha=$(mr_sha256 "$lr_probe" 2>/dev/null || true)
+		if [ -z "$lr_tmp_sha" ] || [ "$lr_tmp_sha" != "$lr_loaded" ]; then
+			rm -f "$lr_probe" >/dev/null 2>&1 || true
+			return 2
+		fi
+	fi
+	lr_fixed=""
+	if [ "$lr_disk" != "$lr_loaded" ]; then
+		lr_stage="$MR_DIR/.xray.live.$$.json"
+		if ! cp -f "$lr_probe" "$lr_stage" >/dev/null 2>&1 || ! commit_staged_file "$lr_stage" "$MR_XRAY_JSON"; then
+			rm -f "$lr_probe" "$lr_stage" >/dev/null 2>&1 || true
+			return 2
+		fi
+		rm -f "$lr_probe" >/dev/null 2>&1 || true
+		lr_fixed="磁盘配置"
+	else
+		rm -f "$lr_probe" >/dev/null 2>&1 || true
+	fi
+	lr_want_other=$(mr_calc_other_fps "$MR_NODES_TSV" "$BUILT_NODE_ID")
+	if [ "$lr_act" != "$lr_live_id" ] || [ "$(mr_get mr_active_fp)" != "$BUILT_NODE_FP" ] || [ "$(mr_get mr_active_rot_fp)" != "$BUILT_NODE_ROT_FP" ] || [ "$(mr_get mr_active_host)" != "$BUILT_NODE_HOST" ] || [ "$(mr_get mr_active_name)" != "$BUILT_NODE_NAME" ] || { [ -n "$lr_want_other" ] && [ "$(mr_get mr_prior_other_fps)" != "$lr_want_other" ]; }; then
+		if ! mr_commit_active_node_dbus "$MR_NODES_TSV" "$BUILT_NODE_ID" "$BUILT_NODE_HOST" "$BUILT_NODE_NAME" "$BUILT_NODE_FP" "$BUILT_NODE_ROT_FP"; then
+			echo_date "以运行中连接为准修复活动节点记录时 DBus 写入未完成，已保持现有连接不重启。"
+			return 2
+		fi
+		lr_fixed="${lr_fixed:+${lr_fixed}与}活动节点记录"
+	fi
+	if [ -n "$lr_fixed" ]; then
+		echo_date "检测到${lr_fixed}落后于当前运行连接，已以运行中的节点 #${BUILT_NODE_ID} [${BUILT_NODE_NAME}] 为准修复，未重启代理进程，现有连接保持不变。"
+	fi
+	return 0
+}
+
+mr_table_ver_cached() {
+	if [ ! -s "$MR_NODES_TSV" ]; then
+		printf 'v1:empty\n'
+		return 0
+	fi
+	tv_sha=$(mr_sha256 "$MR_NODES_TSV" 2>/dev/null || true)
+	tv_cache="/tmp/.merlinray_table_ver"
+	if [ -n "$tv_sha" ] && [ -f "$tv_cache" ]; then
+		tv_c_sha=""
+		tv_c_ver=""
+		read -r tv_c_sha tv_c_ver <"$tv_cache" 2>/dev/null || true
+		if [ "$tv_c_sha" = "$tv_sha" ] && [ -n "$tv_c_ver" ]; then
+			printf '%s\n' "$tv_c_ver"
+			return 0
+		fi
+	fi
+	mr_build_node_summary_and_ver "$MR_NODES_TSV"
+	if [ -n "$tv_sha" ]; then
+		printf '%s %s\n' "$tv_sha" "$NODE_LIST_VER" >"${tv_cache}.$$" 2>/dev/null && mv -f "${tv_cache}.$$" "$tv_cache" 2>/dev/null || rm -f "${tv_cache}.$$" >/dev/null 2>&1 || true
+	fi
+	printf '%s\n' "$NODE_LIST_VER"
 }
 
 mr_mask_outbound_addr() {
@@ -1188,10 +1309,10 @@ migrate_xray_schema() {
 	fi
 	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
 	if ! build_xray_config ""; then
-		echo_date "旧版 xray.json 自动迁移至 v1.0.12 合规架构失败。"
+		echo_date "旧版 xray.json 自动迁移至 v1.0.13 合规架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.12 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.13 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
 	return 0
 }
 
@@ -1313,6 +1434,8 @@ restore_sync_snapshot() {
 
 refresh_nodes_from_sources() {
 	mkdir -p "$MR_DIR" || { echo_date "创建配置目录 ${MR_DIR} 失败。"; return 1; }
+	# Align lagging disk config / DBus records to the live connection before any background decision
+	mr_live_reconcile || true
 	sub_url=$(mr_get mr_sub_url)
 	manual_raw=$(mr_get mr_manual_uris)
 	work_raw="/tmp/mr_sub_raw.$$"
@@ -1531,7 +1654,7 @@ refresh_nodes_from_sources() {
 		mr_mark_reselect_required || true
 		if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
 			if ! mr_commit_node_table_dbus "$summary_json" "$count" "$summary_ver"; then
-				echo_date "写入节点列表摘要至 DBus 未完成，已置空节点列表版本标识以禁用旧列表操作，请重新同步订阅刷新列表！"
+				mr_tbl_commit_fail_msg
 			fi
 			mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
 		fi
@@ -1671,6 +1794,12 @@ case "$1" in
 		;;
 	hydrate_meta)
 		mr_with_tx_lock ensure_node_identity_metadata
+		;;
+	reconcile_live)
+		mr_with_tx_lock mr_live_reconcile
+		;;
+	table_ver)
+		mr_table_ver_cached
 		;;
 	*)
 		if [ -n "$2" ]; then

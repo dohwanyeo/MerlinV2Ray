@@ -101,11 +101,27 @@ probe_status() {
 	st_ver="$(mr_jesc "$(mr_get mr_node_list_ver)")"
 	st_cnt="$(mr_jesc "$(mr_get mr_node_count)")"
 	st_mode="$(mr_jesc "$(mr_get mr_mode)")"
-	status_json=$(printf '{"running":%s,"degraded":%s,"enabled":"%s","schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_node":"%s","active_name":"%s","node_list_ver":"%s","node_count":"%s","mode":"%s","reselect_required":"%s"}' \
+	# Authoritative node-table version derived from nodes.tsv itself (cached by file digest)
+	st_tbl="v1:empty"
+	if [ -s "$MR_NODES_TSV" ]; then
+		st_tbl=""
+		tbl_sha=$(mr_sha256 "$MR_NODES_TSV" 2>/dev/null || true)
+		if [ -n "$tbl_sha" ] && [ -f /tmp/.merlinray_table_ver ]; then
+			tbl_c_sha=""
+			tbl_c_ver=""
+			read -r tbl_c_sha tbl_c_ver </tmp/.merlinray_table_ver 2>/dev/null || true
+			[ "$tbl_c_sha" = "$tbl_sha" ] && st_tbl="$tbl_c_ver"
+		fi
+		if [ -z "$st_tbl" ]; then
+			st_tbl=$(/bin/sh /koolshare/scripts/mr_sub.sh table_ver 2>/dev/null | tr -d '\r\n ')
+		fi
+	fi
+	st_tbl="$(mr_jesc "$st_tbl")"
+	status_json=$(printf '{"running":%s,"degraded":%s,"enabled":"%s","schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_node":"%s","active_name":"%s","node_list_ver":"%s","node_count":"%s","table_ver":"%s","mode":"%s","reselect_required":"%s"}' \
 		"$both_up" "$degraded" "$st_en" "$schema_ok" "$cfg_synced" \
 		"$dns_front_ok" "$front_port" "$front_owner" "$dns_restore_fail" \
 		"$xray_pid" "$cdns_pid" "$(mr_jesc "$xray_ver")" "$cn_ok" "$intl_ok" \
-		"$st_act_id" "$st_act_nm" "$st_ver" "$st_cnt" "$st_mode" "$reselect_req")
+		"$st_act_id" "$st_act_nm" "$st_ver" "$st_cnt" "$st_tbl" "$st_mode" "$reselect_req")
 
 	mr_set mr_runtime_status "$status_json"
 	if [ -n "$2" ]; then

@@ -8,15 +8,15 @@ Router firmware SDKs split across 32-bit and 64-bit userspace (for example TUF-A
 
 ## Router SSH Diagnostic & Action Matrix
 
-| Archive Filename | Userspace ABI & Kernel | v1.0.12 Size (Exact Bytes) | Representative Models |
+| Archive Filename | Userspace ABI & Kernel | v1.0.13 Size (Exact Bytes) | Representative Models |
 | --- | --- | --- | --- |
-| merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.26 MiB (7,617,779 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98 |
-| merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.16 MiB (7,507,875 B) | TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U |
-| merlinray_mtk.tar.gz | aarch64 (64-bit) · Linux 5.4 | 7.26 MiB (7,617,771 B) | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 |
-| merlinray_ipq64.tar.gz | aarch64 (64-bit) · Linux 5.4 Wi-Fi 7 | 7.26 MiB (7,617,771 B) | TUF-BE6500 |
-| merlinray_ipq32.tar.gz | armv7l (32-bit) · Linux 5.4 Wi-Fi 7 | 7.16 MiB (7,507,875 B) | ZenWiFi BD4 |
-| merlinray_qca.tar.gz | armv7l (32-bit) · Linux 4.4 | 7.16 MiB (7,507,876 B) | RT-AX89X |
-| merlinray_arm.tar.gz | armv7l (32-bit) · Linux 2.6.36 (Go 1.23) | 6.14 MiB (6,435,478 B) | RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000 |
+| merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.27 MiB (7,620,414 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98 |
+| merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.16 MiB (7,510,499 B) | TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U |
+| merlinray_mtk.tar.gz | aarch64 (64-bit) · Linux 5.4 | 7.27 MiB (7,620,404 B) | TX-AX6000, TUF-AX4200Q, RT-AX57 Go, ZenWiFi BT8P, GS7 |
+| merlinray_ipq64.tar.gz | aarch64 (64-bit) · Linux 5.4 Wi-Fi 7 | 7.27 MiB (7,620,404 B) | TUF-BE6500 |
+| merlinray_ipq32.tar.gz | armv7l (32-bit) · Linux 5.4 Wi-Fi 7 | 7.16 MiB (7,510,503 B) | ZenWiFi BD4 |
+| merlinray_qca.tar.gz | armv7l (32-bit) · Linux 4.4 | 7.16 MiB (7,510,500 B) | RT-AX89X |
+| merlinray_arm.tar.gz | armv7l (32-bit) · Linux 2.6.36 (Go 1.23) | 6.14 MiB (6,438,140 B) | RT-AC68U, RT-AC88U, RT-AC5300, R6300V2, R7000 |
 
 ## Step 1: Three-Command Router SSH Hardware & Userspace Check
 
@@ -26,6 +26,6 @@ Alternatively, run curl -4fsSL https://merlinv2ray.com/sh | sh to let the instal
 
 ## Step 2: Avoiding the 32-Bit HND Userspace & RT-AC68U Kernel Traps
 
-Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.16 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.26 MiB).
+Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.16 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.27 MiB).
 
 Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.14 MiB, Go 1.23 Xray v25.1.30).

@@ -176,31 +176,42 @@ mr_with_tx_lock() {
 	}
 	while ! mkdir "$tx_lck" 2>/dev/null; do
 		tx_owner=$(sed -n '1p' "$tx_lck/pid" 2>/dev/null | tr -d '\r\n ')
+		tx_reclaim="0"
 		case "$tx_owner" in
 			''|*[!0-9]*|0)
 				if [ "$tx_use_flock" = "1" ] || [ "$tx_empty_grace" -ge 2 ]; then
-					rm -rf "$tx_lck" >/dev/null 2>&1 || true
-					tx_empty_grace=0
-					continue
+					tx_reclaim="1"
+				else
+					tx_empty_grace=$((tx_empty_grace + 1))
 				fi
-				tx_empty_grace=$((tx_empty_grace + 1))
 				;;
 			*)
 				tx_empty_grace=0
 				if [ "$tx_owner" = "$$" ] || ! kill -0 "$tx_owner" 2>/dev/null; then
-					rm -rf "$tx_lck" >/dev/null 2>&1 || true
-					continue
+					tx_reclaim="1"
 				fi
 				;;
 		esac
+		tx_reclaimed="0"
+		if [ "$tx_reclaim" = "1" ]; then
+			rm -rf "$tx_lck" >/dev/null 2>&1 || true
+			tx_empty_grace=0
+			[ -e "$tx_lck" ] || tx_reclaimed="1"
+		fi
+		# Every retry path (including failed stale-lock cleanup) shares one monotonic deadline
 		tx_wait=$((tx_wait + 1))
 		tx_now=$(mr_mono_sec)
-		if [ "$tx_wait" -ge 120 ] || [ $((tx_now - tx_t0)) -ge 30 ]; then
+		if [ $((tx_now - tx_t0)) -ge 30 ] || [ "$tx_wait" -ge 240 ]; then
 			rm -f "$tx_pid_tmp" >/dev/null 2>&1 || true
 			[ "$tx_use_flock" = "1" ] && { flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true; }
-			echo_date "等待配置事务互斥锁超时，请稍后重试。"
+			if [ "$tx_reclaim" = "1" ] && [ "$tx_reclaimed" != "1" ]; then
+				echo_date "清理残留配置事务锁目录持续失败且已超过 30 秒等待上限，已放弃本次操作，请检查 /tmp 存储状态后重试。"
+			else
+				echo_date "等待配置事务互斥锁超时，请稍后重试。"
+			fi
 			return 1
 		fi
+		[ "$tx_reclaimed" = "1" ] && continue
 		sleep 0.25 2>/dev/null || sleep 1
 	done
 	if ! mv -f "$tx_pid_tmp" "$tx_lck/pid" 2>/dev/null; then
@@ -566,6 +577,16 @@ mr_check_runtime_health() {
 	hdisk=$(mr_sha256 "$MR_XRAY_JSON" || true)
 	hload=$(mr_get mr_loaded_cfg_hash)
 	[ -n "$hdisk" ] && [ "$hdisk" = "$hload" ] || return 1
+	mr_runtime_ports_ok || return 1
+	return 0
+}
+
+# Both owned daemons alive and listening (independent of on-disk xray.json drift)
+mr_runtime_procs_alive() {
+	rpa_x=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+	rpa_c=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
+	[ -n "$rpa_x" ] && [ -n "$rpa_c" ] || return 1
+	[ -n "$(mr_get mr_loaded_cfg_hash)" ] || return 1
 	mr_runtime_ports_ok || return 1
 	return 0
 }
@@ -1278,7 +1299,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.12"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.13"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"

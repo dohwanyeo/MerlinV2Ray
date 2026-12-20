@@ -25,6 +25,10 @@ var mr_rendered_ver = "";
 var mr_rendered_uids = {};
 var mr_has_reliable_ver = true;
 var mr_node_sync_inflight = false;
+var mr_status_seq = 0;
+var mr_nodes_seq = 0;
+var mr_last_st = null;
+var mr_enable_dirty = false;
 
 function parse_nodes_and_ver() {
 	var nodes = [];
@@ -71,7 +75,7 @@ function update_notice_banner(st) {
 	}
 	var parsed = parse_nodes_and_ver();
 	var nodes = parsed.nodes;
-	var hasReliableVer = parsed.reliable;
+	var hasReliableVer = parsed.reliable && (mr_node_sync_inflight ? true : mr_has_reliable_ver);
 	var needReselect = db_mr["mr_reselect_required"] === "1";
 	var dnsRestoreFailed = db_mr["mr_dns_restore_failed"] === "1";
 	var isEnabled = (st && typeof st.running === "boolean")
@@ -156,6 +160,7 @@ function load_dbus() {
 		async: true,
 		cache: false,
 		success: function(data) {
+			mr_nodes_seq++;
 			db_mr = (data && data.result && data.result[0]) ? data.result[0] : {};
 			render_form();
 			refresh_status(false);
@@ -172,12 +177,20 @@ function render_form_inputs() {
 }
 
 function render_node_section(st) {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.12") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.13") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_last_sync").text(db_mr["mr_last_sync"] || "尚未同步");
 
 	var parsed = parse_nodes_and_ver();
 	var nodes = parsed.nodes;
-	mr_has_reliable_ver = mr_node_sync_inflight ? false : parsed.reliable;
+	var refSt = (st && typeof st === "object") ? st : mr_last_st;
+	var tableOk = true;
+	if (refSt && nodes.length) {
+		// Status is computed by the router from nodes.tsv and DBus; any disagreement with the cached list disables selection
+		if (typeof refSt.table_ver === "string" && refSt.table_ver !== "" && refSt.table_ver !== parsed.ver) tableOk = false;
+		if (typeof refSt.node_list_ver === "string" && refSt.node_list_ver !== "" && refSt.node_list_ver !== parsed.ver) tableOk = false;
+		if (typeof refSt.node_count === "string" && refSt.node_count !== "" && Number(refSt.node_count) !== nodes.length) tableOk = false;
+	}
+	mr_has_reliable_ver = mr_node_sync_inflight ? false : (parsed.reliable && tableOk);
 	mr_rendered_ver = mr_has_reliable_ver ? parsed.ver : "";
 	mr_rendered_uids = {};
 	if (nodes.length && mr_has_reliable_ver) {
@@ -193,7 +206,10 @@ function render_node_section(st) {
 		? (st.running || (db_mr["mr_enable"] === "1" && !!st.degraded))
 		: (db_mr["mr_enable"] === "1");
 	var rawActive = db_mr["mr_active_node"] ? String(db_mr["mr_active_node"]) : "";
-	var activeId = needReselect ? "" : rawActive;
+	var activeId = (needReselect || !mr_has_reliable_ver) ? "" : rawActive;
+	if (refSt && typeof refSt.active_node === "string" && refSt.active_node !== activeId) {
+		activeId = "";
+	}
 
 	if (!nodes.length) {
 		$("#mr_node_table_wrap").hide();
@@ -231,11 +247,13 @@ function render_node_section(st) {
 
 function render_form() {
 	mr_node_sync_inflight = false;
+	mr_enable_dirty = false;
 	render_form_inputs();
 	render_node_section(null);
 }
 
 function reload_readonly_nodes(st) {
+	var mySeq = ++mr_nodes_seq;
 	mr_node_sync_inflight = true;
 	render_node_section(st);
 	$.ajax({
@@ -245,6 +263,7 @@ function reload_readonly_nodes(st) {
 		async: true,
 		cache: false,
 		success: function(data) {
+			if (mySeq !== mr_nodes_seq) return;
 			var fresh = (data && data.result && data.result[0]) ? data.result[0] : null;
 			mr_node_sync_inflight = false;
 			if (fresh) {
@@ -270,17 +289,19 @@ function reload_readonly_nodes(st) {
 			} else {
 				db_mr["mr_node_list_ver"] = "";
 			}
-			render_node_section(st);
+			render_node_section(mr_last_st || st);
 		},
 		error: function() {
+			if (mySeq !== mr_nodes_seq) return;
 			mr_node_sync_inflight = false;
 			db_mr["mr_node_list_ver"] = "";
-			render_node_section(st);
+			render_node_section(mr_last_st || st);
 		}
 	});
 }
 
 function refresh_status(checkNet) {
+	var sSeq = ++mr_status_seq;
 	var id = parseInt(Math.random() * 100000000, 10);
 	var postData = {"id": id, "method": "mr_status.sh", "params": [checkNet ? "net" : "fast"], "fields": {}};
 	$.ajax({
@@ -289,9 +310,11 @@ function refresh_status(checkNet) {
 		data: JSON.stringify(postData),
 		dataType: "json",
 		success: function(res) {
+			if (sSeq !== mr_status_seq) return;
 			try {
 				var st = typeof res.result === "string" ? JSON.parse(res.result) : res.result;
 				if (st) {
+					mr_last_st = st;
 					var curParsed = parse_nodes_and_ver();
 					var curEffVer = curParsed.nodes.length === 0 ? "v1:empty" : String(db_mr["mr_node_list_ver"] || "");
 					var stReq = (st.reselect_required === "1") ? "1" : "0";
@@ -317,8 +340,17 @@ function refresh_status(checkNet) {
 					} else if (runStartDrift) {
 						db_mr["mr_enable"] = "1";
 					}
+					var enDrift = false;
+					if (st.enabled === "0" || st.enabled === "1") {
+						if (String(db_mr["mr_enable"] || "0") !== st.enabled) enDrift = true;
+						db_mr["mr_enable"] = st.enabled;
+					}
+					if (!mr_enable_dirty) {
+						// Keep an untouched switch aligned with the router so save never resubmits a stale "1"
+						$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
+					}
 
-					if (reqDrift || verDrift || actIdDrift || actNameDrift || runStopDrift || runStartDrift) {
+					if (reqDrift || verDrift || actIdDrift || actNameDrift || runStopDrift || runStartDrift || enDrift) {
 						reload_readonly_nodes(st);
 					} else {
 						render_node_section(st);
@@ -459,7 +491,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.12</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.13</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>
@@ -476,7 +508,7 @@ function rollback_ver() {
 				</div>
 				<div class="mr-row">
 					<span class="mr-label">启用透明代理</span>
-					<div class="mr-val"><input type="checkbox" id="mr_enable" /> <label for="mr_enable">开启全屋局域网透明代理</label></div>
+					<div class="mr-val"><input type="checkbox" id="mr_enable" onchange="mr_enable_dirty = true;" /> <label for="mr_enable">开启全屋局域网透明代理</label></div>
 				</div>
 				<div class="mr-row">
 					<span class="mr-label">分流模式</span>

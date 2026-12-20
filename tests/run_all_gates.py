@@ -110,6 +110,13 @@ def gate2_network_symmetry() -> None:
         fail("mr_config.sh missing ?life= TCP session lifetime parameter for ChinaDNS-NG")
     if "\n\t\t\t\t-o 2 \\" in cfg or " -o 2 " in cfg:
         fail("mr_config.sh hardcodes -o 2 timeout in chinadns-ng")
+    if "mr_with_tx_lock do_watchdog" not in cfg or "mr_with_tx_lock do_nat" not in cfg:
+        fail("mr_config.sh watchdog/nat must run inside the shared transaction lock (stop/watchdog overlap)")
+    sub = (ROOT / "plugin/merlinray/scripts/mr_sub.sh").read_text(encoding="utf-8")
+    if 'MR_TBL_COMMIT_STAGE="ver_stuck"' not in sub:
+        fail("mr_commit_node_table_dbus must refuse publishing a new list while the old version key cannot be cleared")
+    if "reconcile_live)" not in sub or "mr_live_reconcile || true" not in sub:
+        fail("mr_sub.sh must reconcile lagging disk/DBus records against the live connection on background paths")
     print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook symmetry & private binary/PID isolation verified.")
 
 
