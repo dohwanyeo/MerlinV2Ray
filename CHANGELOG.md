@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.12] - 2026-12-19
+
+- 梅林固件 BusyBox `flock` 参数全兼容非阻塞有界等待锁（`mr_base.sh`）：废除华硕梅林 BusyBox `1.25.1` 与 `1.36.1` `flock` 小程序（`getopt32(argv, "sxnu")`）不支持的 `-w` 选项，改为在独立进程探测文件上校验 `-n` 能力后，在统一互斥锁 `/tmp/merlinray_tx.flock` 与原子 `pid` 锁目录上基于 `/proc/uptime` 单调时钟实现 30 秒有界非阻塞轮询等待，同时在 `mr_rpc_run` 补齐无 `flock` 环境守卫，确保 BusyBox `1.25.1`、BusyBox `1.36.1`、`util-linux` 与无 `flock` 四类环境的全新安装、订阅同步、启动、运行中停用及并发竞争全部一致通过。
+- 运行中进程与 `mr_loaded_cfg_hash` 联合定权防回跳（`mr_sub.sh`）：`refresh_nodes_from_sources`、`ensure_node_identity_metadata` 与 `migrate_xray_schema` 在磁盘 `xray.json` 与 DBus 活动节点身份不一致时，联合核对存活 `xray` 守护进程 PID 与已加载配置摘要 `mr_loaded_cfg_hash`；当运行进程与已加载摘要证明当前真实连接为节点 B 而磁盘被恢复为旧节点 A 配置时，保持节点 B 进程 PID 与真实流量不中断并自动修复磁盘 `xray.json`，无法由运行态唯一确认冲突时拒绝自动改选或盲目启动。
+- 待重选意图跨重启双持久化与历史节点表禁首行默认回退（`mr_base.sh`、`mr_sub.sh`、`mr_status.sh`、`sh/install.sh`）：在清空失效活动节点前先落盘并读回校验 `/koolshare/merlinray/reselect_required` 与 DBus `mr_reselect_required=1`，即使单次 DBus 写失败仍可靠停用失效连接、恢复直连 DNS 并保留跨重启可识别的待重选状态；既有 `nodes.tsv` 历史节点表缺少活动身份时严禁默认选定首行节点，仅在校验通过用户显式提交的节点选择后才清除待重选标记。
+- 面板状态刷新与只读节点表联动同步及节点列表元数据整体提交（`Module_merlinray.asp`、`mr_status.sh`、`mr_sub.sh`）：`mr_status.sh` 输出当前列表版本、节点计数与活动标识；面板点击“检测连通性”或刷新状态检出版本、活动节点、运行态或待重选变化时，异步重读最新节点表前立即撤除旧行“当前使用”高亮并禁用过期操作按钮，重读完成后仅更新只读节点区而完整保留用户未保存的表单输入；`mr_commit_node_table_dbus` 对 `(mr_node_list, mr_node_count, mr_node_list_ver)` 执行先置空版本再逐项校验的原子提交，任一项写入失败即保持版本失效并禁用旧行切换。
+- `ChinaDNS-NG` 本地 `7914` TCP 隧道会话复用生命周期收紧（`mr_config.sh`、`tests/qemu_elf_gate.sh`）：将可信上游参数更新为 `-t tcp://127.0.0.1#7914?life=3`（支持可选 `mr_cdns_tcp_life` 覆写），在保留 3 秒内并发突发查询复用热连接的同时，于远端 TCP DNS 空闲 4 秒断连前主动退役空闲会话，消除 4.06 秒窗口内写入半关闭代理流引发的 3 秒等待延迟，确保快上游单次 UDP 查询在 2.5 秒截止内稳定返回且不影响在途慢应答。
+
 ## [1.0.11] - 2026-12-19
 
 - 升级路径完整节点表摘要补齐与严格 `v1:`/`u1:` 选点门禁（`plugin/merlinray/install.sh`、`mr_sub.sh`、`Module_merlinray.asp`）：升级安装与 `migrate_xray_schema`（含既有 `xray.json` 已符合 `7914` 结构及未启用状态）均从真实 `nodes.tsv` 立即生成完整连接参数列表版本 `mr_node_list_ver`（`v1:`）与行级标识 `uid`（`u1:`），并回填活动节点指纹；彻底移除面板 `s1:`/`m1:` 纯显示字段降级分支，缺少可靠版本标识时面板禁用行切换并提示先同步订阅，后端严格拒绝仅含显示字段的切换请求，防止同名同端口节点更换地址或密钥后被旧页面误选。

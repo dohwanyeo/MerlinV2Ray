@@ -3,6 +3,17 @@
 
 . /koolshare/scripts/mr_base.sh
 
+mr_jesc() {
+	printf '%s' "$1" | awk '{
+		gsub(/\\/, "\\\\")
+		gsub(/"/, "\\\"")
+		gsub(/\r/, "")
+		gsub(/\n/, " ")
+		gsub(/\t/, " ")
+		printf "%s", $0
+	}'
+}
+
 probe_status() {
 	xray_pid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
 	cdns_pid=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
@@ -72,15 +83,29 @@ probe_status() {
 		[ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && intl_ok="running"
 	fi
 
-	reselect_req="$(mr_get mr_reselect_required)"
-	[ "$reselect_req" = "1" ] || reselect_req="0"
+	if mr_is_reselect_required; then
+		reselect_req="1"
+	else
+		reselect_req="0"
+	fi
 	dns_restore_fail="$(mr_get mr_dns_restore_failed)"
 	[ "$dns_restore_fail" = "1" ] || dns_restore_fail="0"
-	status_json=$(printf '{"running":%s,"degraded":%s,"schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_name":"%s","mode":"%s","reselect_required":"%s"}' \
-		"$both_up" "$degraded" "$schema_ok" "$cfg_synced" \
+	[ "$enabled_flag" = "1" ] && st_en="1" || st_en="0"
+	if [ "$reselect_req" = "1" ]; then
+		st_act_id=""
+		st_act_nm=""
+	else
+		st_act_id="$(mr_jesc "$(mr_get mr_active_node)")"
+		st_act_nm="$(mr_jesc "$(mr_get mr_active_name)")"
+	fi
+	st_ver="$(mr_jesc "$(mr_get mr_node_list_ver)")"
+	st_cnt="$(mr_jesc "$(mr_get mr_node_count)")"
+	st_mode="$(mr_jesc "$(mr_get mr_mode)")"
+	status_json=$(printf '{"running":%s,"degraded":%s,"enabled":"%s","schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_node":"%s","active_name":"%s","node_list_ver":"%s","node_count":"%s","mode":"%s","reselect_required":"%s"}' \
+		"$both_up" "$degraded" "$st_en" "$schema_ok" "$cfg_synced" \
 		"$dns_front_ok" "$front_port" "$front_owner" "$dns_restore_fail" \
-		"$xray_pid" "$cdns_pid" "$xray_ver" "$cn_ok" "$intl_ok" \
-		"$(mr_get mr_active_name)" "$(mr_get mr_mode)" "$reselect_req")
+		"$xray_pid" "$cdns_pid" "$(mr_jesc "$xray_ver")" "$cn_ok" "$intl_ok" \
+		"$st_act_id" "$st_act_nm" "$st_ver" "$st_cnt" "$st_mode" "$reselect_req")
 
 	mr_set mr_runtime_status "$status_json"
 	if [ -n "$2" ]; then

@@ -785,7 +785,11 @@ run_doctor() {
 	fi
 
 	ACTIVE_NODE_MATCH="1"
+	DOC_REQ_FLAG=$(dbus get mr_reselect_required 2>/dev/null | tr -d '\r\n ')
 	if [ -s /koolshare/merlinray/xray.json ]; then
+		if [ "$DOC_REQ_FLAG" = "1" ] || [ -f /koolshare/merlinray/reselect_required ]; then
+			ACTIVE_NODE_MATCH="0"
+		fi
 		DOC_CFG_OB=$(sed -n 's/^[ \t]*\({"tag":"proxy".*}\)[ \t,]*$/\1/p' /koolshare/merlinray/xray.json 2>/dev/null | sed -n '1p')
 		DOC_NORM_CFG=$(printf '%s' "$DOC_CFG_OB" | awk '{gsub(/,"useSystemCA":(true|false)/, ""); gsub(/"useSystemCA":(true|false),/, ""); printf "%s", $0}')
 		DOC_ACT_ID=$(dbus get mr_active_node 2>/dev/null | tr -d '\r\n ')

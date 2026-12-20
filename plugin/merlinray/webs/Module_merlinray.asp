@@ -24,6 +24,7 @@ var logTimer = null;
 var mr_rendered_ver = "";
 var mr_rendered_uids = {};
 var mr_has_reliable_ver = true;
+var mr_node_sync_inflight = false;
 
 function parse_nodes_and_ver() {
 	var nodes = [];
@@ -34,9 +35,17 @@ function parse_nodes_and_ver() {
 	}
 	if (!Array.isArray(nodes)) nodes = [];
 	var verStr = String(db_mr["mr_node_list_ver"] || "");
+	var cntRaw = db_mr["mr_node_count"];
 	var reliable = true;
+	if (cntRaw !== undefined && cntRaw !== null && String(cntRaw) !== "") {
+		if (Number(cntRaw) !== nodes.length) {
+			reliable = false;
+		}
+	}
 	if (nodes.length > 0) {
-		reliable = /^v1:[0-9a-f]{16}$/.test(verStr);
+		if (!/^v1:[0-9a-f]{16}$/.test(verStr)) {
+			reliable = false;
+		}
 		if (reliable) {
 			for (var vi = 0; vi < nodes.length; vi++) {
 				if (!nodes[vi] || !/^u1:[0-9a-f]{16}$/.test(String(nodes[vi].uid || ""))) {
@@ -154,19 +163,22 @@ function load_dbus() {
 	});
 }
 
-function render_form() {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.11") + " (" + (db_mr["mr_arch"] || "router") + ")");
+function render_form_inputs() {
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
 	$("#mr_sub_url").val(db_mr["mr_sub_url"] || "");
 	$("#mr_manual_uris").val(db_mr["mr_manual_uris"] ? b64dec(db_mr["mr_manual_uris"]) : "");
+}
+
+function render_node_section(st) {
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.12") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_last_sync").text(db_mr["mr_last_sync"] || "尚未同步");
 
 	var parsed = parse_nodes_and_ver();
 	var nodes = parsed.nodes;
-	mr_has_reliable_ver = parsed.reliable;
-	mr_rendered_ver = parsed.ver;
+	mr_has_reliable_ver = mr_node_sync_inflight ? false : parsed.reliable;
+	mr_rendered_ver = mr_has_reliable_ver ? parsed.ver : "";
 	mr_rendered_uids = {};
 	if (nodes.length && mr_has_reliable_ver) {
 		for (var ui = 0; ui < nodes.length; ui++) {
@@ -174,12 +186,14 @@ function render_form() {
 		}
 	}
 
+	update_notice_banner(st || null);
+
 	var needReselect = db_mr["mr_reselect_required"] === "1";
-	var isEnabled = db_mr["mr_enable"] === "1";
+	var isEnabled = (st && typeof st.running === "boolean")
+		? (st.running || (db_mr["mr_enable"] === "1" && !!st.degraded))
+		: (db_mr["mr_enable"] === "1");
 	var rawActive = db_mr["mr_active_node"] ? String(db_mr["mr_active_node"]) : "";
 	var activeId = needReselect ? "" : rawActive;
-
-	update_notice_banner(null);
 
 	if (!nodes.length) {
 		$("#mr_node_table_wrap").hide();
@@ -189,9 +203,11 @@ function render_form() {
 		var html = "";
 		for (var i = 0; i < nodes.length; i++) {
 			var n = nodes[i];
-			var sel = (activeId !== "" && String(n.id) === activeId);
+			var sel = (!mr_node_sync_inflight && activeId !== "" && String(n.id) === activeId);
 			var actionHtml = "";
-			if (sel) {
+			if (mr_node_sync_inflight) {
+				actionHtml = '<button type="button" class="mr-btn-sm" disabled="disabled" title="正在同步最新节点列表">刷新中</button>';
+			} else if (sel) {
 				actionHtml = isEnabled
 					? '<span class="mr-tag-on">当前使用</span>'
 					: '<span class="mr-tag-sel">已选定（未启用）</span>';
@@ -213,6 +229,57 @@ function render_form() {
 	}
 }
 
+function render_form() {
+	mr_node_sync_inflight = false;
+	render_form_inputs();
+	render_node_section(null);
+}
+
+function reload_readonly_nodes(st) {
+	mr_node_sync_inflight = true;
+	render_node_section(st);
+	$.ajax({
+		type: "GET",
+		url: "/_api/mr_",
+		dataType: "json",
+		async: true,
+		cache: false,
+		success: function(data) {
+			var fresh = (data && data.result && data.result[0]) ? data.result[0] : null;
+			mr_node_sync_inflight = false;
+			if (fresh) {
+				var roKeys = [
+					"mr_node_list", "mr_node_list_ver", "mr_node_count",
+					"mr_active_node", "mr_active_name", "mr_active_host",
+					"mr_reselect_required", "mr_last_sync", "mr_version",
+					"mr_arch", "mr_enable"
+				];
+				for (var ki = 0; ki < roKeys.length; ki++) {
+					var rk = roKeys[ki];
+					if (Object.prototype.hasOwnProperty.call(fresh, rk)) {
+						db_mr[rk] = fresh[rk];
+					} else {
+						delete db_mr[rk];
+					}
+				}
+				if (!(st && (st.DNS_FRONT_OK === "1" || st.dns_restore_failed === "0"))) {
+					if (Object.prototype.hasOwnProperty.call(fresh, "mr_dns_restore_failed")) {
+						db_mr["mr_dns_restore_failed"] = fresh["mr_dns_restore_failed"];
+					}
+				}
+			} else {
+				db_mr["mr_node_list_ver"] = "";
+			}
+			render_node_section(st);
+		},
+		error: function() {
+			mr_node_sync_inflight = false;
+			db_mr["mr_node_list_ver"] = "";
+			render_node_section(st);
+		}
+	});
+}
+
 function refresh_status(checkNet) {
 	var id = parseInt(Math.random() * 100000000, 10);
 	var postData = {"id": id, "method": "mr_status.sh", "params": [checkNet ? "net" : "fast"], "fields": {}};
@@ -225,7 +292,37 @@ function refresh_status(checkNet) {
 			try {
 				var st = typeof res.result === "string" ? JSON.parse(res.result) : res.result;
 				if (st) {
-					update_notice_banner(st);
+					var curParsed = parse_nodes_and_ver();
+					var curEffVer = curParsed.nodes.length === 0 ? "v1:empty" : String(db_mr["mr_node_list_ver"] || "");
+					var stReq = (st.reselect_required === "1") ? "1" : "0";
+					var curReq = (db_mr["mr_reselect_required"] === "1") ? "1" : "0";
+					var reqDrift = stReq !== curReq;
+					var verDrift = false;
+					if (typeof st.node_list_ver === "string") {
+						var stEffVer = (st.node_list_ver === "" && curParsed.nodes.length === 0) ? "v1:empty" : st.node_list_ver;
+						verDrift = stEffVer !== curEffVer;
+					}
+					var actIdDrift = (typeof st.active_node === "string") && (st.active_node !== String(db_mr["mr_active_node"] || ""));
+					var actNameDrift = (typeof st.active_name === "string") && (st.active_name !== String(db_mr["mr_active_name"] || ""));
+					var runStopDrift = (!st.running && !st.degraded && db_mr["mr_enable"] === "1");
+					var runStartDrift = (!!st.running && db_mr["mr_enable"] !== "1");
+
+					if (stReq === "1") {
+						db_mr["mr_reselect_required"] = "1";
+						db_mr["mr_active_node"] = "";
+						db_mr["mr_active_name"] = "";
+					}
+					if (runStopDrift) {
+						db_mr["mr_enable"] = "0";
+					} else if (runStartDrift) {
+						db_mr["mr_enable"] = "1";
+					}
+
+					if (reqDrift || verDrift || actIdDrift || actNameDrift || runStopDrift || runStartDrift) {
+						reload_readonly_nodes(st);
+					} else {
+						render_node_section(st);
+					}
 				}
 				if (st && st.running && !st.degraded) {
 					$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中 · Xray ' + esc(st.xray_version || "") + ' (PID ' + esc(st.xray_pid) + ' / DNS PID ' + esc(st.cdns_pid) + ' / 前端 DNS ' + (st.DNS_FRONT_OK === "1" ? "正常" : esc(st.DNS_FRONT_OK || "已就绪")) + ')');
@@ -362,7 +459,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.11</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.12</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>

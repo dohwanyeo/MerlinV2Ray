@@ -8,15 +8,15 @@
 
 ## 现场 SSH 终端核验与处置速查表
 
-| 离线包文件 | 适用架构与内核 | v1.0.11 精确体积 (字节) | 典型代表路由器 |
+| 离线包文件 | 适用架构与内核 | v1.0.12 精确体积 (字节) | 典型代表路由器 |
 | --- | --- | --- | --- |
-| merlinray_hnd_v8.tar.gz | aarch64 (64 位) · Linux 4.1 / 4.19 | 7.26 MiB (7,614,899 B) | RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98 |
-| merlinray_hnd.tar.gz | armv7l (32 位) · Linux 4.1 / 4.19 | 7.16 MiB (7,504,966 B) | TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U |
-| merlinray_mtk.tar.gz | aarch64 (64 位) · Linux 5.4 | 7.26 MiB (7,614,892 B) | TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 |
-| merlinray_ipq64.tar.gz | aarch64 (64 位) · Linux 5.4 Wi-Fi 7 | 7.26 MiB (7,614,892 B) | TUF-BE6500 |
-| merlinray_ipq32.tar.gz | armv7l (32 位) · Linux 5.4 Wi-Fi 7 | 7.16 MiB (7,504,969 B) | ZenWiFi BD4 |
-| merlinray_qca.tar.gz | armv7l (32 位) · Linux 4.4 | 7.16 MiB (7,504,967 B) | RT-AX89X |
-| merlinray_arm.tar.gz | armv7l (32 位) · Linux 2.6.36 (Go 1.23) | 6.13 MiB (6,432,556 B) | RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000 |
+| merlinray_hnd_v8.tar.gz | aarch64 (64 位) · Linux 4.1 / 4.19 | 7.26 MiB (7,617,779 B) | RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98 |
+| merlinray_hnd.tar.gz | armv7l (32 位) · Linux 4.1 / 4.19 | 7.16 MiB (7,507,875 B) | TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U |
+| merlinray_mtk.tar.gz | aarch64 (64 位) · Linux 5.4 | 7.26 MiB (7,617,771 B) | TX-AX6000、TUF-AX4200Q、RT-AX57 Go、ZenWiFi BT8P、GS7 |
+| merlinray_ipq64.tar.gz | aarch64 (64 位) · Linux 5.4 Wi-Fi 7 | 7.26 MiB (7,617,771 B) | TUF-BE6500 |
+| merlinray_ipq32.tar.gz | armv7l (32 位) · Linux 5.4 Wi-Fi 7 | 7.16 MiB (7,507,875 B) | ZenWiFi BD4 |
+| merlinray_qca.tar.gz | armv7l (32 位) · Linux 4.4 | 7.16 MiB (7,507,876 B) | RT-AX89X |
+| merlinray_arm.tar.gz | armv7l (32 位) · Linux 2.6.36 (Go 1.23) | 6.14 MiB (6,435,478 B) | RT-AC68U、RT-AC88U、RT-AC5300、R6300V2、R7000 |
 
 ## 第一步：在路由器 SSH 用一条命令看清真实用户态位宽
 
@@ -28,4 +28,4 @@
 
 1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.16 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.26 MiB）。
 
-2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.12 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。
+2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.14 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。

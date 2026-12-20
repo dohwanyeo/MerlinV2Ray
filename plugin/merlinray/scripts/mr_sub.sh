@@ -513,6 +513,26 @@ PY
 	return 1
 }
 
+mr_commit_node_table_dbus() {
+	cnt_list="$1"
+	cnt_count="$2"
+	cnt_ver="$3"
+	mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+	if ! mr_set_checked mr_node_list "$cnt_list"; then
+		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+		return 1
+	fi
+	if ! mr_set_checked mr_node_count "$cnt_count"; then
+		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+		return 1
+	fi
+	if ! mr_set_checked mr_node_list_ver "$cnt_ver"; then
+		mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+		return 1
+	fi
+	return 0
+}
+
 mr_commit_active_node_dbus() {
 	can_tsv="$1"
 	can_id="$2"
@@ -521,7 +541,7 @@ mr_commit_active_node_dbus() {
 	can_fp="$5"
 	can_rot_fp="$6"
 	can_other_fps=$(mr_calc_other_fps "$can_tsv" "$can_id")
-	mr_del_checked mr_reselect_required || return 1
+	mr_clear_reselect_required || return 1
 	mr_set_checked mr_active_node "$can_id" || return 1
 	mr_set_checked mr_active_host "$can_host" || return 1
 	mr_set_checked mr_active_name "$can_name" || return 1
@@ -539,6 +559,82 @@ mr_commit_active_node_dbus() {
 		mr_set_checked mr_prior_other_fps "$can_other_fps" || return 1
 	fi
 	return 0
+}
+
+mr_probe_tsv_row_cfg_sha() {
+	(
+		ptr_tsv="$1"
+		ptr_id="$2"
+		[ -s "$ptr_tsv" ] && [ -n "$ptr_id" ] || exit 1
+		ptr_tmp="/tmp/.mr_probe_cfg.$$.${ptr_id}.json"
+		if build_xray_config_from_tsv "$ptr_tsv" "$ptr_id" "$ptr_tmp" "0" >/dev/null 2>&1; then
+			ptr_sha=$(mr_sha256 "$ptr_tmp" 2>/dev/null || true)
+			rm -f "$ptr_tmp" >/dev/null 2>&1 || true
+			[ -n "$ptr_sha" ] && { printf '%s\n' "$ptr_sha"; exit 0; }
+		fi
+		rm -f "$ptr_tmp" >/dev/null 2>&1 || true
+		exit 1
+	)
+}
+
+mr_find_tsv_row_by_loaded_sha() {
+	(
+		ftl_tsv="$1"
+		ftl_sha="$2"
+		[ -s "$ftl_tsv" ] && [ -n "$ftl_sha" ] || exit 1
+		ftl_cnt=0
+		ftl_hit=""
+		while IFS='	' read -r ftl_id _ftl_rest; do
+			[ -n "$ftl_id" ] || continue
+			ftl_cand=$(mr_probe_tsv_row_cfg_sha "$ftl_tsv" "$ftl_id" || true)
+			if [ -n "$ftl_cand" ] && [ "$ftl_cand" = "$ftl_sha" ]; then
+				ftl_cnt=$((ftl_cnt + 1))
+				ftl_hit="$ftl_id"
+			fi
+		done <"$ftl_tsv"
+		if [ "$ftl_cnt" -eq 1 ] && [ -n "$ftl_hit" ]; then
+			printf '%s\n' "$ftl_hit"
+			exit 0
+		fi
+		exit 1
+	)
+}
+
+mr_enter_reselect_state() {
+	ers_tsv_src="$1"
+	ers_json="$2"
+	ers_cnt="$3"
+	ers_ver="$4"
+	mr_mark_reselect_required || true
+	ers_tbl_ok="1"
+	if [ -n "$ers_tsv_src" ] && [ -s "$ers_tsv_src" ]; then
+		if commit_staged_file "$ers_tsv_src" "$MR_NODES_TSV"; then
+			if ! mr_commit_node_table_dbus "$ers_json" "$ers_cnt" "$ers_ver"; then
+				ers_tbl_ok="0"
+			fi
+		else
+			mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
+			ers_tbl_ok="0"
+		fi
+	else
+		rm -f "$MR_NODES_TSV" >/dev/null 2>&1 || true
+		if ! mr_commit_node_table_dbus "[]" "0" "v1:empty"; then
+			ers_tbl_ok="0"
+		fi
+	fi
+	rm -f "$MR_XRAY_JSON" >/dev/null 2>&1 || true
+	mr_del mr_active_node
+	mr_del mr_active_host
+	mr_del mr_active_name
+	mr_del mr_active_fp
+	mr_del mr_active_rot_fp
+	mr_del mr_prior_other_fps
+	mr_del mr_applied_hash
+	mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
+	mr_stop_proxy_for_reselect
+	if [ "$ers_tbl_ok" != "1" ]; then
+		echo_date "写入节点列表摘要至 DBus 未完成，已置空节点列表版本标识以禁用旧列表操作，请重新同步订阅刷新列表！"
+	fi
 }
 
 mr_mask_outbound_addr() {
@@ -818,14 +914,15 @@ commit_staged_file() {
 
 build_xray_config() {
 	target_id="$1"
-	if [ -z "$target_id" ] && [ "$(mr_get mr_reselect_required)" = "1" ]; then
+	if mr_is_reselect_required; then
 		echo_date "原选定节点在订阅更新后已失效或存在歧义，请先手动重新选择有效节点！"
 		return 1
 	fi
-	fb_mode="1"
-	if [ -n "$target_id" ] || [ -n "$(mr_get mr_active_node)" ]; then
-		fb_mode="0"
+	if [ -z "$target_id" ] && [ -z "$(mr_get mr_active_node)" ]; then
+		echo_date "当前未指定已确认的活动节点，拒绝默认选用首行节点，请先手动选择合规节点！"
+		return 1
 	fi
+	fb_mode="0"
 	mkdir -p "$MR_DIR" || return 1
 	cand_cfg="$MR_DIR/.xray.build.$$.json"
 	build_xray_config_from_tsv "$MR_NODES_TSV" "$target_id" "$cand_cfg" "$fb_mode" || return 1
@@ -837,7 +934,7 @@ build_xray_config() {
 	bxc_p_fp=$(mr_get mr_active_fp)
 	bxc_p_rfp=$(mr_get mr_active_rot_fp)
 	bxc_p_ofps=$(mr_get mr_prior_other_fps)
-	bxc_p_req=$(mr_get mr_reselect_required)
+	if mr_is_reselect_required; then bxc_p_req="1"; else bxc_p_req=""; fi
 	if [ -f "$MR_XRAY_JSON" ]; then
 		cp -f "$MR_XRAY_JSON" "$bxc_prev_cfg" || { rm -f "$cand_cfg" "$bxc_prev_cfg"; return 1; }
 		bxc_had_prev="1"
@@ -855,7 +952,7 @@ build_xray_config() {
 		mr_restore_kv mr_active_fp "$bxc_p_fp"
 		mr_restore_kv mr_active_rot_fp "$bxc_p_rfp"
 		mr_restore_kv mr_prior_other_fps "$bxc_p_ofps"
-		mr_restore_kv mr_reselect_required "$bxc_p_req"
+		if [ "$bxc_p_req" = "1" ]; then mr_mark_reselect_required || true; else mr_restore_kv mr_reselect_required ""; fi
 		rm -f "$bxc_prev_cfg"
 		echo_date "写入当前节点 DBus 状态失败，已回滚配置文件并保持原状态。"
 		return 1
@@ -899,15 +996,13 @@ scrub_legacy_insecure_nodes_tsv() {
 	commit_staged_file "$clean_tsv" "$MR_NODES_TSV" || { rm -f "$clean_tsv" "$prev_scrub_tsv"; return 1; }
 	new_cnt=$(wc -l <"$MR_NODES_TSV" | tr -d ' \t\r\n')
 	mr_build_node_summary_and_ver "$MR_NODES_TSV"
-	mr_set mr_node_count "$new_cnt"
-	mr_set mr_node_list "$NODE_SUMMARY_JSON"
-	mr_set mr_node_list_ver "$NODE_LIST_VER"
+	mr_commit_node_table_dbus "$NODE_SUMMARY_JSON" "$new_cnt" "$NODE_LIST_VER" || return 1
 	echo_date "已从旧版节点表中剔除要求跳过 TLS 证书校验的不安全节点，保留 ${new_cnt} 个合规节点。"
 	if [ -n "$old_sel_id" ] || [ -n "$old_sel_fp" ]; then
 		if [ -n "$old_sel_ob" ] && mr_has_insecure_tls_setting "$old_sel_ob"; then
 			rm -f "$prev_scrub_tsv"
+			mr_mark_reselect_required || true
 			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
-			mr_set mr_reselect_required "1"
 			rm -f "$MR_XRAY_JSON"
 			echo_date "原选定旧版节点要求跳过 TLS 证书校验已被剔除，请手动重新选择合规节点！"
 			return 1
@@ -927,8 +1022,8 @@ scrub_legacy_insecure_nodes_tsv() {
 				[ -n "$sc_other_fps" ] && mr_set mr_prior_other_fps "$sc_other_fps"
 				;;
 			*)
+				mr_mark_reselect_required || true
 				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
-				mr_set mr_reselect_required "1"
 				rm -f "$MR_XRAY_JSON"
 				echo_date "原选定节点在清理不安全节点后无法唯一匹配，请手动重新选择节点！"
 				return 1
@@ -941,27 +1036,83 @@ scrub_legacy_insecure_nodes_tsv() {
 }
 
 ensure_node_identity_metadata() {
+	enm_prev_ver=$(mr_get mr_node_list_ver)
+	enm_had_v1="0"
+	case "$enm_prev_ver" in
+		v1:[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) enm_had_v1="1" ;;
+	esac
 	scrub_legacy_insecure_nodes_tsv || return 1
 	if [ -s "$MR_NODES_TSV" ]; then
 		enm_cnt=$(wc -l <"$MR_NODES_TSV" | tr -d ' \t\r\n')
 		mr_build_node_summary_and_ver "$MR_NODES_TSV"
-		mr_set_checked mr_node_count "$enm_cnt" || return 1
-		mr_set_checked mr_node_list "$NODE_SUMMARY_JSON" || return 1
-		mr_set_checked mr_node_list_ver "$NODE_LIST_VER" || return 1
-		if [ "$(mr_get mr_reselect_required)" != "1" ]; then
+		mr_commit_node_table_dbus "$NODE_SUMMARY_JSON" "$enm_cnt" "$NODE_LIST_VER" || return 1
+		if ! mr_is_reselect_required; then
 			enm_act=$(mr_get mr_active_node)
+			enm_fp_cur=$(mr_get mr_active_fp)
+			enm_live_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+			enm_loaded_sha=$(mr_get mr_loaded_cfg_hash)
+			enm_disk_sha=""
 			enm_cfg_ob=""
 			enm_cfg_fp=""
 			if [ -s "$MR_XRAY_JSON" ] && mr_verify_xray_schema "$MR_XRAY_JSON"; then
+				enm_disk_sha=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null || true)
 				enm_cfg_ob=$(mr_extract_cfg_proxy_outbound "$MR_XRAY_JSON" || true)
 				[ -n "$enm_cfg_ob" ] && enm_cfg_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$enm_cfg_ob")" || true)
 			fi
+			enm_row_line=""
+			enm_row_fp=""
+			if [ -n "$enm_act" ]; then
+				enm_row_line=$(awk -F '\t' -v id="$enm_act" '$1 == id {print; exit}' "$MR_NODES_TSV" 2>/dev/null || true)
+				if [ -n "$enm_row_line" ]; then
+					enm_r_ob=$(printf '%s\n' "$enm_row_line" | awk -F '\t' '{print $6}')
+					[ -n "$enm_r_ob" ] && enm_row_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$enm_r_ob")" || true)
+				fi
+			fi
+			enm_use_source=""
+			if [ -n "$enm_cfg_fp" ]; then
+				enm_conflict="0"
+				if [ -n "$enm_fp_cur" ] && [ "$enm_fp_cur" != "$enm_cfg_fp" ]; then
+					enm_conflict="1"
+				elif [ -n "$enm_row_fp" ] && [ "$enm_row_fp" != "$enm_cfg_fp" ]; then
+					enm_conflict="1"
+				elif [ -z "$enm_act" ] && [ -z "$enm_fp_cur" ] && [ "$enm_had_v1" = "1" ]; then
+					enm_conflict="1"
+				fi
+				if [ "$enm_conflict" = "0" ]; then
+					enm_use_source="disk"
+				elif [ -n "$enm_live_xpid" ] && [ -n "$enm_loaded_sha" ] && [ -n "$enm_disk_sha" ] && [ "$enm_disk_sha" = "$enm_loaded_sha" ]; then
+					enm_use_source="disk"
+				elif [ -n "$enm_live_xpid" ] && [ -n "$enm_loaded_sha" ]; then
+					enm_live_id=""
+					if [ -n "$enm_act" ]; then
+						enm_act_sha=$(mr_probe_tsv_row_cfg_sha "$MR_NODES_TSV" "$enm_act" || true)
+						[ -n "$enm_act_sha" ] && [ "$enm_act_sha" = "$enm_loaded_sha" ] && enm_live_id="$enm_act"
+					fi
+					[ -z "$enm_live_id" ] && enm_live_id=$(mr_find_tsv_row_by_loaded_sha "$MR_NODES_TSV" "$enm_loaded_sha" || true)
+					if [ -n "$enm_live_id" ]; then
+						enm_act="$enm_live_id"
+						enm_row_line=$(awk -F '\t' -v id="$enm_act" '$1 == id {print; exit}' "$MR_NODES_TSV" 2>/dev/null || true)
+						enm_use_source="row"
+					else
+						echo_date "检测到磁盘 xray.json 与 DBus 活动节点身份冲突且无法由运行进程加载摘要唯一确认，已拒绝自动覆盖节点选择！"
+						return 1
+					fi
+				else
+					echo_date "检测到磁盘 xray.json 与 DBus 活动节点身份不一致，已拒绝未确认覆盖，请先手动选择目标节点！"
+					return 1
+				fi
+			elif [ -n "$enm_row_line" ]; then
+				if [ -z "$enm_fp_cur" ] || [ "$enm_fp_cur" = "$enm_row_fp" ]; then
+					enm_use_source="row"
+				fi
+			fi
+
 			enm_match_id=""
 			enm_match_pr=""
 			enm_match_nm=""
 			enm_match_ho=""
 			enm_match_ob=""
-			if [ -n "$enm_cfg_fp" ]; then
+			if [ "$enm_use_source" = "disk" ] && [ -n "$enm_cfg_fp" ]; then
 				enm_mcnt=0
 				while IFS='	' read -r e_id e_pr e_nm e_ho _e_po e_ob; do
 					[ -n "$e_id" ] || continue
@@ -977,15 +1128,12 @@ ensure_node_identity_metadata() {
 					fi
 				done <"$MR_NODES_TSV"
 				[ "$enm_mcnt" -eq 1 ] || enm_match_id=""
-			elif [ -n "$enm_act" ]; then
-				enm_line=$(awk -F '\t' -v id="$enm_act" '$1 == id {print; exit}' "$MR_NODES_TSV" 2>/dev/null || true)
-				if [ -n "$enm_line" ]; then
-					enm_match_id="$enm_act"
-					enm_match_pr=$(printf '%s\n' "$enm_line" | awk -F '\t' '{print $2}')
-					enm_match_nm=$(printf '%s\n' "$enm_line" | awk -F '\t' '{print $3}')
-					enm_match_ho=$(printf '%s\n' "$enm_line" | awk -F '\t' '{print $4}')
-					enm_match_ob=$(printf '%s\n' "$enm_line" | awk -F '\t' '{print $6}')
-				fi
+			elif [ "$enm_use_source" = "row" ] && [ -n "$enm_row_line" ]; then
+				enm_match_id="$enm_act"
+				enm_match_pr=$(printf '%s\n' "$enm_row_line" | awk -F '\t' '{print $2}')
+				enm_match_nm=$(printf '%s\n' "$enm_row_line" | awk -F '\t' '{print $3}')
+				enm_match_ho=$(printf '%s\n' "$enm_row_line" | awk -F '\t' '{print $4}')
+				enm_match_ob=$(printf '%s\n' "$enm_row_line" | awk -F '\t' '{print $6}')
 			fi
 			if [ -n "$enm_match_id" ] && [ -n "$enm_match_ob" ]; then
 				enm_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$enm_match_ob")" || true)
@@ -998,24 +1146,39 @@ ensure_node_identity_metadata() {
 	enm_cur_list=$(mr_get mr_node_list)
 	case "$enm_cur_list" in
 		''|'[]')
-			mr_set_checked mr_node_list "[]" || return 1
-			mr_set_checked mr_node_count "0" || return 1
-			mr_set_checked mr_node_list_ver "v1:empty" || return 1
+			mr_commit_node_table_dbus "[]" "0" "v1:empty" || return 1
 			;;
 		*)
-			mr_del_checked mr_node_list_ver || true
+			mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
 			;;
 	esac
 	return 0
 }
 
 migrate_xray_schema() {
+	if mr_is_reselect_required; then
+		echo_date "原选定节点在订阅更新后已失效或存在歧义，请先手动重新选择有效节点后再启动！"
+		return 1
+	fi
 	ensure_node_identity_metadata || return 1
 	if [ ! -s "$MR_XRAY_JSON" ]; then
 		build_xray_config ""
 		return $?
 	fi
 	if mr_verify_xray_schema "$MR_XRAY_JSON"; then
+		if [ -s "$MR_NODES_TSV" ]; then
+			mxs_act_fp=$(mr_get mr_active_fp)
+			mxs_cfg_ob=$(mr_extract_cfg_proxy_outbound "$MR_XRAY_JSON" || true)
+			mxs_cfg_fp=""
+			[ -n "$mxs_cfg_ob" ] && mxs_cfg_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$mxs_cfg_ob")" || true)
+			if [ -z "$mxs_act_fp" ] && [ -z "$(mr_get mr_active_node)" ]; then
+				echo_date "当前节点表缺少已确认的活动节点选择，请先手动选择合规节点后再启动！"
+				return 1
+			fi
+			if [ -n "$mxs_act_fp" ] && [ -n "$mxs_cfg_fp" ] && [ "$mxs_act_fp" != "$mxs_cfg_fp" ]; then
+				build_xray_config "$(mr_get mr_active_node)" || return 1
+			fi
+		fi
 		return 0
 	fi
 	if mr_has_custom_xray_tags "$MR_XRAY_JSON" || [ ! -s "$MR_NODES_TSV" ]; then
@@ -1025,10 +1188,10 @@ migrate_xray_schema() {
 	fi
 	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
 	if ! build_xray_config ""; then
-		echo_date "旧版 xray.json 自动迁移至 v1.0.11 合规架构失败。"
+		echo_date "旧版 xray.json 自动迁移至 v1.0.12 合规架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.11 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.12 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
 	return 0
 }
 
@@ -1066,7 +1229,7 @@ select_node_atomic() {
 	prev_fp=$(mr_get mr_active_fp)
 	prev_rot_fp=$(mr_get mr_active_rot_fp)
 	prev_other_fps=$(mr_get mr_prior_other_fps)
-	prev_req=$(mr_get mr_reselect_required)
+	if mr_is_reselect_required; then prev_req="1"; else prev_req=""; fi
 	if [ -f "$MR_XRAY_JSON" ]; then
 		cp -f "$MR_XRAY_JSON" "$prev_cfg" || { rm -f "$cand_cfg" "$prev_cfg"; return 1; }
 		had_prev_cfg="1"
@@ -1088,7 +1251,7 @@ select_node_atomic() {
 		mr_restore_kv mr_active_fp "$prev_fp"
 		mr_restore_kv mr_active_rot_fp "$prev_rot_fp"
 		mr_restore_kv mr_prior_other_fps "$prev_other_fps"
-		mr_restore_kv mr_reselect_required "$prev_req"
+		if [ "$prev_req" = "1" ]; then mr_mark_reselect_required || true; else mr_restore_kv mr_reselect_required ""; fi
 		rm -f "$prev_cfg"
 		echo_date "节点切换写入 DBus 状态失败，已完整回滚至原节点配置，未切换当前连接，请重试！"
 		return 1
@@ -1113,7 +1276,7 @@ select_node_atomic() {
 			mr_restore_kv mr_active_fp "$prev_fp"
 			mr_restore_kv mr_active_rot_fp "$prev_rot_fp"
 			mr_restore_kv mr_prior_other_fps "$prev_other_fps"
-			mr_restore_kv mr_reselect_required "$prev_req"
+			if [ "$prev_req" = "1" ]; then mr_mark_reselect_required || true; else mr_restore_kv mr_reselect_required ""; fi
 			rm -f "$prev_cfg"
 			return 1
 		fi
@@ -1127,16 +1290,24 @@ restore_sync_snapshot() {
 	p_list="$5"; p_cnt="$6"; p_id="$7"; p_host="$8"; p_name="$9"; p_fp="${10:-}"; p_rot_fp="${11:-}"; p_ver="${12:-}"; p_other_fps="${13:-}"; p_req="${14:-}"
 	if [ "$had_t" = "1" ] && [ -f "$prev_t" ]; then mv -f "$prev_t" "$MR_NODES_TSV" >/dev/null 2>&1 || true; else rm -f "$MR_NODES_TSV" >/dev/null 2>&1 || true; fi
 	if [ "$had_c" = "1" ] && [ -f "$prev_c" ]; then mv -f "$prev_c" "$MR_XRAY_JSON" >/dev/null 2>&1 || true; else rm -f "$MR_XRAY_JSON" >/dev/null 2>&1 || true; fi
+	mr_del_checked mr_node_list_ver || dbus remove mr_node_list_ver >/dev/null 2>&1 || true
 	mr_restore_kv mr_node_list "$p_list"
-	mr_restore_kv mr_node_list_ver "$p_ver"
 	mr_restore_kv mr_node_count "$p_cnt"
+	if [ "$(mr_get mr_node_list)" = "$p_list" ] && [ "$(mr_get mr_node_count)" = "$p_cnt" ]; then
+		mr_restore_kv mr_node_list_ver "$p_ver"
+	fi
 	mr_restore_kv mr_active_node "$p_id"
 	mr_restore_kv mr_active_host "$p_host"
 	mr_restore_kv mr_active_name "$p_name"
 	mr_restore_kv mr_active_fp "$p_fp"
 	mr_restore_kv mr_active_rot_fp "$p_rot_fp"
 	mr_restore_kv mr_prior_other_fps "$p_other_fps"
-	mr_restore_kv mr_reselect_required "$p_req"
+	if [ "$p_req" = "1" ]; then
+		mr_mark_reselect_required || true
+	else
+		rm -f "$MR_RESELECT_FILE" >/dev/null 2>&1 || true
+		mr_restore_kv mr_reselect_required ""
+	fi
 	rm -f "$prev_t" "$prev_c" >/dev/null 2>&1 || true
 }
 
@@ -1200,14 +1371,7 @@ refresh_nodes_from_sources() {
 	if [ "$count" -eq 0 ]; then
 		rm -f "$work_tsv" "$cand_cfg"
 		if [ "$rejected_tls" -gt 0 ]; then
-			rm -f "$MR_NODES_TSV" "$MR_XRAY_JSON"
-			mr_set mr_node_list "[]"
-			mr_set mr_node_list_ver "v1:empty"
-			mr_set mr_node_count "0"
-			mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps; mr_del mr_applied_hash
-			mr_set mr_reselect_required "1"
-			mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
-			mr_stop_proxy_for_reselect
+			mr_enter_reselect_state "" "[]" "0" "v1:empty"
 			if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
 				echo_date "当前订阅中的全部节点（共 ${rejected_tls} 个）均因要求关闭 TLS 证书校验被安全策略拒收，代理进程与转发规则已停用；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请立即检查 dnsmasq 服务状态后再更换合规订阅！"
 			else
@@ -1228,7 +1392,7 @@ refresh_nodes_from_sources() {
 	orig_prev_fp=$(mr_get mr_active_fp)
 	orig_prev_rot_fp=$(mr_get mr_active_rot_fp)
 	orig_prev_other_fps=$(mr_get mr_prior_other_fps)
-	orig_prev_req=$(mr_get mr_reselect_required)
+	if mr_is_reselect_required; then orig_prev_req="1"; else orig_prev_req=""; fi
 	prev_id="$orig_prev_id"
 	prev_host="$orig_prev_host"
 	prev_name="$orig_prev_name"
@@ -1249,8 +1413,11 @@ refresh_nodes_from_sources() {
 		[ -n "$prev_ob" ] && prev_row_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$prev_ob")" || true)
 	fi
 
-	# Cross-check mr_active_node / mr_active_fp against verified xray.json so stale DBus row IDs never overwrite the running node
+	# Cross-check live Xray process + mr_loaded_cfg_hash + disk xray.json + DBus before trusting either side
 	if [ "$prev_req" != "1" ]; then
+		live_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+		loaded_hash=$(mr_get mr_loaded_cfg_hash)
+		disk_hash=""
 		cfg_live_ob=""
 		cfg_live_fp=""
 		if [ -s "$MR_XRAY_JSON" ] && mr_verify_xray_schema "$MR_XRAY_JSON"; then
@@ -1259,6 +1426,7 @@ refresh_nodes_from_sources() {
 				cfg_test_ok="0"
 			fi
 			if [ "$cfg_test_ok" = "1" ]; then
+				disk_hash=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null || true)
 				cfg_live_ob=$(mr_extract_cfg_proxy_outbound "$MR_XRAY_JSON" || true)
 				[ -n "$cfg_live_ob" ] && cfg_live_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$cfg_live_ob")" || true)
 			fi
@@ -1275,39 +1443,77 @@ refresh_nodes_from_sources() {
 				cfg_mismatch="1"
 			fi
 			if [ "$cfg_mismatch" = "1" ]; then
-				rec_cnt=0
-				rec_id=""
-				rec_pr=""
-				rec_nm=""
-				rec_ho=""
-				if [ -s "$MR_NODES_TSV" ]; then
-					while IFS='	' read -r c_id c_pr c_nm c_ho _c_po c_ob; do
-						[ -n "$c_id" ] || continue
-						c_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$c_ob")" || true)
-						if [ -n "$c_fp" ] && [ "$c_fp" = "$cfg_live_fp" ]; then
-							rec_cnt=$((rec_cnt + 1))
-							rec_id="$c_id"; rec_pr="$c_pr"; rec_nm="$c_nm"; rec_ho="$c_ho"
+				if [ -n "$live_xpid" ] && [ -n "$loaded_hash" ] && [ -n "$disk_hash" ] && [ "$disk_hash" = "$loaded_hash" ]; then
+					rec_cnt=0
+					rec_id=""
+					rec_pr=""
+					rec_nm=""
+					rec_ho=""
+					if [ -s "$MR_NODES_TSV" ]; then
+						while IFS='	' read -r c_id c_pr c_nm c_ho _c_po c_ob; do
+							[ -n "$c_id" ] || continue
+							c_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$c_ob")" || true)
+							if [ -n "$c_fp" ] && [ "$c_fp" = "$cfg_live_fp" ]; then
+								rec_cnt=$((rec_cnt + 1))
+								rec_id="$c_id"; rec_pr="$c_pr"; rec_nm="$c_nm"; rec_ho="$c_ho"
+							fi
+						done <"$MR_NODES_TSV"
+					fi
+					if [ "$rec_cnt" -eq 1 ]; then
+						echo_date "检测到 DBus 活动节点索引（#${prev_id:-none}）与当前运行进程已加载的 xray.json 不一致，已以当前生效连接（#${rec_id} [${rec_nm}]）为准保持节点不回跳。"
+						prev_id="$rec_id"
+						prev_proto="$rec_pr"
+						prev_name="$rec_nm"
+						prev_host="$rec_ho"
+						prev_ob="$cfg_live_ob"
+						prev_fp="$cfg_live_fp"
+						prev_rot_fp=$(mr_rotation_skeleton_fp "$rec_pr" "$rec_nm" "$cfg_live_ob" || true)
+						prev_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$rec_id")
+					else
+						echo_date "检测到 DBus 活动节点状态与当前运行进程已加载的 xray.json 不一致，已锁定当前运行连接指纹进行精确匹配，禁止按旧行号覆盖。"
+						prev_id=""
+						prev_ob="$cfg_live_ob"
+						prev_fp="$cfg_live_fp"
+						prev_rot_fp=""
+						prev_other_fps="NONE"
+						old_tsv_for_resolve=""
+					fi
+				elif [ -n "$live_xpid" ] && [ -n "$loaded_hash" ] && [ -s "$MR_NODES_TSV" ]; then
+					live_dbus_id=""
+					if [ -n "$prev_id" ]; then
+						prev_probe_sha=$(mr_probe_tsv_row_cfg_sha "$MR_NODES_TSV" "$prev_id" || true)
+						[ -n "$prev_probe_sha" ] && [ "$prev_probe_sha" = "$loaded_hash" ] && live_dbus_id="$prev_id"
+					fi
+					if [ -z "$live_dbus_id" ]; then
+						cand_live_id=$(mr_find_tsv_row_by_loaded_sha "$MR_NODES_TSV" "$loaded_hash" || true)
+						if [ -n "$cand_live_id" ]; then
+							cand_live_ob=$(awk -F '\t' -v id="$cand_live_id" '$1 == id {print $6; exit}' "$MR_NODES_TSV" 2>/dev/null || true)
+							cand_live_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$cand_live_ob")" || true)
+							if [ -z "$prev_fp" ] || [ "$cand_live_fp" = "$prev_fp" ]; then
+								live_dbus_id="$cand_live_id"
+							fi
 						fi
-					done <"$MR_NODES_TSV"
-				fi
-				if [ "$rec_cnt" -eq 1 ]; then
-					echo_date "检测到 DBus 活动节点索引（#${prev_id:-none}）与当前校验通过的 xray.json 不一致，已以当前生效连接（#${rec_id} [${rec_nm}]）为准保持节点不回跳。"
-					prev_id="$rec_id"
-					prev_proto="$rec_pr"
-					prev_name="$rec_nm"
-					prev_host="$rec_ho"
-					prev_ob="$cfg_live_ob"
-					prev_fp="$cfg_live_fp"
-					prev_rot_fp=$(mr_rotation_skeleton_fp "$rec_pr" "$rec_nm" "$cfg_live_ob" || true)
-					prev_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$rec_id")
+					fi
+					if [ -n "$live_dbus_id" ]; then
+						live_row=$(awk -F '\t' -v id="$live_dbus_id" '$1 == id {print; exit}' "$MR_NODES_TSV" 2>/dev/null || true)
+						prev_id="$live_dbus_id"
+						prev_proto=$(printf '%s\n' "$live_row" | awk -F '\t' '{print $2}')
+						prev_name=$(printf '%s\n' "$live_row" | awk -F '\t' '{print $3}')
+						prev_host=$(printf '%s\n' "$live_row" | awk -F '\t' '{print $4}')
+						prev_ob=$(printf '%s\n' "$live_row" | awk -F '\t' '{print $6}')
+						prev_fp=$(mr_str_sha256 "$(mr_norm_outbound_identity "$prev_ob")" || true)
+						prev_rot_fp=$(mr_rotation_skeleton_fp "$prev_proto" "$prev_name" "$prev_ob" || true)
+						prev_other_fps=$(mr_calc_other_fps "$MR_NODES_TSV" "$prev_id")
+						echo_date "检测到磁盘 xray.json 与当前运行进程已加载配置摘要不一致，已以运行进程生效连接（#${prev_id} [${prev_name}]）为准保持节点不回跳并修复磁盘配置。"
+					else
+						rm -f "$work_tsv" "$cand_cfg"
+						echo_date "检测到磁盘 xray.json 与 DBus 活动节点记录冲突且无法由当前运行进程加载摘要唯一确认，已拒绝自动改选节点，请手动重新选择合规节点！"
+						return 1
+					fi
 				else
-					echo_date "检测到 DBus 活动节点状态与当前校验通过的 xray.json 不一致，已锁定当前运行连接指纹进行精确匹配，禁止按旧行号覆盖。"
-					prev_id=""
-					prev_ob="$cfg_live_ob"
-					prev_fp="$cfg_live_fp"
-					prev_rot_fp=""
-					prev_other_fps="NONE"
-					old_tsv_for_resolve=""
+					rm -f "$work_tsv" "$cand_cfg"
+					echo_date "检测到磁盘 xray.json 与 DBus 活动节点记录冲突且当前无运行加载摘要可唯一确认，已拒绝自动改选节点，请手动重新选择合规节点！"
+					return 1
 				fi
 			fi
 		elif [ -n "$prev_fp" ] && [ -n "$prev_row_fp" ] && [ "$prev_row_fp" != "$prev_fp" ]; then
@@ -1322,10 +1528,11 @@ refresh_nodes_from_sources() {
 
 	resolved_target_id=""
 	if [ "$prev_req" = "1" ]; then
+		mr_mark_reselect_required || true
 		if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
-			mr_set_checked mr_node_list "$summary_json" || true
-			mr_set_checked mr_node_list_ver "$summary_ver" || true
-			mr_set_checked mr_node_count "$count" || true
+			if ! mr_commit_node_table_dbus "$summary_json" "$count" "$summary_ver"; then
+				echo_date "写入节点列表摘要至 DBus 未完成，已置空节点列表版本标识以禁用旧列表操作，请重新同步订阅刷新列表！"
+			fi
 			mr_set mr_last_sync "$(TZ=UTC-8 date '+%Y-%m-%d %H:%M:%S')"
 		fi
 		rm -f "$work_tsv" "$cand_cfg"
@@ -1334,7 +1541,10 @@ refresh_nodes_from_sources() {
 	elif [ -z "$prev_id" ] && [ -z "$prev_fp" ] && [ ! -s "$MR_NODES_TSV" ]; then
 		resolved_target_id="1"
 	elif [ -z "$prev_id" ] && [ -z "$prev_fp" ]; then
-		resolved_target_id="1"
+		mr_enter_reselect_state "$work_tsv" "$summary_json" "$count" "$summary_ver"
+		rm -f "$work_tsv" "$cand_cfg"
+		echo_date "检测到现有节点表缺少已确认的活动节点身份，拒绝默认切换至首行节点，请手动重新选择合规节点！"
+		return 1
 	else
 		id_match=$(resolve_active_identity_in_tsv "$work_tsv" "$old_tsv_for_resolve" "$prev_id" "$prev_ob" "$prev_fp" "$prev_name" "$prev_proto" "$prev_rot_fp" "$prev_other_fps")
 		case "$id_match" in
@@ -1342,15 +1552,8 @@ refresh_nodes_from_sources() {
 				resolved_target_id=${id_match#ok:}
 				;;
 			ambiguous)
-				if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
-					mr_set mr_node_list "$summary_json"
-					mr_set mr_node_list_ver "$summary_ver"
-					mr_set mr_node_count "$count"
-				fi
-				rm -f "$work_tsv" "$cand_cfg" "$MR_XRAY_JSON"
-				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
-				mr_set mr_reselect_required "1"
-				mr_stop_proxy_for_reselect
+				mr_enter_reselect_state "$work_tsv" "$summary_json" "$count" "$summary_ver"
+				rm -f "$work_tsv" "$cand_cfg"
 				if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
 					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中存在多条相同连接参数的重复歧义，已停用代理并拒绝自动切换；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请检查 dnsmasq 服务状态后再手动重新选择节点！"
 				else
@@ -1359,15 +1562,8 @@ refresh_nodes_from_sources() {
 				return 1
 				;;
 			*)
-				if commit_staged_file "$work_tsv" "$MR_NODES_TSV"; then
-					mr_set mr_node_list "$summary_json"
-					mr_set mr_node_list_ver "$summary_ver"
-					mr_set mr_node_count "$count"
-				fi
-				rm -f "$work_tsv" "$cand_cfg" "$MR_XRAY_JSON"
-				mr_del mr_active_node; mr_del mr_active_host; mr_del mr_active_name; mr_del mr_active_fp; mr_del mr_active_rot_fp; mr_del mr_prior_other_fps
-				mr_set mr_reselect_required "1"
-				mr_stop_proxy_for_reselect
+				mr_enter_reselect_state "$work_tsv" "$summary_json" "$count" "$summary_ver"
+				rm -f "$work_tsv" "$cand_cfg"
 				if [ "$STOP_DNS_RESTORE_FAILED" = "1" ]; then
 					echo_date "原选定节点 [${prev_name:-#${prev_id}}] 在新订阅中已删除或因不安全 TLS 参数被拒绝，已停用代理并拒绝悄悄切换节点；严重告警：本地主 DNS 服务恢复失败，当前路由器无法解析域名，请检查 dnsmasq 服务状态后再手动重新选择节点！"
 				else
@@ -1410,9 +1606,7 @@ refresh_nodes_from_sources() {
 		return 1
 	fi
 
-	if ! mr_set_checked mr_node_list "$summary_json" || \
-	   ! mr_set_checked mr_node_list_ver "$summary_ver" || \
-	   ! mr_set_checked mr_node_count "$count" || \
+	if ! mr_commit_node_table_dbus "$summary_json" "$count" "$summary_ver" || \
 	   ! mr_commit_active_node_dbus "$MR_NODES_TSV" "$BUILT_NODE_ID" "$BUILT_NODE_HOST" "$BUILT_NODE_NAME" "$BUILT_NODE_FP" "$BUILT_NODE_ROT_FP"; then
 		echo_date "写入节点列表或当前节点 DBus 状态失败，已完整回滚至原有节点表与配置！"
 		restore_sync_snapshot "$had_prev_tsv" "$prev_tsv" "$had_prev_cfg" "$prev_cfg" \

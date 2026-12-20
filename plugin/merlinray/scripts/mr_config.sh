@@ -109,11 +109,20 @@ start_processes() {
 			fi
 			;;
 	esac
+	cdns_life=$(mr_get mr_cdns_tcp_life)
+	case "$cdns_life" in
+		''|*[!0-9]*|0) cdns_life="3" ;;
+		*)
+			if [ "$cdns_life" -gt 60 ] 2>/dev/null; then
+				cdns_life="3"
+			fi
+			;;
+	esac
 	set -- \
 		-b 127.0.0.1 \
 		-l "${MR_DNS_PORT}" \
 		-c "${wan_dns},223.5.5.5" \
-		-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}"
+		-t "tcp://127.0.0.1#${MR_TRUST_DNS_PORT}?life=${cdns_life}"
 	if [ -n "$cdns_to" ]; then
 		set -- "$@" -o "$cdns_to"
 	fi
@@ -392,16 +401,6 @@ do_reload() {
 	fi
 	echo_date "MerlinV2Ray 热重载完成。"
 	return 0
-}
-
-mr_now_epoch() {
-	ne_ts=$(date +%s 2>/dev/null || true)
-	case "$ne_ts" in ''|*[!0-9]*|0) ne_ts="" ;; esac
-	if [ -z "$ne_ts" ] && [ -r /proc/uptime ]; then
-		ne_ts=$(awk '{printf "%d\n", $1 + 1}' /proc/uptime 2>/dev/null || true)
-	fi
-	case "$ne_ts" in ''|*[!0-9]*) ne_ts="1" ;; esac
-	printf '%s\n' "$ne_ts"
 }
 
 mr_write_wd_front_state() {

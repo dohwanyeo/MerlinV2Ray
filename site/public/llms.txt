@@ -1,19 +1,19 @@
-# MerlinV2Ray (v1.0.11)
+# MerlinV2Ray (v1.0.12)
 
-> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.13 to 7.26 MiB single-package tarballs (>= 15 MiB free /jffs advised).
+> Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.14 to 7.26 MiB single-package tarballs (>= 15 MiB free /jffs advised).
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Core Resources
 - [Chinese Portal](https://merlinv2ray.com/): Model matcher (67 router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup (https://merlinv2ray.com/index.md)
 - [English Portal](https://merlinv2ray.com/en/): English documentation, package matrix, and SSH field runbooks (https://merlinv2ray.com/en/index.md)
 - [AI & Verification Portal](https://merlinv2ray.com/ai/): 1-line LAN SSH prompt, read-only MCP/OpenAPI service, and ::ILANG::v5.0 protocol (https://merlinv2ray.com/ai/index.md | https://merlinv2ray.com/en/ai/index.md)
-- [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.11 for automated credential-safe LAN SSH delivery
-- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.11 (SHA-256: 0df7e4fc17325051ecd5460c4fe0cc10f7bbc2dd63ff17f209b27619e218bde2)
+- [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.12 for automated credential-safe LAN SSH delivery
+- [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.12 (SHA-256: 5df26b53c817865600f7a108397887ddbacb1e16417de13aecae2cbfc8a80d53)
 - [Full Knowledge Bundle](https://merlinv2ray.com/llms-full.txt): Complete engineering specification and technical corpus
 - [Markdown Access Policy](https://merlinv2ray.com/index.md): All 14 main-site routes serve Markdown via both Accept: text/markdown content negotiation and explicit .../index.md paths; static GitHub Pages routes serve Markdown via explicit .../index.md paths
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
-- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest v1.0.11 bytes, MiB sizes, and 7-platform SHA-256 checksums
+- [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest v1.0.12 bytes, MiB sizes, and 7-platform SHA-256 checksums
 - [OpenAPI 3.1 Lookup Spec](https://merlinv2ray.com/openapi.json): Public read-only /api/agent/models, /api/agent/packages, and /api/agent/search endpoints
 - [MCP Server Card](https://merlinv2ray.com/.well-known/mcp/server-card.json): Streamable HTTP MCP lookup service (/mcp)
 

@@ -94,18 +94,20 @@ def gate2_network_symmetry() -> None:
             fail(f"mr_config.sh lacks symmetric setup/teardown for {token}")
     if "mr_config.sh stop" not in uninst:
         fail("uninstall.sh does not invoke mr_config.sh stop before file removal")
-    for sfile in (ROOT / "plugin/merlinray").rglob("*.sh"):
+    for sfile in [*list((ROOT / "plugin/merlinray").rglob("*.sh")), ROOT / "sh/install.sh"]:
         stxt = sfile.read_text(encoding="utf-8")
         if "killall " in stxt:
             fail(f"{sfile.relative_to(ROOT)} uses generic killall (must use owned PID file)")
+        if re.search(r"\bflock\s+-[A-Za-z]*w", stxt):
+            fail(f"{sfile.relative_to(ROOT)} uses flock -w (unsupported by Asuswrt-Merlin BusyBox flock)")
     if "/koolshare/bin/xray" in inst or "/koolshare/bin/chinadns-ng" in inst:
         fail("install.sh touches shared /koolshare/bin/ (must isolate in /koolshare/merlinray/bin/)")
     if "/koolshare/bin/xray" in uninst or "/koolshare/bin/chinadns-ng" in uninst:
         fail("uninstall.sh touches shared /koolshare/bin/ (must preserve third-party binaries)")
-    if "socks5://" in cfg and "chinadns-ng" in cfg:
-        pass
     if '-t "socks5://' in cfg:
         fail("mr_config.sh passes unsupported socks5:// upstream to chinadns-ng")
+    if 'tcp://127.0.0.1#${MR_TRUST_DNS_PORT}?life=' not in cfg:
+        fail("mr_config.sh missing ?life= TCP session lifetime parameter for ChinaDNS-NG")
     if "\n\t\t\t\t-o 2 \\" in cfg or " -o 2 " in cfg:
         fail("mr_config.sh hardcodes -o 2 timeout in chinadns-ng")
     print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook symmetry & private binary/PID isolation verified.")

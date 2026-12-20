@@ -193,7 +193,7 @@ cdns_proc = subprocess.Popen(cmd_prefix + [
     "-b", "127.0.0.1",
     "-l", str(cdns_port),
     "-c", f"127.0.0.1#{auth_udp_port}",
-    "-t", f"tcp://127.0.0.1#{trust_port}",
+    "-t", f"tcp://127.0.0.1#{trust_port}?life=3",
     "-g", gfw_file,
     "-d", "gfw",
     "-N"
@@ -332,9 +332,9 @@ verify_packaged_tarball() {
 
 	# 1. Execute real packaged chinadns-ng binary across version, all 3 production mode CLI sets, and negative socks5:// check
 	run_with_runner "${qemu_bin}" "${cdns}" -V >/dev/null
-	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d chn -N --help >/dev/null
-	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -4 mr_chnroute -N --help >/dev/null
-	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914" -g "${gfw}" -d gfw -N --help >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914?life=3" -g "${gfw}" -d chn -N --help >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914?life=3" -g "${gfw}" -4 mr_chnroute -N --help >/dev/null
+	run_with_runner "${qemu_bin}" "${cdns}" -b 127.0.0.1 -l 7913 -c "223.5.5.5,119.29.29.29" -t "tcp://127.0.0.1#7914?life=3" -g "${gfw}" -d gfw -N --help >/dev/null
 	if run_with_runner "${qemu_bin}" "${cdns}" -t "socks5://127.0.0.1:23456#8.8.8.8:53" --help >/dev/null 2>&1; then
 		echo "[FAIL] Negative control failed: chinadns-ng unexpectedly accepted socks5://" >&2
 		exit 1

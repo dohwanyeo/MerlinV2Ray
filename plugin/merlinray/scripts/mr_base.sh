@@ -10,6 +10,7 @@ MR_CDNS_BIN="$MR_BIN_DIR/chinadns-ng"
 MR_RULES="$MR_DIR/rules"
 MR_XRAY_JSON="$MR_DIR/xray.json"
 MR_NODES_TSV="$MR_DIR/nodes.tsv"
+MR_RESELECT_FILE="$MR_DIR/reselect_required"
 MR_LOG="/tmp/upload/mr_log.txt"
 MR_LOCK="/var/lock/merlinray.lock"
 if [ -d /var/run ] && [ -w /var/run ]; then
@@ -71,6 +72,67 @@ mr_restore_kv() {
 	fi
 }
 
+mr_mono_sec() {
+	ms_v=""
+	if [ -r /proc/uptime ]; then
+		ms_v=$(awk '{printf "%d\n", $1 + 1}' /proc/uptime 2>/dev/null || true)
+	fi
+	case "$ms_v" in ''|*[!0-9]*|0) ms_v=$(date +%s 2>/dev/null || true) ;; esac
+	case "$ms_v" in ''|*[!0-9]*) ms_v="1" ;; esac
+	printf '%s\n' "$ms_v"
+}
+
+mr_now_epoch() {
+	ne_ts=$(date +%s 2>/dev/null || true)
+	case "$ne_ts" in ''|*[!0-9]*|0) ne_ts="" ;; esac
+	if [ -z "$ne_ts" ] && [ -r /proc/uptime ]; then
+		ne_ts=$(awk '{printf "%d\n", $1 + 1}' /proc/uptime 2>/dev/null || true)
+	fi
+	case "$ne_ts" in ''|*[!0-9]*) ne_ts="1" ;; esac
+	printf '%s\n' "$ne_ts"
+}
+
+mr_is_reselect_required() {
+	if [ "$(mr_get mr_reselect_required)" = "1" ]; then
+		if [ ! -f "$MR_RESELECT_FILE" ]; then
+			mkdir -p "$MR_DIR" >/dev/null 2>&1 && printf '1\n' >"$MR_RESELECT_FILE" 2>/dev/null || true
+		fi
+		return 0
+	fi
+	if [ -f "$MR_RESELECT_FILE" ]; then
+		mr_set_checked mr_reselect_required "1" >/dev/null 2>&1 || true
+		return 0
+	fi
+	return 1
+}
+
+mr_mark_reselect_required() {
+	mmr_ok="0"
+	mkdir -p "$MR_DIR" >/dev/null 2>&1 || true
+	mmr_tmp="$MR_DIR/.reselect_req.$$"
+	if printf '1\n' >"$mmr_tmp" 2>/dev/null && mv -f "$mmr_tmp" "$MR_RESELECT_FILE" 2>/dev/null; then
+		if [ "$(tr -d '\r\n ' <"$MR_RESELECT_FILE" 2>/dev/null)" = "1" ]; then
+			mmr_ok="1"
+		fi
+	else
+		rm -f "$mmr_tmp" >/dev/null 2>&1 || true
+		if printf '1\n' >"$MR_RESELECT_FILE" 2>/dev/null && [ "$(tr -d '\r\n ' <"$MR_RESELECT_FILE" 2>/dev/null)" = "1" ]; then
+			mmr_ok="1"
+		fi
+	fi
+	if mr_set_checked mr_reselect_required "1"; then
+		mmr_ok="1"
+	fi
+	[ "$mmr_ok" = "1" ]
+}
+
+mr_clear_reselect_required() {
+	rm -f "$MR_RESELECT_FILE" >/dev/null 2>&1 || true
+	[ ! -e "$MR_RESELECT_FILE" ] || return 1
+	mr_del_checked mr_reselect_required || return 1
+	return 0
+}
+
 mr_with_tx_lock() {
 	if [ "${MR_TX_LOCK_HELD:-0}" = "1" ]; then
 		"$@"
@@ -80,21 +142,29 @@ mr_with_tx_lock() {
 	tx_flk="/tmp/merlinray_tx.flock"
 	tx_use_flock="0"
 	if type flock >/dev/null 2>&1; then
-		if ( exec 9>"$tx_flk" && flock -n 9 ) >/dev/null 2>&1; then
-			tx_use_flock="1"
-		elif [ -e "$tx_flk" ]; then
+		tx_cap="/tmp/.mr_flk_cap.$$"
+		if ( exec 9>"$tx_cap" && flock -n 9 ) >/dev/null 2>&1; then
 			tx_use_flock="1"
 		fi
+		rm -f "$tx_cap" >/dev/null 2>&1 || true
 	fi
+	tx_t0=$(mr_mono_sec)
 	if [ "$tx_use_flock" = "1" ]; then
-		exec 9>"$tx_flk" 2>/dev/null || tx_use_flock="0"
-	fi
-	if [ "$tx_use_flock" = "1" ]; then
-		if ! flock -w 30 9; then
-			exec 9>&- 2>/dev/null || true
-			echo_date "等待配置事务互斥锁超时，请稍后重试。"
+		if ! exec 9>"$tx_flk" 2>/dev/null; then
+			echo_date "打开配置事务锁文件失败。"
 			return 1
 		fi
+		tx_flk_wait=0
+		while ! flock -n 9 >/dev/null 2>&1; do
+			tx_flk_wait=$((tx_flk_wait + 1))
+			tx_now=$(mr_mono_sec)
+			if [ "$tx_flk_wait" -ge 120 ] || [ $((tx_now - tx_t0)) -ge 30 ]; then
+				exec 9>&- 2>/dev/null || true
+				echo_date "等待配置事务互斥锁超时，请稍后重试。"
+				return 1
+			fi
+			sleep 0.25 2>/dev/null || sleep 1
+		done
 	fi
 	tx_wait=0
 	tx_empty_grace=0
@@ -124,7 +194,8 @@ mr_with_tx_lock() {
 				;;
 		esac
 		tx_wait=$((tx_wait + 1))
-		if [ "$tx_wait" -ge 120 ]; then
+		tx_now=$(mr_mono_sec)
+		if [ "$tx_wait" -ge 120 ] || [ $((tx_now - tx_t0)) -ge 30 ]; then
 			rm -f "$tx_pid_tmp" >/dev/null 2>&1 || true
 			[ "$tx_use_flock" = "1" ] && { flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true; }
 			echo_date "等待配置事务互斥锁超时，请稍后重试。"
@@ -1207,7 +1278,7 @@ mr_fetch_url() {
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.11"
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.12"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"
@@ -1232,16 +1303,30 @@ mr_rpc_run() {
 	req_id="$1"
 	shift
 	mkdir -p /tmp/upload /var/lock
-	exec 8>"$MR_LOCK"
-	if ! flock -n 8; then
-		http_response "busy"
-		return 1
+	rpc_use_flk="0"
+	if type flock >/dev/null 2>&1; then
+		rpc_cap="/tmp/.mr_rpc_cap.$$"
+		if ( exec 8>"$rpc_cap" && flock -n 8 ) >/dev/null 2>&1; then
+			rpc_use_flk="1"
+		fi
+		rm -f "$rpc_cap" >/dev/null 2>&1 || true
+	fi
+	if [ "$rpc_use_flk" = "1" ]; then
+		exec 8>"$MR_LOCK"
+		if ! flock -n 8; then
+			exec 8>&- 2>/dev/null || true
+			http_response "busy"
+			return 1
+		fi
 	fi
 	: >"$MR_LOG"
 	http_response "$req_id"
 	"$@" >>"$MR_LOG" 2>&1
 	rc=$?
 	echo "XU6J03M6" >>"$MR_LOG"
-	flock -u 8
+	if [ "$rpc_use_flk" = "1" ]; then
+		flock -u 8 2>/dev/null || true
+		exec 8>&- 2>/dev/null || true
+	fi
 	return "$rc"
 }
