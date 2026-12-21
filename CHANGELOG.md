@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.14] - UNRELEASED
+## [1.0.14] - 2026-12-21
 
 - 单一 7 字段进程绑定 `.live` 运行记录与纯两态对账（`mr_base.sh`、`mr_sub.sh`、`mr_config.sh`、`mr_status.sh`、`sh/install.sh`）：`/var/run/merlinray_xray.live`（`0600` 权限）绑定 `pid`、`start_ticks`、`cfg_sha256`、`node_fp`、`name_sha256`、`mode` 与 `generation` 作为唯一运行时真相；`mr_live_reconcile` 退化为纯两态（记录存在则单向修复磁盘与 DBus 派生缓存且不重启存活 Xray，记录缺失则进入进程身份未知安全态），移除跨函数全局变量 `lr_allow_choices`；订阅更新删改原活动节点时保持现有 Xray 连接不断流并置 `reselect_required=1`（`S8a`）。
 - 原子 `mr_active_state` 单键提交与 `node_fp` 主键化（`mr_base.sh`、`mr_sub.sh`、`Module_merlinray.asp`）：合并活动节点六键为单键 JSON `mr_active_state` 加单调代际号 `gen`（综合 DBus、`/tmp/merlinray_active_gen.hw` 高水位与 `.live`），单次 `mr_set_checked` 原子提交；新增纯 POSIX `awk` 递归多行 JSON 键序规范化器 `mr_json_canon_awk` 生成 `node_fp` 主键，面板选点 RPC 同时核验 `ver`、`uid` 与 `fp`，同配置双别名切换免重启刷新标签，未变节点表零写入快速返回。
