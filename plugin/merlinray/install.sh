@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.13"
+[ -z "$PLVER" ] && PLVER="1.0.14"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -192,6 +192,7 @@ backup_existing_install() {
 		backup_one_file /koolshare/webs/Module_merlinray.asp "webs/Module_merlinray.asp" || abort_pre_mutation "备份前端页面失败"
 		backup_one_file /koolshare/res/merlinray.css "res/merlinray.css" || abort_pre_mutation "备份样式文件失败"
 		backup_one_file /koolshare/res/icon-merlinray.png "res/icon-merlinray.png" || abort_pre_mutation "备份图标文件失败"
+		backup_one_file /koolshare/res/merlinray-release-pubkey.pem "res/merlinray-release-pubkey.pem" || abort_pre_mutation "备份公钥文件失败"
 
 		BACKUP_VERIFIED="1"
 		echo_date "已完成旧版 v${PREV_VER:-unknown} 完整快照与 SHA-256 清单核验。"
@@ -245,13 +246,23 @@ pause_previous_merlinray_daemons() {
 	done
 
 	while iptables -t nat -D PREROUTING -p tcp -j MERLINRAY >/dev/null 2>&1; do :; done
+	for lif in br0 lan0 "${MR_LAN_IFACE:-}"; do
+		[ -n "$lif" ] || continue
+		while iptables -t nat -D PREROUTING -i "$lif" -p udp --dport 53 -j MR_LAN_DNS >/dev/null 2>&1; do :; done
+		while iptables -t filter -D FORWARD -i "$lif" -j MERLINRAY_FWD >/dev/null 2>&1; do :; done
+	done
+	iptables -t nat -F MR_LAN_DNS >/dev/null 2>&1 || true
+	iptables -t nat -X MR_LAN_DNS >/dev/null 2>&1 || true
 	iptables -t nat -F MERLINRAY >/dev/null 2>&1 || true
 	iptables -t nat -X MERLINRAY >/dev/null 2>&1 || true
+	iptables -t filter -F MERLINRAY_FWD >/dev/null 2>&1 || true
+	iptables -t filter -X MERLINRAY_FWD >/dev/null 2>&1 || true
 	if [ -f /jffs/configs/dnsmasq.d/merlinray.conf ] || grep -q "MERLINRAY_HOOK" /jffs/scripts/dnsmasq.postconf 2>/dev/null; then
 		rm -f /jffs/configs/dnsmasq.d/merlinray.conf
 		[ -f /jffs/scripts/dnsmasq.postconf ] && sed -i '/MERLINRAY_HOOK/d' /jffs/scripts/dnsmasq.postconf 2>/dev/null || true
 		service restart_dnsmasq >/dev/null 2>&1 || true
 	fi
+	rm -f /var/run/merlinray_xray.live /tmp/merlinray_xray.live /tmp/merlinray_reload_backoff
 	dbus remove mr_loaded_cfg_hash >/dev/null 2>&1 || true
 }
 
@@ -336,64 +347,6 @@ v6wild_covers_ipv4_inst() {
 			printf '0\n'
 			return 0
 		fi
-	fi
-	if type python3 >/dev/null 2>&1; then
-		vw_py=$(python3 - "$vw_port" "$vw_host" <<'PY' 2>/dev/null || echo "unknown"
-import errno, socket, sys
-port = int(sys.argv[1])
-fb = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else "127.0.0.1"
-used4 = set()
-for fn, off in (("/proc/net/udp", 0), ("/proc/net/udp6", 24)):
-    try:
-        with open(fn, "r") as f:
-            next(f, None)
-            for ln in f:
-                ps = ln.split()
-                if len(ps) > 1 and ":" in ps[1]:
-                    ah, ph = ps[1].split(":", 1)
-                    ah = ah.upper()
-                    if int(ph, 16) != port:
-                        continue
-                    if off == 0 and len(ah) == 8:
-                        raw = bytes.fromhex(ah)
-                        used4.add(socket.inet_ntoa(raw[::-1] if sys.byteorder == "little" else raw))
-                    elif off == 24 and len(ah) == 32 and ah[:24] in ("0000000000000000FFFF0000", "00000000000000000000FFFF"):
-                        raw = bytes.fromhex(ah[24:])
-                        used4.add(socket.inet_ntoa(raw[::-1] if ah[:24].endswith("FFFF0000") else raw))
-    except Exception:
-        pass
-if "0.0.0.0" in used4:
-    print("0")
-    sys.exit(0)
-cands = []
-for h in (fb, "127.0.0.1", "127.254.254.53"):
-    if h and h != "0.0.0.0" and h not in used4 and h not in cands:
-        cands.append(h)
-for h in cands:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.bind((h, port))
-        print("0")
-        sys.exit(0)
-    except OSError as e:
-        if e.errno == errno.EADDRINUSE:
-            print("1")
-            sys.exit(0)
-        if e.errno == errno.EADDRNOTAVAIL:
-            continue
-        break
-    finally:
-        s.close()
-print("0" if used4 else "unknown")
-PY
-)
-		vw_py=$(printf '%s' "$vw_py" | tr -d '\r\n ')
-		if [ "$vw_py" = "0" ] || [ "$vw_py" = "1" ]; then
-			printf '%s\n' "$vw_py"
-			return 0
-		fi
-	fi
-	if [ -r /proc/net/udp ]; then
 		if awk -v h="$vw_host" -v p=":${vw_hex}" '
 		BEGIN {
 			n = split(h, o, ".")
@@ -409,12 +362,33 @@ PY
 			return 0
 		fi
 	fi
-	vw_dns=$(probe_dns_one_inst "$vw_host" "$vw_port" "www.qq.com" | tr -d '\r\n ')
-	if [ "$vw_dns" = "1" ]; then
-		printf '1\n'
-	else
-		printf '0\n'
+	if type dig >/dev/null 2>&1; then
+		vw_out=$(run_cmd_short_timeout dig +time=1 +tries=1 -p "$vw_port" "@${vw_host}" "www.qq.com" A 2>&1 || true)
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(status:|connection timed out)'; then
+			printf '1\n'
+			return 0
+		fi
 	fi
+	if type nslookup >/dev/null 2>&1; then
+		if nslookup --help 2>&1 | grep -qi 'busybox'; then
+			vw_out=$(run_cmd_short_timeout nslookup "www.qq.com" "${vw_host}:${vw_port}" 2>&1 || true)
+		else
+			vw_out=$(run_cmd_short_timeout nslookup "-port=${vw_port}" -timeout=1 -retry=1 "www.qq.com" "$vw_host" 2>&1 || true)
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(^Server:|timed out|can'\''t resolve|can'\''t find|SERVFAIL|NXDOMAIN|REFUSED)'; then
+			printf '1\n'
+			return 0
+		fi
+	fi
+	printf '0\n'
 }
 
 udp_host_port_listening() {
@@ -535,69 +509,6 @@ probe_dns_one_inst() {
 	pdo_host="$1"
 	pdo_port="$2"
 	pdo_qname="$3"
-	if type python3 >/dev/null 2>&1; then
-		python3 - "$pdo_host" "$pdo_port" "$pdo_qname" <<'PY' 2>/dev/null || printf '0\n'
-import os, socket, struct, sys
-
-def skip_name(buf, off):
-    while off < len(buf):
-        ln = buf[off]
-        if ln == 0:
-            return off + 1
-        if (ln & 0xC0) == 0xC0:
-            return off + 2 if off + 1 < len(buf) else -1
-        if (ln & 0xC0) != 0:
-            return -1
-        off += 1 + ln
-    return -1
-
-def valid_dns_ip(r, tx):
-    if len(r) < 28 or r[:2] != tx or (r[2] & 0x80) == 0 or (r[3] & 0x0F) != 0:
-        return False
-    qdc = int.from_bytes(r[4:6], "big")
-    anc = int.from_bytes(r[6:8], "big")
-    if qdc < 1 or anc < 1:
-        return False
-    off = 12
-    for _ in range(qdc):
-        off = skip_name(r, off)
-        if off < 0 or off + 4 > len(r):
-            return False
-        off += 4
-    for _ in range(anc):
-        off = skip_name(r, off)
-        if off < 0 or off + 10 > len(r):
-            break
-        rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", r[off:off + 10])
-        off += 10
-        if off + rdlen > len(r):
-            break
-        rdata = r[off:off + rdlen]
-        off += rdlen
-        if rclass == 1:
-            if rtype == 1 and rdlen == 4 and rdata != b"\x00\x00\x00\x00":
-                return True
-            if rtype == 28 and rdlen == 16 and rdata != (b"\x00" * 16):
-                return True
-    return False
-
-host, port, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-tx = os.urandom(2)
-lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
-pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.settimeout(1.2)
-try:
-    s.sendto(pkt, (host, port))
-    r, _ = s.recvfrom(2048)
-    print("1" if valid_dns_ip(r, tx) else "0")
-except OSError:
-    print("0")
-finally:
-    s.close()
-PY
-		return 0
-	fi
 	if type dig >/dev/null 2>&1; then
 		dig_ans=$(run_cmd_short_timeout dig +time=2 +tries=1 +short -p "$pdo_port" "@${pdo_host}" "$pdo_qname" A 2>/dev/null || true)
 		if printf '%s\n' "$dig_ans" | awk '
@@ -1251,6 +1162,11 @@ rollback_and_fail() {
 		[ -f "$BACKUP_DIR/webs/Module_merlinray.asp" ] && cp -f "$BACKUP_DIR/webs/Module_merlinray.asp" /koolshare/webs/Module_merlinray.asp || true
 		[ -f "$BACKUP_DIR/res/merlinray.css" ] && cp -f "$BACKUP_DIR/res/merlinray.css" /koolshare/res/merlinray.css || true
 		[ -f "$BACKUP_DIR/res/icon-merlinray.png" ] && cp -f "$BACKUP_DIR/res/icon-merlinray.png" /koolshare/res/icon-merlinray.png || true
+		if [ -f "$BACKUP_DIR/res/merlinray-release-pubkey.pem" ]; then
+			cp -f "$BACKUP_DIR/res/merlinray-release-pubkey.pem" /koolshare/res/merlinray-release-pubkey.pem || true
+		else
+			rm -f /koolshare/res/merlinray-release-pubkey.pem >/dev/null 2>&1 || true
+		fi
 
 		if [ -n "$PREV_VER" ]; then
 			dbus set mr_version="$PREV_VER"
@@ -1285,7 +1201,8 @@ rollback_and_fail() {
 		      /koolshare/scripts/uninstall_merlinray.sh \
 		      /koolshare/webs/Module_merlinray.asp \
 		      /koolshare/res/merlinray.css \
-		      /koolshare/res/icon-merlinray.png
+		      /koolshare/res/icon-merlinray.png \
+		      /koolshare/res/merlinray-release-pubkey.pem
 	else
 		KEEP_BACKUP_ON_EXIT="1"
 		echo_date "未持有完整备份校验标记，已跳过目录清理以保护用户原有节点与配置。"
@@ -1341,10 +1258,22 @@ install_file "$DIR/uninstall.sh" /koolshare/scripts/uninstall_merlinray.sh 0755
 install_file "$DIR/webs/Module_merlinray.asp" /koolshare/webs/Module_merlinray.asp 0644
 install_file "$DIR/res/merlinray.css" /koolshare/res/merlinray.css 0644
 install_file "$DIR/res/icon-merlinray.png" /koolshare/res/icon-merlinray.png 0644
+if [ -s "$DIR/res/release-pubkey.pem" ]; then
+	install_file "$DIR/res/release-pubkey.pem" /koolshare/merlinray/release-pubkey.pem 0644
+	install_file "$DIR/res/release-pubkey.pem" /koolshare/res/merlinray-release-pubkey.pem 0644
+fi
 
 [ -z "$(dbus get mr_mode 2>/dev/null)" ] && dbus set mr_mode="gfw"
 [ -z "$(dbus get mr_auto_sync 2>/dev/null)" ] && dbus set mr_auto_sync="1"
 [ -z "$(dbus get mr_enable 2>/dev/null)" ] && dbus set mr_enable="0"
+
+# Clear any stale v1.0.14+ atomic active-state cache if upgrading from a pre-1.0.14 release
+case "$PREV_VER" in
+	1.0.[0-9]|1.0.1[0-3])
+		dbus remove mr_active_state >/dev/null 2>&1 || true
+		rm -f /tmp/merlinray_active_gen.hw >/dev/null 2>&1 || true
+		;;
+esac
 
 # Migrate legacy xray.json schema and hydrate v1:/u1: node-table identity digests even when currently disabled
 if [ -s /koolshare/merlinray/xray.json ]; then
@@ -1382,6 +1311,6 @@ dbus set mr_skin="${UI_TYPE}"
 dbus remove mr_rollback_reason >/dev/null 2>&1 || true
 dbus remove mr_dns_restore_failed >/dev/null 2>&1 || true
 dbus remove mr_wd_front_cooldown >/dev/null 2>&1 || true
-rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts >/dev/null 2>&1 || true
+rm -f /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts /tmp/merlinray_reload_backoff >/dev/null 2>&1 || true
 
 exit_install 0

@@ -15,7 +15,13 @@ if [ -x /koolshare/scripts/mr_config.sh ]; then
 fi
 
 rm -rf /koolshare/merlinray /tmp/merlinray_tx.lock
-rm -f /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts /tmp/merlinray_tx.flock /tmp/.merlinray_table_ver /var/lock/merlinray.lock
+rm -f /var/run/merlinray_xray.live /tmp/merlinray_xray.live \
+      /var/run/merlinray_xray.pid /var/run/merlinray_cdns.pid \
+      /tmp/merlinray_xray.pid /tmp/merlinray_cdns.pid \
+      /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts \
+      /tmp/merlinray_reload_backoff /tmp/merlinray_active_gen.hw \
+      /tmp/merlinray_runtime_status.json \
+      /tmp/merlinray_tx.flock /tmp/.merlinray_table_ver /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \
       /koolshare/scripts/mr_config.sh \
@@ -24,7 +30,8 @@ rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/init.d/S99merlinray.sh
 rm -f /koolshare/webs/Module_merlinray.asp \
       /koolshare/res/merlinray.css \
-      /koolshare/res/icon-merlinray.png
+      /koolshare/res/icon-merlinray.png \
+      /koolshare/res/merlinray-release-pubkey.pem
 rm -f /tmp/upload/mr_log.txt /tmp/upload/mr_status.json
 
 for k in $(dbus list mr_ 2>/dev/null | cut -d '=' -f 1); do

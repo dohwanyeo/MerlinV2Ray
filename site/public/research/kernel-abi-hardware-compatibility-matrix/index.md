@@ -8,7 +8,7 @@
 
 ## 现场 SSH 终端核验与处置速查表
 
-| 离线包文件 | 适用架构与内核 | v1.0.13 精确体积 (字节) | 典型代表路由器 |
+| 离线包文件 | 适用架构与内核 | v1.0.14 精确体积 (字节) | 典型代表路由器 |
 | --- | --- | --- | --- |
 | merlinray_hnd_v8.tar.gz | aarch64 (64 位) · Linux 4.1 / 4.19 | 7.27 MiB (7,620,414 B) | RT-AX86U / PRO、RT-AX88U / PRO、GT-AX6000、RT-AC86U、RT-BE88U、GT-BE98 |
 | merlinray_hnd.tar.gz | armv7l (32 位) · Linux 4.1 / 4.19 | 7.16 MiB (7,510,499 B) | TUF-AX3000 / V2、TUF-AX5400、RT-AX58U、RT-AX82U、RT-AX56U、RT-BE58U |

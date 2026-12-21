@@ -2,6 +2,7 @@
 # Build 7-platform clean MerlinV2Ray offline tarballs (< 10MB each)
 # - Linux 4.1 / 4.4 / 4.19 / 5.4 platforms (hnd, hnd_v8, qca, mtk, ipq32, ipq64): Xray-core v26.11.9
 # - Legacy Linux 2.6.36 platform (arm): Xray-core v25.1.30 compiled with Go 1.23 (official Linux 2.6.32+ ABI support)
+# - Deterministic RSA-2048 SHA-256 signing of sha256sum.txt and version.json when signing key is supplied
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -183,7 +184,7 @@ pack_platform() {
 	cp -f "${WORK_DIR}/rules/gfwlist.txt" "${stage}/rules/gfwlist.txt"
 	cp -f "${WORK_DIR}/rules/chnroute.txt" "${stage}/rules/chnroute.txt"
 
-	find "${stage}" -type f \( -name "*.sh" -o -name "*.asp" -o -name "*.css" -o -name "*.txt" -o -name "version" -o -name ".arch" -o -name ".valid" \) -exec sed -i 's/\r$//' {} +
+	find "${stage}" -type f \( -name "*.sh" -o -name "*.asp" -o -name "*.css" -o -name "*.pem" -o -name "*.txt" -o -name "version" -o -name ".arch" -o -name ".valid" \) -exec sed -i 's/\r$//' {} +
 	chmod 0755 "${stage}" "${stage}/bin" "${stage}/rules" "${stage}/scripts" "${stage}/webs" "${stage}/res"
 	chmod 0755 "${stage}/install.sh" "${stage}/uninstall.sh" "${stage}/bin/xray" "${stage}/bin/chinadns-ng" "${stage}/scripts/"*.sh
 	chmod 0644 "${stage}/webs/Module_merlinray.asp" "${stage}/res/"* "${stage}/rules/"* "${stage}/version" "${stage}/.arch" "${stage}/.valid"
@@ -236,7 +237,49 @@ Path("version.json").write_text(json.dumps({
     "chinadns_ng": ctag,
     "packages": pkgs,
 }, indent=2) + "\n", encoding="utf-8")
+
+# A5: Auto-generate RELEASE_NOTES.md 7-package byte counts, MiB values, and MiB range directly from built dist artifacts
+rn_path = Path("..") / "RELEASE_NOTES.md"
+if rn_path.is_file():
+    import re
+    rn_txt = rn_path.read_text(encoding="utf-8")
+    mibs = [p["mib"] for p in pkgs.values()]
+    min_mib, max_mib = min(mibs), max(mibs)
+    rn_txt = re.sub(
+        r"### 7 大平台离线安装包（单包 `[0-9.]+ ~ [0-9.]+ MiB`",
+        f"### 7 大平台离线安装包（单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`",
+        rn_txt,
+    )
+    for plat, meta in pkgs.items():
+        fname = re.escape(meta["filename"])
+        rn_txt = re.sub(
+            rf"(- `{fname}` \()`[0-9.]+ MiB`, `[0-9,]+ B`(\))",
+            rf"\g<1>`{meta['mib']:.2f} MiB`, `{meta['bytes']:,} B`\g<2>",
+            rn_txt,
+        )
+    rn_path.write_text(rn_txt.replace("\r\n", "\n"), encoding="utf-8")
 PY
+
+SIGN_KEY_TMP=""
+SIGN_KEY_PATH="${MERLINV2RAY_SIGNING_KEY:-}"
+if [ -z "${SIGN_KEY_PATH}" ] && [ -n "${MERLINV2RAY_RELEASE_PRIVKEY_B64:-}" ]; then
+	SIGN_KEY_TMP="$(mktemp)"
+	chmod 0600 "${SIGN_KEY_TMP}"
+	printf '%s' "${MERLINV2RAY_RELEASE_PRIVKEY_B64}" | base64 -d > "${SIGN_KEY_TMP}"
+	SIGN_KEY_PATH="${SIGN_KEY_TMP}"
+fi
+if [ -n "${SIGN_KEY_PATH}" ] && [ -s "${SIGN_KEY_PATH}" ]; then
+	PUBKEY_PEM="${ROOT_DIR}/plugin/merlinray/res/release-pubkey.pem"
+	for mfile in sha256sum.txt version.json; do
+		openssl dgst -sha256 -sign "${SIGN_KEY_PATH}" -out "${mfile}.sig.bin" "${mfile}"
+		openssl dgst -sha256 -verify "${PUBKEY_PEM}" -signature "${mfile}.sig.bin" "${mfile}" >/dev/null
+		openssl base64 -A -in "${mfile}.sig.bin" > "${mfile}.sig"
+		printf '\n' >> "${mfile}.sig"
+		rm -f "${mfile}.sig.bin"
+	done
+	echo ">>> [Signed] Verified deterministic RSA-2048 signatures: sha256sum.txt.sig & version.json.sig"
+fi
+[ -n "${SIGN_KEY_TMP}" ] && rm -f "${SIGN_KEY_TMP}"
 popd >/dev/null
 
 ls -lh "${OUT_DIR}"

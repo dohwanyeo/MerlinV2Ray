@@ -1,17 +1,10 @@
 #!/bin/sh
-# MerlinV2Ray live dual-process status, schema/loaded-hash sync & DNS frontend probe
+# MerlinV2Ray live dual-process status, 4-way S1/I3 identity sync & DNS frontend probe
 
 . /koolshare/scripts/mr_base.sh
 
 mr_jesc() {
-	printf '%s' "$1" | awk '{
-		gsub(/\\/, "\\\\")
-		gsub(/"/, "\\\"")
-		gsub(/\r/, "")
-		gsub(/\n/, " ")
-		gsub(/\t/, " ")
-		printf "%s", $0
-	}'
+	mr_jesc_str "$1"
 }
 
 probe_status() {
@@ -25,16 +18,25 @@ probe_status() {
 	schema_ok="false"
 	mr_verify_xray_schema "$MR_XRAY_JSON" && schema_ok="true"
 
-	disk_hash=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null || true)
-	loaded_hash=$(mr_get mr_loaded_cfg_hash)
-	cfg_synced="false"
-	[ -n "$disk_hash" ] && [ "$disk_hash" = "$loaded_hash" ] && cfg_synced="true"
-
-	both_up="false"
-	if mr_check_runtime_health; then
-		both_up="true"
+	if mr_is_reselect_required; then
+		reselect_req="1"
+	else
+		reselect_req="0"
 	fi
 
+	# I3: running=true iff disk, loaded_cfg_hash, atomic DBus state, and process-bound .live all agree and reselect is not pending.
+	cfg_synced=false
+	if [ "$reselect_req" = "0" ] && mr_config_in_sync "$xray_pid"; then
+		cfg_synced=true
+	fi
+	runtime_ready=false
+	if [ -n "$xray_pid" ] && [ -n "$cdns_pid" ] && mr_runtime_ports_ok; then
+		runtime_ready=true
+	fi
+	both_up=false
+	if [ "$runtime_ready" = true ] && [ "$cfg_synced" = true ] && [ "$schema_ok" = true ] && [ "$reselect_req" = "0" ]; then
+		both_up=true
+	fi
 	enabled_flag="$(mr_get mr_enable)"
 	dns_front_ok="skip"
 	front_port="53"
@@ -75,7 +77,7 @@ probe_status() {
 		if curl -4fsSI --connect-timeout 3 --max-time 5 "http://connectivitycheck.platform.hicloud.com/generate_204" >/dev/null 2>&1; then
 			cn_ok="ok"
 		fi
-		if [ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
+		if { [ "$both_up" = "true" ] || [ "$runtime_ready" = "true" ]; } && [ "$dns_front_ok" != "0" ] && curl -4fsSI --connect-timeout 4 --max-time 7 -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1; then
 			intl_ok="ok"
 		fi
 	else
@@ -83,25 +85,26 @@ probe_status() {
 		[ "$both_up" = "true" ] && [ "$dns_front_ok" != "0" ] && intl_ok="running"
 	fi
 
-	if mr_is_reselect_required; then
-		reselect_req="1"
-	else
-		reselect_req="0"
-	fi
 	dns_restore_fail="$(mr_get mr_dns_restore_failed)"
 	[ "$dns_restore_fail" = "1" ] || dns_restore_fail="0"
 	[ "$enabled_flag" = "1" ] && st_en="1" || st_en="0"
+	st_act_fp=""
 	if [ "$reselect_req" = "1" ]; then
 		st_act_id=""
 		st_act_nm=""
 	else
-		st_act_id="$(mr_jesc "$(mr_get mr_active_node)")"
-		st_act_nm="$(mr_jesc "$(mr_get mr_active_name)")"
+		if [ "$cfg_synced" != true ]; then
+			am_id=$(mr_get mr_active_node)
+			am_name=$(mr_get mr_active_name)
+			am_fp=$(mr_get mr_active_fp)
+		fi
+		st_act_id="$(mr_jesc "$am_id")"
+		st_act_nm="$(mr_jesc "$am_name")"
+		st_act_fp="$(mr_jesc "$am_fp")"
 	fi
 	st_ver="$(mr_jesc "$(mr_get mr_node_list_ver)")"
 	st_cnt="$(mr_jesc "$(mr_get mr_node_count)")"
 	st_mode="$(mr_jesc "$(mr_get mr_mode)")"
-	# Authoritative node-table version derived from nodes.tsv itself (cached by file digest)
 	st_tbl="v1:empty"
 	if [ -s "$MR_NODES_TSV" ]; then
 		st_tbl=""
@@ -117,13 +120,15 @@ probe_status() {
 		fi
 	fi
 	st_tbl="$(mr_jesc "$st_tbl")"
-	status_json=$(printf '{"running":%s,"degraded":%s,"enabled":"%s","schema_7914":%s,"cfg_synced":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_node":"%s","active_name":"%s","node_list_ver":"%s","node_count":"%s","table_ver":"%s","mode":"%s","reselect_required":"%s"}' \
-		"$both_up" "$degraded" "$st_en" "$schema_ok" "$cfg_synced" \
+	status_json=$(printf '{"running":%s,"degraded":%s,"enabled":"%s","schema_7914":%s,"cfg_synced":%s,"runtime_ready":%s,"DNS_FRONT_OK":"%s","dns_front_port":"%s","dns_front_owner":"%s","dns_restore_failed":"%s","xray_pid":"%s","cdns_pid":"%s","xray_version":"%s","cn":"%s","intl":"%s","active_node":"%s","active_name":"%s","active_fp":"%s","node_list_ver":"%s","node_count":"%s","table_ver":"%s","mode":"%s","reselect_required":"%s"}' \
+		"$both_up" "$degraded" "$st_en" "$schema_ok" "$cfg_synced" "$runtime_ready" \
 		"$dns_front_ok" "$front_port" "$front_owner" "$dns_restore_fail" \
 		"$xray_pid" "$cdns_pid" "$(mr_jesc "$xray_ver")" "$cn_ok" "$intl_ok" \
-		"$st_act_id" "$st_act_nm" "$st_ver" "$st_cnt" "$st_tbl" "$st_mode" "$reselect_req")
+		"$st_act_id" "$st_act_nm" "$st_act_fp" "$st_ver" "$st_cnt" "$st_tbl" "$st_mode" "$reselect_req")
 
-	mr_set mr_runtime_status "$status_json"
+	# P3-8: write runtime telemetry to tmpfs RAM (/tmp) instead of DBus/skipd to avoid JFFS flash write amplification
+	st_tmp="${MR_RUNTIME_STATUS_FILE}.$$"
+	printf '%s\n' "$status_json" >"$st_tmp" 2>/dev/null && mv -f "$st_tmp" "$MR_RUNTIME_STATUS_FILE" 2>/dev/null || rm -f "$st_tmp" >/dev/null 2>&1 || true
 	if [ -n "$2" ]; then
 		http_response "$status_json"
 	else

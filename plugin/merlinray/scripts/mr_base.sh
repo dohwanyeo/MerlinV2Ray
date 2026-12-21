@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared POSIX helpers for MerlinV2Ray scripts (BusyBox ash compatible)
+# Shared POSIX helpers for MerlinV2Ray scripts (BusyBox ash compatible, zero Python dependency)
 
 [ -f /koolshare/scripts/base.sh ] && . /koolshare/scripts/base.sh
 
@@ -11,14 +11,19 @@ MR_RULES="$MR_DIR/rules"
 MR_XRAY_JSON="$MR_DIR/xray.json"
 MR_NODES_TSV="$MR_DIR/nodes.tsv"
 MR_RESELECT_FILE="$MR_DIR/reselect_required"
+MR_PUBKEY_FILE="$MR_DIR/release-pubkey.pem"
 MR_LOG="/tmp/upload/mr_log.txt"
 MR_LOCK="/var/lock/merlinray.lock"
+MR_RUNTIME_STATUS_FILE="/tmp/merlinray_runtime_status.json"
+MR_RELOAD_BACKOFF_FILE="/tmp/merlinray_reload_backoff"
+MR_GEN_HW_FILE="/tmp/merlinray_active_gen.hw"
 if [ -d /var/run ] && [ -w /var/run ]; then
 	MR_PID_DIR="/var/run"
 else
 	MR_PID_DIR="/tmp"
 fi
 MR_XRAY_PIDFILE="$MR_PID_DIR/merlinray_xray.pid"
+MR_LIVE_STATE="$MR_PID_DIR/merlinray_xray.live"
 MR_CDNS_PIDFILE="$MR_PID_DIR/merlinray_cdns.pid"
 MR_REDIR_PORT="3333"
 MR_SOCKS_PORT="23456"
@@ -70,6 +75,17 @@ mr_restore_kv() {
 	else
 		mr_del_checked "$mrk_k" || dbus remove "$mrk_k" >/dev/null 2>&1 || true
 	fi
+}
+
+mr_jesc_str() {
+	printf '%s' "$1" | awk '{
+		gsub(/\\/, "\\\\")
+		gsub(/"/, "\\\"")
+		gsub(/\r/, "")
+		gsub(/\n/, " ")
+		gsub(/\t/, " ")
+		printf "%s", $0
+	}'
 }
 
 mr_mono_sec() {
@@ -198,7 +214,6 @@ mr_with_tx_lock() {
 			tx_empty_grace=0
 			[ -e "$tx_lck" ] || tx_reclaimed="1"
 		fi
-		# Every retry path (including failed stale-lock cleanup) shares one monotonic deadline
 		tx_wait=$((tx_wait + 1))
 		tx_now=$(mr_mono_sec)
 		if [ $((tx_now - tx_t0)) -ge 30 ] || [ "$tx_wait" -ge 240 ]; then
@@ -293,6 +308,8 @@ mr_v6only_inodes() {
 	return 0
 }
 
+# Pure BusyBox/POSIX check for whether an IPv6 [::]:port socket accepts IPv4 packets
+# when older iproute2 ss omits v6only:1 metadata.
 mr_v6wild_covers_ipv4() {
 	vw_port="$1"
 	vw_host="${2:-127.0.0.1}"
@@ -303,64 +320,6 @@ mr_v6wild_covers_ipv4() {
 			printf '0\n'
 			return 0
 		fi
-	fi
-	if type python3 >/dev/null 2>&1; then
-		vw_py=$(python3 - "$vw_port" "$vw_host" <<'PY' 2>/dev/null || echo "unknown"
-import errno, socket, sys
-port = int(sys.argv[1])
-fb = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else "127.0.0.1"
-used4 = set()
-for fn, off in (("/proc/net/udp", 0), ("/proc/net/udp6", 24)):
-    try:
-        with open(fn, "r") as f:
-            next(f, None)
-            for ln in f:
-                ps = ln.split()
-                if len(ps) > 1 and ":" in ps[1]:
-                    ah, ph = ps[1].split(":", 1)
-                    ah = ah.upper()
-                    if int(ph, 16) != port:
-                        continue
-                    if off == 0 and len(ah) == 8:
-                        raw = bytes.fromhex(ah)
-                        used4.add(socket.inet_ntoa(raw[::-1] if sys.byteorder == "little" else raw))
-                    elif off == 24 and len(ah) == 32 and ah[:24] in ("0000000000000000FFFF0000", "00000000000000000000FFFF"):
-                        raw = bytes.fromhex(ah[24:])
-                        used4.add(socket.inet_ntoa(raw[::-1] if ah[:24].endswith("FFFF0000") else raw))
-    except Exception:
-        pass
-if "0.0.0.0" in used4:
-    print("0")
-    sys.exit(0)
-cands = []
-for h in (fb, "127.0.0.1", "127.254.254.53"):
-    if h and h != "0.0.0.0" and h not in used4 and h not in cands:
-        cands.append(h)
-for h in cands:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.bind((h, port))
-        print("0")
-        sys.exit(0)
-    except OSError as e:
-        if e.errno == errno.EADDRINUSE:
-            print("1")
-            sys.exit(0)
-        if e.errno == errno.EADDRNOTAVAIL:
-            continue
-        break
-    finally:
-        s.close()
-print("0" if used4 else "unknown")
-PY
-)
-		vw_py=$(printf '%s' "$vw_py" | tr -d '\r\n ')
-		if [ "$vw_py" = "0" ] || [ "$vw_py" = "1" ]; then
-			printf '%s\n' "$vw_py"
-			return 0
-		fi
-	fi
-	if [ -r /proc/net/udp ]; then
 		if awk -v h="$vw_host" -v p=":${vw_hex}" '
 		BEGIN {
 			n = split(h, o, ".")
@@ -376,12 +335,33 @@ PY
 			return 0
 		fi
 	fi
-	vw_dns=$(mr_probe_dns_one "$vw_host" "$vw_port" "www.qq.com" | tr -d '\r\n ')
-	if [ "$vw_dns" = "1" ]; then
-		printf '1\n'
-	else
-		printf '0\n'
+	if type dig >/dev/null 2>&1; then
+		vw_out=$(mr_run_short_timeout dig +time=1 +tries=1 -p "$vw_port" "@${vw_host}" "www.qq.com" A 2>&1 || true)
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(status:|connection timed out)'; then
+			printf '1\n'
+			return 0
+		fi
 	fi
+	if type nslookup >/dev/null 2>&1; then
+		if nslookup --help 2>&1 | grep -qi 'busybox'; then
+			vw_out=$(mr_run_short_timeout nslookup "www.qq.com" "${vw_host}:${vw_port}" 2>&1 || true)
+		else
+			vw_out=$(mr_run_short_timeout nslookup "-port=${vw_port}" -timeout=1 -retry=1 "www.qq.com" "$vw_host" 2>&1 || true)
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(^Server:|timed out|can'\''t resolve|can'\''t find|SERVFAIL|NXDOMAIN|REFUSED)'; then
+			printf '1\n'
+			return 0
+		fi
+	fi
+	printf '0\n'
 }
 
 mr_udp_host_port_listening() {
@@ -557,6 +537,369 @@ mr_str_sha256() {
 	fi
 }
 
+mr_start_ticks() {
+	case "$1" in ''|*[!0-9]*) return 1 ;; esac
+	awk '{sub(/^.*\) /,""); if ($20 ~ /^[0-9]+$/) print $20}' "/proc/$1/stat" 2>/dev/null
+}
+
+mr_valid_digest() {
+	case "$1" in *[!0-9a-f]*) return 1 ;; esac
+	[ "${#1}" = 64 ]
+}
+
+# Pure POSIX awk recursive JSON parser + key-sorted canonical serializer (BusyBox 1.25/1.36 compatible, zero asort/python3).
+# mode="norm": canonicalizes input JSON value (stripping volatile "useSystemCA" keys and sorting all object keys).
+# mode="extract_proxy": parses multi-line or single-line xray.json and outputs canonicalized outbounds[tag=="proxy"].
+mr_json_canon_awk() {
+	jca_mode="$1"
+	shift
+	awk -v MODE="$jca_mode" '
+	function skip_ws(   c) {
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == " " || c == "\t" || c == "\r" || c == "\n") POS++
+			else break
+		}
+	}
+	function parse_str(   start, c, esc) {
+		if (substr(SRC, POS, 1) != "\"") { ERR = 1; return "" }
+		start = POS
+		POS++
+		esc = 0
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (esc) {
+				esc = 0
+				POS++
+			} else if (c == "\\") {
+				esc = 1
+				POS++
+			} else if (c == "\"") {
+				POS++
+				return substr(SRC, start, POS - start)
+			} else {
+				POS++
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function unquote_simple(q,   inner) {
+		if (length(q) < 2) return ""
+		inner = substr(q, 2, length(q) - 2)
+		gsub(/\\"/, "\"", inner)
+		gsub(/\\\\/, "\\", inner)
+		return inner
+	}
+	function parse_prim(   start, c, tok) {
+		start = POS
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == "," || c == "}" || c == "]" || c == " " || c == "\t" || c == "\r" || c == "\n") break
+			POS++
+		}
+		tok = substr(SRC, start, POS - start)
+		if (tok == "true" || tok == "false" || tok == "null" || tok ~ /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/) {
+			return tok
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_arr(depth, is_outbounds,   out, first, elem) {
+		POS++
+		skip_ws()
+		if (substr(SRC, POS, 1) == "]") { POS++; return "[]" }
+		out = "["
+		first = 1
+		while (POS <= LEN && !ERR) {
+			LAST_OBJ_TAG = ""
+			elem = parse_val(depth + 1, 0)
+			if (ERR) return ""
+			if (is_outbounds && PROXY_FOUND == "" && LAST_OBJ_TAG == "\"proxy\"") {
+				PROXY_FOUND = elem
+			}
+			out = out (first ? "" : ",") elem
+			first = 0
+			skip_ws()
+			if (substr(SRC, POS, 1) == ",") {
+				POS++
+				skip_ws()
+			} else if (substr(SRC, POS, 1) == "]") {
+				POS++
+				return out "]"
+			} else {
+				ERR = 1
+				return ""
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_obj(depth,   id, cnt, k, v, my_tag, i, j, tk, tv, out) {
+		POS++
+		skip_ws()
+		if (substr(SRC, POS, 1) == "}") { POS++; LAST_OBJ_TAG = ""; return "{}" }
+		OBJ_SEQ++
+		id = OBJ_SEQ
+		cnt = 0
+		my_tag = ""
+		while (POS <= LEN && !ERR) {
+			skip_ws()
+			k = parse_str()
+			if (ERR) return ""
+			skip_ws()
+			if (substr(SRC, POS, 1) != ":") { ERR = 1; return "" }
+			POS++
+			skip_ws()
+			v = parse_val(depth + 1, (depth == 0 && k == "\"outbounds\"") ? 1 : 0)
+			if (ERR) return ""
+			if (k == "\"tag\"") my_tag = v
+			if (k != "\"useSystemCA\"") {
+				cnt++
+				OK[id, cnt] = k
+				OV[id, cnt] = v
+			}
+			skip_ws()
+			if (substr(SRC, POS, 1) == ",") {
+				POS++
+				skip_ws()
+			} else if (substr(SRC, POS, 1) == "}") {
+				POS++
+				for (i = 2; i <= cnt; i++) {
+					tk = OK[id, i]
+					tv = OV[id, i]
+					j = i - 1
+					while (j >= 1 && OK[id, j] > tk) {
+						OK[id, j + 1] = OK[id, j]
+						OV[id, j + 1] = OV[id, j]
+						j--
+					}
+					OK[id, j + 1] = tk
+					OV[id, j + 1] = tv
+				}
+				out = "{"
+				for (i = 1; i <= cnt; i++) {
+					out = out (i > 1 ? "," : "") OK[id, i] ":" OV[id, i]
+					delete OK[id, i]
+					delete OV[id, i]
+				}
+				LAST_OBJ_TAG = my_tag
+				return out "}"
+			} else {
+				ERR = 1
+				return ""
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_val(depth, is_outbounds,   c) {
+		skip_ws()
+		if (POS > LEN) { ERR = 1; return "" }
+		c = substr(SRC, POS, 1)
+		if (c == "{") return parse_obj(depth)
+		if (c == "[") return parse_arr(depth, is_outbounds)
+		if (c == "\"") return parse_str()
+		return parse_prim()
+	}
+	BEGIN { SRC = ""; ERR = 0; OBJ_SEQ = 0; PROXY_FOUND = "" }
+	{ SRC = SRC (NR > 1 ? "\n" : "") $0 }
+	END {
+		LEN = length(SRC)
+		POS = 1
+		res = parse_val(0, 0)
+		skip_ws()
+		if (ERR || POS <= LEN) exit 1
+		if (MODE == "extract_proxy") {
+			if (PROXY_FOUND == "") exit 1
+			printf "%s\n", PROXY_FOUND
+			exit 0
+		}
+		printf "%s", res
+		exit 0
+	}' "$@" 2>/dev/null
+}
+
+mr_norm_outbound_identity() {
+	[ -n "$1" ] || return 1
+	printf '%s' "$1" | mr_json_canon_awk norm
+}
+
+mr_extract_cfg_proxy_outbound() {
+	ecp_cfg="$1"
+	[ -s "$ecp_cfg" ] || return 1
+	mr_json_canon_awk extract_proxy "$ecp_cfg"
+}
+
+# S1 Single Process-Bound Runtime Identity Record:
+# <pid> <start_ticks> <cfg_sha256> <node_fp> <name_sha256> <mode> <generation>
+# Never stores raw node names, hostnames, URIs, or credentials.
+mr_read_live_state() {
+	[ -n "$1" ] && [ -f "$MR_LIVE_STATE" ] && [ ! -L "$MR_LIVE_STATE" ] || return 1
+	ls_pid=""; ls_ticks=""; ls_cfg=""; ls_fp=""; ls_label=""; ls_mode=""; ls_gen=""; ls_tail=""
+	read -r ls_pid ls_ticks ls_cfg ls_fp ls_label ls_mode ls_gen ls_tail <"$MR_LIVE_STATE" || return 1
+	[ "$ls_pid" = "$1" ] && [ -n "$ls_ticks" ] && [ -z "$ls_tail" ] || return 1
+	mr_valid_digest "$ls_cfg" && mr_valid_digest "$ls_fp" && mr_valid_digest "$ls_label" || return 1
+	case "$ls_mode" in gfw|chn|global) ;; *) return 1 ;; esac
+	case "$ls_gen" in ''|0|*[!0-9]*) return 1 ;; esac
+	[ "$(mr_start_ticks "$1")" = "$ls_ticks" ]
+}
+
+mr_write_live_state() {
+	(
+		umask 077
+		lw_pid="$1"
+		lw_cfg="$2"
+		lw_fp="$3"
+		lw_label="$4"
+		lw_mode="${5:-gfw}"
+		lw_gen="${6:-1}"
+		case "$lw_mode" in gfw|chn|global) ;; *) lw_mode="gfw" ;; esac
+		case "$lw_gen" in ''|0|*[!0-9]*) lw_gen="1" ;; esac
+		lw_ticks=$(mr_start_ticks "$lw_pid") || exit 1
+		[ -n "$lw_ticks" ] && mr_valid_digest "$lw_cfg" && mr_valid_digest "$lw_fp" && mr_valid_digest "$lw_label" || exit 1
+		lw_tmp="$MR_LIVE_STATE.$$"
+		(set -C; printf '%s %s %s %s %s %s %s\n' "$lw_pid" "$lw_ticks" "$lw_cfg" "$lw_fp" "$lw_label" "$lw_mode" "$lw_gen" >"$lw_tmp") || exit 1
+		if [ "$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN")" = "$lw_pid" ] &&
+		   [ "$(mr_start_ticks "$lw_pid")" = "$lw_ticks" ] && mv -f "$lw_tmp" "$MR_LIVE_STATE"; then
+			exit 0
+		fi
+		rm -f "$lw_tmp"
+		exit 1
+	)
+}
+
+# S2 Single Atomic JSON DBus Active State:
+# {"gen":<int>,"fp":"<64hex>","name":"...","host":"...","proto":"...","rot_fp":"...","other_fps":"...","row":<int>}
+mr_parse_active_state_raw() {
+	pas_raw="$1"
+	[ -n "$pas_raw" ] || return 1
+	pas_parsed=$(printf '%s' "$pas_raw" | awk '
+	function unesc(s,   out, i, c) {
+		out = ""
+		i = 1
+		while (i <= length(s)) {
+			c = substr(s, i, 1)
+			if (c == "\\" && i < length(s)) {
+				i++
+				out = out substr(s, i, 1)
+			} else {
+				out = out c
+			}
+			i++
+		}
+		return out
+	}
+	function jstr(src, key,   pat, rest, i, c, esc) {
+		pat = "\"" key "\"[ \t]*:[ \t]*\""
+		if (!match(src, pat)) return ""
+		rest = substr(src, RSTART + RLENGTH)
+		esc = 0
+		for (i = 1; i <= length(rest); i++) {
+			c = substr(rest, i, 1)
+			if (esc) esc = 0
+			else if (c == "\\") esc = 1
+			else if (c == "\"") return unesc(substr(rest, 1, i - 1))
+		}
+		return ""
+	}
+	function jint(src, key,   pat, rest) {
+		pat = "\"" key "\"[ \t]*:[ \t]*"
+		if (!match(src, pat)) return ""
+		rest = substr(src, RSTART + RLENGTH)
+		if (match(rest, /^[0-9]+/)) return substr(rest, RSTART, RLENGTH)
+		return ""
+	}
+	{
+		s = $0
+		if (s !~ /^\{.*\}$/) exit 1
+		gen = jint(s, "gen")
+		row = jint(s, "row")
+		fp = jstr(s, "fp")
+		nm = jstr(s, "name")
+		ho = jstr(s, "host")
+		pr = jstr(s, "proto")
+		rfp = jstr(s, "rot_fp")
+		ofp = jstr(s, "other_fps")
+		if (gen == "" || gen + 0 < 1 || fp !~ /^[0-9a-f]{64}$/ || nm == "" || ho == "") exit 1
+		printf "%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n", gen, fp, nm, ho, pr, rfp, ofp, row
+	}' 2>/dev/null) || return 1
+	as_gen=$(printf '%s\n' "$pas_parsed" | sed -n '1p')
+	as_fp=$(printf '%s\n' "$pas_parsed" | sed -n '2p')
+	as_name=$(printf '%s\n' "$pas_parsed" | sed -n '3p')
+	as_host=$(printf '%s\n' "$pas_parsed" | sed -n '4p')
+	as_proto=$(printf '%s\n' "$pas_parsed" | sed -n '5p')
+	as_rot_fp=$(printf '%s\n' "$pas_parsed" | sed -n '6p')
+	as_other_fps=$(printf '%s\n' "$pas_parsed" | sed -n '7p')
+	as_row=$(printf '%s\n' "$pas_parsed" | sed -n '8p')
+	[ -n "$as_gen" ] && mr_valid_digest "$as_fp" && [ -n "$as_name" ] && [ -n "$as_host" ]
+}
+
+mr_read_gen_hw() {
+	rgh_v=""
+	if [ -f "$MR_GEN_HW_FILE" ]; then
+		rgh_v=$(sed -n '1p' "$MR_GEN_HW_FILE" 2>/dev/null | tr -d '\r\n ')
+	fi
+	case "$rgh_v" in ''|*[!0-9]*) rgh_v="0" ;; esac
+	printf '%s\n' "$rgh_v"
+}
+
+mr_record_gen_hw() {
+	wgh_v="$1"
+	case "$wgh_v" in ''|0|*[!0-9]*) return 0 ;; esac
+	wgh_cur=$(mr_read_gen_hw)
+	if [ "$wgh_v" -ge "$wgh_cur" ] 2>/dev/null; then
+		wgh_tmp="${MR_GEN_HW_FILE}.$$"
+		printf '%s\n' "$wgh_v" >"$wgh_tmp" 2>/dev/null && mv -f "$wgh_tmp" "$MR_GEN_HW_FILE" 2>/dev/null || rm -f "$wgh_tmp" >/dev/null 2>&1 || true
+	fi
+}
+
+mr_next_active_gen() {
+	nag_max=$(mr_read_gen_hw)
+	nag_raw=$(mr_get mr_active_state)
+	if [ -n "$nag_raw" ] && mr_parse_active_state_raw "$nag_raw"; then
+		[ "$as_gen" -gt "$nag_max" ] 2>/dev/null && nag_max="$as_gen"
+	fi
+	nag_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+	if [ -n "$nag_xpid" ] && mr_read_live_state "$nag_xpid"; then
+		[ "$ls_gen" -gt "$nag_max" ] 2>/dev/null && nag_max="$ls_gen"
+	fi
+	printf '%s\n' "$((nag_max + 1))"
+}
+
+mr_read_active_state() {
+	ras_raw=$(mr_get mr_active_state)
+	mr_parse_active_state_raw "$ras_raw" || return 1
+	if [ "${1:-}" != "allow_stale_gen" ]; then
+		ras_hw=$(mr_read_gen_hw)
+		if [ "$ras_hw" -gt 0 ] 2>/dev/null && [ "$as_gen" -lt "$ras_hw" ] 2>/dev/null; then
+			return 1
+		fi
+		ras_xpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
+		if [ -n "$ras_xpid" ] && mr_read_live_state "$ras_xpid"; then
+			if [ "$as_gen" -lt "$ls_gen" ] 2>/dev/null; then
+				return 1
+			fi
+		fi
+		mr_record_gen_hw "$as_gen"
+	fi
+	return 0
+}
+
+# An explicit selection or successful sync may rename a node or advance generation without reload.
+# Never infer a new loaded configuration from disk or DBus here.
+mr_refresh_live_label() {
+	rl_pid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN") || return 0
+	mr_read_live_state "$rl_pid" || return 0
+	mr_read_active_state || return 0
+	[ "$as_fp" = "$ls_fp" ] || return 0
+	rl_name=$(mr_str_sha256 "$as_name") || return 0
+	[ "$rl_name" != "$ls_label" ] || [ "$as_gen" != "$ls_gen" ] || return 0
+	[ "$(mr_get mr_loaded_cfg_hash)" = "$ls_cfg" ] &&
+		[ "$(mr_sha256 "$MR_XRAY_JSON")" = "$ls_cfg" ] || return 0
+	mr_write_live_state "$rl_pid" "$ls_cfg" "$ls_fp" "$rl_name" "$ls_mode" "$as_gen" || echo_date "未能更新运行中节点名称摘要。"
+}
+
 mr_runtime_ports_ok() {
 	if mr_is_elf "$MR_XRAY_BIN" || [ "${MR_ENFORCE_PORT_CHECK:-0}" = "1" ]; then
 		mr_tcp_port_listening "$MR_REDIR_PORT" || return 1
@@ -569,24 +912,67 @@ mr_runtime_ports_ok() {
 	return 0
 }
 
+# Validates that atomic mr_active_state, legacy display keys, xray.json, and nodes.tsv agree by node_fp.
+mr_active_matches_disk() {
+	mr_read_active_state || return 1
+	am_id="$as_row"
+	am_name="$as_name"
+	am_host="$as_host"
+	am_fp="$as_fp"
+	case "$am_id" in ''|0*|*[!0-9]*) return 1 ;; esac
+	# Detect any torn/partial legacy display cache drift
+	[ "$(mr_get mr_active_node)" = "$am_id" ] &&
+		[ "$(mr_get mr_active_name)" = "$am_name" ] &&
+		[ "$(mr_get mr_active_host)" = "$am_host" ] &&
+		[ "$(mr_get mr_active_fp)" = "$am_fp" ] || return 1
+	am_norm=$(mr_extract_cfg_proxy_outbound "$MR_XRAY_JSON") || return 1
+	[ -n "$am_norm" ] && [ "$am_fp" = "$(mr_str_sha256 "$am_norm")" ] || return 1
+	[ -s "$MR_NODES_TSV" ] || return 0
+	am_row=$(awk -F '\t' -v id="$am_id" '$1 == id {n++; row=$0} END {if(n!=1)exit 1; print row}' "$MR_NODES_TSV") || return 1
+	IFS='	' read -r am_row_id _am_proto am_row_name am_row_host _am_port am_row_ob <<ROW
+$am_row
+ROW
+	[ "$am_id" = "$am_row_id" ] && [ "$am_name" = "$am_row_name" ] &&
+		[ "$am_host" = "$am_row_host" ] && [ -n "$am_row_ob" ] &&
+		[ "$am_norm" = "$(mr_norm_outbound_identity "$am_row_ob")" ]
+}
+
+# I3 Strict 4-way truth requirement: disk, loaded_cfg_hash, atomic DBus state, AND process-bound .live record must all exist and match.
+mr_live_record_matches() {
+	[ -n "$1" ] && mr_read_live_state "$1" || return 1
+	mr_read_active_state || return 1
+	[ "$2" = "$ls_cfg" ] && [ "$as_fp" = "$ls_fp" ] || return 1
+	if [ "${3:-}" != "pending_label" ]; then
+		[ "$ls_label" = "$(mr_str_sha256 "$as_name")" ] || return 1
+		[ "$as_gen" -ge "$ls_gen" ] 2>/dev/null || return 1
+	fi
+	return 0
+}
+
+mr_config_in_sync() {
+	! mr_is_reselect_required || return 1
+	[ -n "$1" ] || return 1
+	hs_disk=$(mr_sha256 "$MR_XRAY_JSON" 2>/dev/null) || return 1
+	hs_loaded=$(mr_get mr_loaded_cfg_hash)
+	[ -n "$hs_disk" ] && [ "$hs_disk" = "$hs_loaded" ] || return 1
+	mr_active_matches_disk || return 1
+	mr_live_record_matches "$1" "$hs_loaded" "${2:-}"
+}
+
 mr_check_runtime_health() {
 	hxpid=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
 	hcpid=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
 	[ -n "$hxpid" ] && [ -n "$hcpid" ] || return 1
 	mr_verify_xray_schema "$MR_XRAY_JSON" || return 1
-	hdisk=$(mr_sha256 "$MR_XRAY_JSON" || true)
-	hload=$(mr_get mr_loaded_cfg_hash)
-	[ -n "$hdisk" ] && [ "$hdisk" = "$hload" ] || return 1
+	mr_config_in_sync "$hxpid" "${1:-}" || return 1
 	mr_runtime_ports_ok || return 1
 	return 0
 }
 
-# Both owned daemons alive and listening (independent of on-disk xray.json drift)
 mr_runtime_procs_alive() {
 	rpa_x=$(mr_read_owned_pid "$MR_XRAY_PIDFILE" "$MR_XRAY_BIN" || true)
 	rpa_c=$(mr_read_owned_pid "$MR_CDNS_PIDFILE" "$MR_CDNS_BIN" || true)
 	[ -n "$rpa_x" ] && [ -n "$rpa_c" ] || return 1
-	[ -n "$(mr_get mr_loaded_cfg_hash)" ] || return 1
 	mr_runtime_ports_ok || return 1
 	return 0
 }
@@ -638,69 +1024,6 @@ mr_probe_dns_one() {
 	pdo_host="$1"
 	pdo_port="$2"
 	pdo_qname="$3"
-	if type python3 >/dev/null 2>&1; then
-		python3 - "$pdo_host" "$pdo_port" "$pdo_qname" <<'PY' 2>/dev/null || printf '0\n'
-import os, socket, struct, sys
-
-def skip_name(buf, off):
-    while off < len(buf):
-        ln = buf[off]
-        if ln == 0:
-            return off + 1
-        if (ln & 0xC0) == 0xC0:
-            return off + 2 if off + 1 < len(buf) else -1
-        if (ln & 0xC0) != 0:
-            return -1
-        off += 1 + ln
-    return -1
-
-def valid_dns_ip(r, tx):
-    if len(r) < 28 or r[:2] != tx or (r[2] & 0x80) == 0 or (r[3] & 0x0F) != 0:
-        return False
-    qdc = int.from_bytes(r[4:6], "big")
-    anc = int.from_bytes(r[6:8], "big")
-    if qdc < 1 or anc < 1:
-        return False
-    off = 12
-    for _ in range(qdc):
-        off = skip_name(r, off)
-        if off < 0 or off + 4 > len(r):
-            return False
-        off += 4
-    for _ in range(anc):
-        off = skip_name(r, off)
-        if off < 0 or off + 10 > len(r):
-            break
-        rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", r[off:off + 10])
-        off += 10
-        if off + rdlen > len(r):
-            break
-        rdata = r[off:off + rdlen]
-        off += rdlen
-        if rclass == 1:
-            if rtype == 1 and rdlen == 4 and rdata != b"\x00\x00\x00\x00":
-                return True
-            if rtype == 28 and rdlen == 16 and rdata != (b"\x00" * 16):
-                return True
-    return False
-
-host, port, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-tx = os.urandom(2)
-lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
-pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.settimeout(1.2)
-try:
-    s.sendto(pkt, (host, port))
-    r, _ = s.recvfrom(2048)
-    print("1" if valid_dns_ip(r, tx) else "0")
-except OSError:
-    print("0")
-finally:
-    s.close()
-PY
-		return 0
-	fi
 	if type dig >/dev/null 2>&1; then
 		pdo_ans=$(mr_run_short_timeout dig +time=2 +tries=1 +short -p "$pdo_port" "@${pdo_host}" "$pdo_qname" A 2>/dev/null || true)
 		if printf '%s\n' "$pdo_ans" | awk '
@@ -1293,13 +1616,66 @@ mr_dns_listening() {
 	mr_udp_port_listening "$MR_DNS_PORT"
 }
 
+mr_plugin_version() {
+	mpv_v=""
+	if [ -r "$MR_DIR/version" ]; then
+		mpv_v=$(sed -n '1p' "$MR_DIR/version" 2>/dev/null | tr -d '\r\n ')
+	fi
+	[ -n "$mpv_v" ] || mpv_v=$(mr_get mr_version)
+	[ -n "$mpv_v" ] || mpv_v="1.0.14"
+	printf '%s\n' "$mpv_v"
+}
+
+mr_cmp_dotted_ver() {
+	awk -v a="$1" -v b="$2" '
+	BEGIN {
+		if (a !~ /^[0-9]+(\.[0-9]+)*$/ || b !~ /^[0-9]+(\.[0-9]+)*$/) { print "invalid"; exit 0 }
+		na = split(a, pa, "."); nb = split(b, pb, ".")
+		n = (na > nb ? na : nb)
+		for (i = 1; i <= n; i++) {
+			va = (i <= na ? pa[i] + 0 : 0)
+			vb = (i <= nb ? pb[i] + 0 : 0)
+			if (va > vb) { print "1"; exit 0 }
+			if (va < vb) { print "-1"; exit 0 }
+		}
+		print "0"
+	}'
+}
+
+mr_fetch_manifest() {
+	url="$1"
+	dest="$2"
+	curl_bin=$(command -v curl 2>/dev/null || true)
+	[ -z "$curl_bin" ] && [ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
+	[ -z "$curl_bin" ] && [ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
+	[ -n "$curl_bin" ] || return 1
+	ua_ver=$(mr_plugin_version)
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/${ua_ver}"
+	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
+		if [ -s "$ca" ]; then
+			set -- "$@" --cacert "$ca"
+			break
+		fi
+	done
+	if mr_socks_listening; then
+		if "$curl_bin" "$@" -x "socks5h://127.0.0.1:${MR_SOCKS_PORT}" -o "$dest" "$url" 2>/dev/null; then
+			return 0
+		fi
+	fi
+	if "$curl_bin" "$@" -o "$dest" "$url" 2>/dev/null; then
+		return 0
+	fi
+	return 1
+}
+
 mr_fetch_url() {
 	url="$1"
 	dest="$2"
 	curl_bin="curl"
 	[ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
 	[ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
-	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/1.0.13"
+	ua_ver=$(mr_plugin_version)
+	set -- -4fsSL --connect-timeout 10 --max-time 45 -A "MerlinV2Ray/${ua_ver}"
 	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
 		if [ -s "$ca" ]; then
 			set -- "$@" --cacert "$ca"
@@ -1315,7 +1691,7 @@ mr_fetch_url() {
 		return 0
 	fi
 	if type wget >/dev/null 2>&1; then
-		wget -q -T 30 -O "$dest" "$url" 2>/dev/null && return 0
+		wget -q -T 30 -U "MerlinV2Ray/${ua_ver}" -O "$dest" "$url" 2>/dev/null && return 0
 	fi
 	return 1
 }

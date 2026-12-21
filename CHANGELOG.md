@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.14] - UNRELEASED
+
+- 单一 7 字段进程绑定 `.live` 运行记录与纯两态对账（`mr_base.sh`、`mr_sub.sh`、`mr_config.sh`、`mr_status.sh`、`sh/install.sh`）：`/var/run/merlinray_xray.live`（`0600` 权限）绑定 `pid`、`start_ticks`、`cfg_sha256`、`node_fp`、`name_sha256`、`mode` 与 `generation` 作为唯一运行时真相；`mr_live_reconcile` 退化为纯两态（记录存在则单向修复磁盘与 DBus 派生缓存且不重启存活 Xray，记录缺失则进入进程身份未知安全态），移除跨函数全局变量 `lr_allow_choices`；订阅更新删改原活动节点时保持现有 Xray 连接不断流并置 `reselect_required=1`（`S8a`）。
+- 原子 `mr_active_state` 单键提交与 `node_fp` 主键化（`mr_base.sh`、`mr_sub.sh`、`Module_merlinray.asp`）：合并活动节点六键为单键 JSON `mr_active_state` 加单调代际号 `gen`（综合 DBus、`/tmp/merlinray_active_gen.hw` 高水位与 `.live`），单次 `mr_set_checked` 原子提交；新增纯 POSIX `awk` 递归多行 JSON 键序规范化器 `mr_json_canon_awk` 生成 `node_fp` 主键，面板选点 RPC 同时核验 `ver`、`uid` 与 `fp`，同配置双别名切换免重启刷新标签，未变节点表零写入快速返回。
+- OpenSSL `RSA-2048` 签名验签、点分数字防降级、14 版历史清单固定摘要与仅 CA `curl` 清单传输（`mr_update.sh`、`sh/install.sh`、`mr_base.sh`、`scripts/build_packages.sh`）：内置 `RSA-2048` 公钥在解压前核验 `version.json.sig` 与 `sha256sum.txt.sig`；`upgrade` 与已装机安装通过 POSIX `awk` 点分数字比较强制要求 `online_ver > cur_ver`（相等报已最新返回 `0`，更小拒绝降级并提示改用 `rollback`，`A1`）；回滚至 `v1.0.0` 至 `v1.0.13` 强制核对内置 14 条官方 GitHub Release `sha256sum.txt` 固定 SHA-256 常量（`A2`）；`version.json`、`sha256sum.txt`、`version.json.sig`、`sha256sum.txt.sig` 四类清单文件仅走带 CA 校验的 `curl`，失败即中止且不回退无证书校验的 `wget`（`A3`）。
+- 局域网 `br0` `53` 劫持、白名单豁免 `853 (DoT)` 拦截与 `udp 443 (QUIC)` 回落防护（`mr_config.sh`、`mr_sub.sh`、`README.md`、`README.en.md`、`books/BOOK.md`）：`dnsmasq` 监听 `lan_ipaddr` 时由 `MR_LAN_DNS` 与 `MERLINRAY` 将局域网 `UDP/TCP 53` 透明重定向至本机前端端口；`MERLINRAY_FWD` 在两条 `TCP/UDP 853` `REJECT` 规则前各置一条 `mr_whitelist` 目的 `RETURN`（支持 `mr_custom_whitelist` 放行自有 DoT 服务器，文档 FAQ 明示安卓私人 DNS 严格模式与 iOS 加密 DNS 描述文件断网影响及配置方法，`A4`），并按 `gfw`/`chn`/`global` 模式拒绝代理目标的 `udp 443` 流量迫使平滑回落 `TCP 443`，移除入站无效 `quic` 嗅探；文档明示 IPv4 数据面边界与 `ChinaDNS-NG -N` 过滤 `AAAA` 行为。
+- 看门狗重载指数退避、运行状态改写 `tmpfs` 与移除 Python 回退（`mr_config.sh`、`mr_status.sh`、`mr_base.sh`、`sh/install.sh`）：看门狗对连续失败的 `do_reload` 按 `4m..30m` 指数退避，`teardown_dataplane if_taken_over` 仅在首次撤除接管配置时重启一次 `dnsmasq`；`mr_status.sh` 改写 `tmpfs` `/tmp/merlinray_runtime_status.json` 停止轮询写 `skipd`；彻底移除路由器脚本全部 Python 回退，`mr_fetch_url` 动态读取插件版本输出 `User-Agent`；`scripts/build_packages.sh` 自动从 `dist` 生成 `RELEASE_NOTES.md` 七包字节数与 MiB 区间（`A5`）。
+- 自动化验证与全量状态矩阵收口（`tests/state_matrix.sh`、`tests/sandbox_ash_e2e.sh`、`tests/lan_dataplane_p2.sh`、`tests/control_state.sh`、`tests/panel_recovery.cjs`）：新增 `7,776` 例笛卡尔积不变量与冷态活性恢复矩阵（`I1..I4` 及 `i2_liveness_checked` 冷启动恢复活性断言，`A7`）、三命名空间真包数据面套件（含白名单 `853` 放行与非白名单 `853` 拒绝断言）、`tmpfs chroot` 隔离沙盒 `32` 组故障回归与 `15` 例面板异步时序恢复单测。
+
 ## [1.0.13] - 2026-12-20
 
 - 停用与巡检串行化（`mr_config.sh`）：定时巡检 `watchdog` 与网络钩子 `nat` 改在共享事务锁内执行并在锁内重读启用开关，`stop` 首先写入 `mr_enable=0`，消除停用返回成功后巡检又拉起代理、DNS 与转发规则的竞态。

@@ -75,9 +75,9 @@ const MCP_TOOLS = [
   },
   {
     name: "merlinv2ray_package_manifest",
-    title: "Get v1.0.13 Offline Package Manifest",
+    title: "Get v1.0.14 Offline Package Manifest",
     description:
-      "Retrieve exact v1.0.13 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+      "Retrieve exact v1.0.14 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
     inputSchema: {
       type: "object",
       properties: {
@@ -311,7 +311,7 @@ function handleSearchForAgents(request, url) {
     });
   }
   const rawQ = (url.searchParams.get("q") || "").trim();
-  const displayQ = rawQ || "MerlinV2Ray v1.0.13 overview";
+  const displayQ = rawQ || "MerlinV2Ray v1.0.14 overview";
   const res = searchAll(rawQ);
   const lines = [
     `# Search results for: "${displayQ}"`,
@@ -455,7 +455,7 @@ function handleMcpRpcMessage(msg) {
           title: "MerlinV2Ray Router & Package Lookup",
         },
         instructions:
-          "Use merlinv2ray_match_router to map Asuswrt-Merlin / KoolCenter router models to verified v1.0.13 offline packages and SHA-256 digests, merlinv2ray_package_manifest to inspect exact archive bytes, and merlinv2ray_search_docs to search LAN SSH runbooks.",
+          "Use merlinv2ray_match_router to map Asuswrt-Merlin / KoolCenter router models to verified v1.0.14 offline packages and SHA-256 digests, merlinv2ray_package_manifest to inspect exact archive bytes, and merlinv2ray_search_docs to search LAN SSH runbooks.",
       },
     };
   }
@@ -660,18 +660,40 @@ function renderBrowserGuardHtml(targetUrl) {
 </html>`;
 }
 
-async function handleEdgeDownload(request, pathname, ctx) {
+async function handleEdgeDownload(request, pathname, env, ctx) {
   let upstreamUrl = null;
   let ttl = 600;
   let cacheControl = "public, max-age=600";
 
-  if (pathname === "/dl/version.json" || pathname === "/dl/latest/version.json") {
-    return jsonResponse(releaseManifest, 200, { "Cache-Control": "public, max-age=300" });
+  if (
+    pathname === "/dl/version.json" ||
+    pathname === "/dl/latest/version.json" ||
+    pathname === "/dl/version.json.sig" ||
+    pathname === "/dl/latest/version.json.sig" ||
+    pathname === "/dl/latest/sha256sum.txt" ||
+    pathname === "/dl/latest/sha256sum.txt.sig"
+  ) {
+    const assetRes = await env.ASSETS.fetch(new Request(new URL(pathname, request.url).toString(), { method: "GET" }));
+    if (assetRes.ok) {
+      const h = new Headers(assetRes.headers);
+      h.set("Content-Type", pathname.endsWith(".json") ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
+      h.set("Access-Control-Allow-Origin", "*");
+      h.set("Cache-Control", "public, max-age=300");
+      h.set("X-Content-Type-Options", "nosniff");
+      h.set("X-Robots-Tag", "noindex");
+      return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers: h });
+    }
+    if (pathname === "/dl/version.json" || pathname === "/dl/latest/version.json") {
+      return jsonResponse(releaseManifest, 200, { "Cache-Control": "public, max-age=300" });
+    }
+    if (pathname === "/dl/version.json.sig") {
+      upstreamUrl = `${REPO_RELEASE_BASE}/latest/download/version.json.sig`;
+    }
   }
 
   const mLatest = pathname.match(/^\/dl\/latest\/([a-zA-Z0-9._-]+)$/);
   const mVer = pathname.match(/^\/dl\/(v[0-9]+\.[0-9]+\.[0-9]+)\/([a-zA-Z0-9._-]+)$/);
-  if (mLatest) {
+  if (!upstreamUrl && mLatest) {
     upstreamUrl = `${REPO_RELEASE_BASE}/latest/download/${mLatest[1]}`;
     ttl = 600;
     cacheControl = "public, max-age=600";
@@ -687,13 +709,13 @@ async function handleEdgeDownload(request, pathname, ctx) {
 
   const cache = caches.default;
   const cacheUrl = new URL(request.url);
-  cacheUrl.searchParams.set("_epoch", "1.0.13");
+  cacheUrl.searchParams.set("_epoch", "1.0.14");
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   let resp = await cache.match(cacheKey);
   if (!resp) {
     const upstreamResp = await fetch(upstreamUrl, {
       redirect: "follow",
-      headers: { "User-Agent": "MerlinV2Ray-EdgeMirror/1.0.13" },
+      headers: { "User-Agent": "MerlinV2Ray-EdgeMirror/1.0.14" },
       cf: { cacheEverything: true, cacheTtl: ttl },
     });
     if (!upstreamResp.ok) {
@@ -811,7 +833,7 @@ export default {
 
     // 7. Domestic edge download mirror (/dl/*)
     if (pathname.startsWith("/dl/")) {
-      return handleEdgeDownload(request, pathname, ctx);
+      return handleEdgeDownload(request, pathname, env, ctx);
     }
 
     // 8. One-line SSH installer (/sh, /install.sh, and /sh/install.sh)

@@ -8,7 +8,7 @@ Router firmware SDKs split across 32-bit and 64-bit userspace (for example TUF-A
 
 ## Router SSH Diagnostic & Action Matrix
 
-| Archive Filename | Userspace ABI & Kernel | v1.0.13 Size (Exact Bytes) | Representative Models |
+| Archive Filename | Userspace ABI & Kernel | v1.0.14 Size (Exact Bytes) | Representative Models |
 | --- | --- | --- | --- |
 | merlinray_hnd_v8.tar.gz | aarch64 (64-bit) · Linux 4.1 / 4.19 | 7.27 MiB (7,620,414 B) | RT-AX86U / PRO, RT-AX88U / PRO, GT-AX6000, RT-AC86U, RT-BE88U, GT-BE98 |
 | merlinray_hnd.tar.gz | armv7l (32-bit) · Linux 4.1 / 4.19 | 7.16 MiB (7,510,499 B) | TUF-AX3000 / V2, TUF-AX5400, RT-AX58U, RT-AX82U, RT-AX56U, RT-BE58U |

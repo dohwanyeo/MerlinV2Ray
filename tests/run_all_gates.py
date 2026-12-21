@@ -5,6 +5,8 @@ import argparse
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
 
@@ -52,6 +54,11 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
     if check_dist:
         dist = ROOT / "dist"
         vjson = json.loads((dist / "version.json").read_text(encoding="utf-8"))
+        rn_txt = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        mibs = [float(vjson["packages"][p]["mib"]) for p in PLATFORMS]
+        exp_range = f"单包 `{min(mibs):.2f} ~ {max(mibs):.2f} MiB`"
+        if exp_range not in rn_txt:
+            fail(f"RELEASE_NOTES.md MiB range mismatch: expected {exp_range!r}")
         for plat in PLATFORMS:
             tar_path = dist / f"merlinray_{plat}.tar.gz"
             if not tar_path.exists():
@@ -61,6 +68,11 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
                 fail(f"{tar_path.name} exceeds 10MB budget: {size} bytes")
             if plat not in vjson.get("packages", {}):
                 fail(f"version.json missing platform {plat}")
+            if vjson["packages"][plat]["bytes"] != size:
+                fail(f"version.json bytes mismatch for {plat}: {vjson['packages'][plat]['bytes']} != {size}")
+            exp_pkg_token = f"- `{tar_path.name}` (`{vjson['packages'][plat]['mib']:.2f} MiB`, `{size:,} B`)"
+            if exp_pkg_token not in rn_txt:
+                fail(f"RELEASE_NOTES.md stale size for {plat}: expected {exp_pkg_token!r}")
             with tarfile.open(tar_path, "r:gz") as tf:
                 names = set(tf.getnames())
                 for req in (
@@ -89,7 +101,7 @@ def gate2_network_symmetry() -> None:
     cfg = (ROOT / "plugin/merlinray/scripts/mr_config.sh").read_text(encoding="utf-8")
     inst = (ROOT / "plugin/merlinray/install.sh").read_text(encoding="utf-8")
     uninst = (ROOT / "plugin/merlinray/uninstall.sh").read_text(encoding="utf-8")
-    for token in ("MERLINRAY", "mr_whitelist", "mr_blacklist", "mr_gfwlist", "mr_chnroute", "MERLINRAY_HOOK", "mr_sub_sync", "mr_watchdog"):
+    for token in ("MERLINRAY", "MR_LAN_DNS", "MERLINRAY_FWD", "mr_whitelist", "mr_blacklist", "mr_gfwlist", "mr_chnroute", "MERLINRAY_HOOK", "mr_sub_sync", "mr_watchdog"):
         if cfg.count(token) < 2:
             fail(f"mr_config.sh lacks symmetric setup/teardown for {token}")
     if "mr_config.sh stop" not in uninst:
@@ -100,6 +112,34 @@ def gate2_network_symmetry() -> None:
             fail(f"{sfile.relative_to(ROOT)} uses generic killall (must use owned PID file)")
         if re.search(r"\bflock\s+-[A-Za-z]*w", stxt):
             fail(f"{sfile.relative_to(ROOT)} uses flock -w (unsupported by Asuswrt-Merlin BusyBox flock)")
+        for idx, line in enumerate(stxt.splitlines(), 1):
+            if not line.lstrip().startswith("#") and re.search(r"\bpython3?\b", line):
+                fail(f"{sfile.relative_to(ROOT)}:{idx} invokes python on router (must use BusyBox/POSIX tools only)")
+    upd = (ROOT / "plugin/merlinray/scripts/mr_update.sh").read_text(encoding="utf-8")
+    sh_inst = (ROOT / "sh/install.sh").read_text(encoding="utf-8")
+    if "dgst -sha256 -verify" not in upd or "dgst -sha256 -verify" not in sh_inst:
+        fail("mr_update.sh and sh/install.sh must verify RSA-2048 OpenSSL signatures before SHA-256 checks")
+    if "mr_cmp_dotted_ver" not in upd or "cmp_dotted_ver" not in sh_inst:
+        fail("A1: mr_update.sh and sh/install.sh must enforce POSIX awk dotted-numeric anti-rollback comparison")
+    for lv in [f"1.0.{i})" for i in range(14)]:
+        if lv not in upd or lv not in sh_inst:
+            fail(f"A2: missing pinned legacy sha256sum.txt entry {lv} in mr_update.sh or sh/install.sh")
+    if "mr_fetch_manifest" not in upd or "fetch_manifest" not in sh_inst:
+        fail("A3: mr_update.sh and sh/install.sh must use CA-verified curl-only manifest fetcher")
+    if re.search(r"mr_fetch_url\s+.*(version\.json|sha256sum\.txt|\.sig)", upd) or re.search(r"fetch_file\s+.*(version\.json|sha256sum\.txt|\.sig)", sh_inst):
+        fail("A3: manifest or signature download must not call wget-fallback fetcher")
+    if (
+        "-p tcp --dport 853 -m set --match-set mr_whitelist dst -j RETURN" not in cfg
+        or "-p udp --dport 853 -m set --match-set mr_whitelist dst -j RETURN" not in cfg
+    ):
+        fail("A4: mr_config.sh must place mr_whitelist RETURN rules before both tcp and udp 853 REJECT rules")
+    chg = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## [1.0.13]", 1)[0]
+    for kw in ("RSA-2048", "53", "853", "udp 443", "退避", "mr_active_state", "node_fp", "tmpfs", "Python", "online_ver > cur_ver", "14 条", "wget"):
+        if kw not in chg:
+            fail(f"A5: CHANGELOG.md 1.0.14 entry missing required closeout item {kw!r}")
+    st_sh = (ROOT / "plugin/merlinray/scripts/mr_status.sh").read_text(encoding="utf-8")
+    if "mr_set mr_runtime_status" in st_sh:
+        fail("mr_status.sh must write runtime status to tmpfs (/tmp) instead of DBus")
     if "/koolshare/bin/xray" in inst or "/koolshare/bin/chinadns-ng" in inst:
         fail("install.sh touches shared /koolshare/bin/ (must isolate in /koolshare/merlinray/bin/)")
     if "/koolshare/bin/xray" in uninst or "/koolshare/bin/chinadns-ng" in uninst:
@@ -115,8 +155,27 @@ def gate2_network_symmetry() -> None:
     sub = (ROOT / "plugin/merlinray/scripts/mr_sub.sh").read_text(encoding="utf-8")
     if 'MR_TBL_COMMIT_STAGE="ver_stuck"' not in sub:
         fail("mr_commit_node_table_dbus must refuse publishing a new list while the old version key cannot be cleared")
-    if "reconcile_live)" not in sub or "mr_live_reconcile || true" not in sub:
+    if "lr_allow_choices" in sub:
+        fail("mr_sub.sh still uses cross-function global lr_allow_choices instead of pure S1 two-state mr_live_reconcile")
+    refresh = sub.split("refresh_nodes_from_sources() {", 1)[-1].split("\n}", 1)[0]
+    if ('if [ "$sync_live_rc" = 2 ]; then' not in refresh
+            or '! mr_read_live_state "$lr_xpid" || return 1' not in refresh
+            or 'mr_publish_choices_only "$work_tsv"' not in refresh):
+        fail("Ambiguous runtime: cron must stop, manual sync may publish only the selection table")
+    for hook, operation in (("do_watchdog", "watchdog_frontend"), ("do_nat", "apply_iptables")):
+        body = cfg.split(hook + "() {", 1)[-1].split("\n}", 1)[0]
+        if ("reconcile_background || bg_rc=$?" not in body or
+                'if [ "$bg_rc" = 2 ] || mr_check_runtime_health; then' not in body or
+                operation not in body or body.index(operation) > body.find("do_reload")):
+            fail(hook + " must repair service without reloading a live unconfirmed node")
+    if ("reconcile_live)" not in sub or "mr_live_reconcile || sync_live_rc=$?" not in refresh
+            or "mr_live_reconcile || true" in refresh):
         fail("mr_sub.sh must reconcile lagging disk/DBus records against the live connection on background paths")
+    node_bin = shutil.which("node")
+    if node_bin and (ROOT / "tests/panel_recovery.cjs").is_file():
+        pr = subprocess.run([node_bin, str(ROOT / "tests/panel_recovery.cjs")], capture_output=True, text=True)
+        if pr.returncode != 0:
+            fail(f"panel_recovery.cjs failed:\n{pr.stdout}\n{pr.stderr}")
     print("[PASS] Gate 2: Network NAT/ipset/dnsmasq/hook symmetry & private binary/PID isolation verified.")
 
 

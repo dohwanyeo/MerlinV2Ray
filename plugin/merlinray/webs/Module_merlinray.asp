@@ -23,7 +23,10 @@ var db_mr = {};
 var logTimer = null;
 var mr_rendered_ver = "";
 var mr_rendered_uids = {};
-var mr_has_reliable_ver = true;
+var mr_rendered_fps = {};
+var mr_has_reliable_ver = false;
+var mr_form_pending = false;
+var mr_form_ready = false;
 var mr_node_sync_inflight = false;
 var mr_status_seq = 0;
 var mr_nodes_seq = 0;
@@ -40,19 +43,18 @@ function parse_nodes_and_ver() {
 	if (!Array.isArray(nodes)) nodes = [];
 	var verStr = String(db_mr["mr_node_list_ver"] || "");
 	var cntRaw = db_mr["mr_node_count"];
-	var reliable = true;
-	if (cntRaw !== undefined && cntRaw !== null && String(cntRaw) !== "") {
-		if (Number(cntRaw) !== nodes.length) {
-			reliable = false;
-		}
-	}
+	var reliable = String(cntRaw) === String(nodes.length);
 	if (nodes.length > 0) {
 		if (!/^v1:[0-9a-f]{16}$/.test(verStr)) {
 			reliable = false;
 		}
 		if (reliable) {
 			for (var vi = 0; vi < nodes.length; vi++) {
-				if (!nodes[vi] || !/^u1:[0-9a-f]{16}$/.test(String(nodes[vi].uid || ""))) {
+				if (!nodes[vi] || String(nodes[vi].id) !== String(vi + 1) || !/^u1:[0-9a-f]{16}$/.test(String(nodes[vi].uid || ""))) {
+					reliable = false;
+					break;
+				}
+				if (nodes[vi].fp !== undefined && !/^[0-9a-f]{64}$/.test(String(nodes[vi].fp || ""))) {
 					reliable = false;
 					break;
 				}
@@ -60,6 +62,14 @@ function parse_nodes_and_ver() {
 		}
 	}
 	return { nodes: nodes, ver: (reliable && nodes.length > 0) ? verStr : "", reliable: reliable };
+}
+
+function runtime_node_unconfirmed(st) {
+	return !!(st && st.enabled === "1" && st.xray_pid && st.cfg_synced === false);
+}
+
+function runtime_keepalive_reselect(st) {
+	return !!(st && st.enabled === "1" && st.reselect_required === "1" && st.xray_pid && st.cdns_pid && st.runtime_ready !== false && st.DNS_FRONT_OK !== "0");
 }
 
 function update_notice_banner(st) {
@@ -78,13 +88,20 @@ function update_notice_banner(st) {
 	var hasReliableVer = parsed.reliable && (mr_node_sync_inflight ? true : mr_has_reliable_ver);
 	var needReselect = db_mr["mr_reselect_required"] === "1";
 	var dnsRestoreFailed = db_mr["mr_dns_restore_failed"] === "1";
-	var isEnabled = (st && typeof st.running === "boolean")
-		? (st.running || (db_mr["mr_enable"] === "1" && st.degraded))
+	var refSt = (st && typeof st === "object") ? st : mr_last_st;
+	var isEnabled = (refSt && typeof refSt.running === "boolean")
+		? (refSt.running || (db_mr["mr_enable"] === "1" && refSt.degraded))
 		: (db_mr["mr_enable"] === "1");
 
 	if (needReselect) {
 		var msg = "";
-		if (dnsRestoreFailed) {
+		if (runtime_keepalive_reselect(refSt)) {
+			msg = nodes.length
+				? (hasReliableVer
+					? "<strong>待重新选择节点：</strong>原选定节点在订阅更新后已移除或存在同名歧义，现有代理连接已保持不断流。请从下方列表点击“选择”切换至新节点，或关闭开关停用代理。"
+					: "<strong>待同步并重新选择节点：</strong>原选定节点已变更，现有代理连接保持运行中。请先点击下方“立即同步订阅并校验节点”刷新完整列表后再选择新节点。")
+				: "<strong>待导入有效节点：</strong>当前节点表为空，现有运行连接尚未切换。请检查订阅地址并重新同步，或手动导入合规节点。";
+		} else if (dnsRestoreFailed) {
 			msg = nodes.length
 				? (hasReliableVer
 					? "<strong>严重告警：本地主 DNS 恢复失败，当前无法解析域名！</strong>原选定节点在订阅更新后已移除、存在同名歧义或因要求关闭 TLS 证书校验被拒收，透明代理已停用，但本地 dnsmasq 直连 DNS 未能恢复。请先检查路由器 DNS 服务状态，再从下方列表点击“选择”指定合规节点。"
@@ -100,20 +117,21 @@ function update_notice_banner(st) {
 		$("#mr_reselect_notice").html(msg).show();
 	} else if (dnsRestoreFailed && !isEnabled) {
 		$("#mr_reselect_notice").html("<strong>严重告警：本地主 DNS 恢复失败，当前无法解析域名！</strong>透明代理已停用，但本地 dnsmasq 直连 DNS 未能恢复，请立即检查路由器 DNS 服务状态。").show();
+	} else if (!nodes.length && runtime_node_unconfirmed(refSt)) {
+		$("#mr_reselect_notice").text("运行中节点身份待确认，节点列表为空。请先同步订阅并校验节点，再手动选择。").show();
+	} else if (nodes.length && mr_has_reliable_ver && runtime_node_unconfirmed(refSt)) {
+		$("#mr_reselect_notice").text("运行中节点与保存的配置尚未核对一致。请重新检测或手动选择节点。").show();
 	} else if (nodes.length > 0 && !hasReliableVer) {
 		$("#mr_reselect_notice").html("<strong>节点列表需重新同步：</strong>当前节点缓存缺少完整连接参数版本标识，为防止误连被替换的节点已暂停行切换。请先点击“立即同步订阅并校验节点”生成校验摘要后再选择节点。").show();
 	} else {
 		$("#mr_reselect_notice").hide().html("");
 	}
 
-	if (!nodes.length) {
-		if (needReselect) {
-			$("#mr_empty_guide").hide();
-		} else {
-			$("#mr_empty_guide").show();
-		}
-	} else {
+	var hasSource = $.trim(db_mr["mr_sub_url"] || "") || $.trim(db_mr["mr_manual_uris"] || "");
+	if (nodes.length || needReselect || hasSource || runtime_node_unconfirmed(refSt)) {
 		$("#mr_empty_guide").hide();
+	} else {
+		$("#mr_empty_guide").show();
 	}
 }
 
@@ -152,19 +170,46 @@ function menu_hook() {
 	tablink[tablink.length - 1] = new Array("", "Module_merlinray.asp");
 }
 
+function invalidate_nodes(message) {
+	++mr_nodes_seq;
+	mr_last_st = null;
+	mr_node_sync_inflight = false;
+	render_node_section(null);
+	$("#mr_run_state").text(message);
+	$("#mr_net_state").text("");
+}
+
 function load_dbus() {
+	var mySeq = ++mr_nodes_seq;
+	++mr_status_seq;
+	mr_last_st = null;
+	mr_form_pending = true;
+	mr_form_ready = false;
+	mr_node_sync_inflight = true;
+	render_node_section(null);
+	function failed() {
+		if (mySeq !== mr_nodes_seq) return;
+		mr_form_pending = false;
+		invalidate_nodes("读取配置失败，点击检测连通性重试。");
+	}
 	$.ajax({
 		type: "GET",
 		url: "/_api/mr_",
 		dataType: "json",
+		timeout: 12000,
 		async: true,
 		cache: false,
 		success: function(data) {
-			mr_nodes_seq++;
-			db_mr = (data && data.result && data.result[0]) ? data.result[0] : {};
+			if (mySeq !== mr_nodes_seq) return;
+			var form = data && data.result && data.result[0];
+			if (!form || typeof form !== "object" || Array.isArray(form)) return failed();
+			mr_form_pending = false;
+			mr_form_ready = true;
+			db_mr = form;
 			render_form();
 			refresh_status(false);
-		}
+		},
+		error: failed
 	});
 }
 
@@ -177,37 +222,41 @@ function render_form_inputs() {
 }
 
 function render_node_section(st) {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.13") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.14") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_last_sync").text(db_mr["mr_last_sync"] || "尚未同步");
 
 	var parsed = parse_nodes_and_ver();
 	var nodes = parsed.nodes;
 	var refSt = (st && typeof st === "object") ? st : mr_last_st;
-	var tableOk = true;
-	if (refSt && nodes.length) {
-		// Status is computed by the router from nodes.tsv and DBus; any disagreement with the cached list disables selection
-		if (typeof refSt.table_ver === "string" && refSt.table_ver !== "" && refSt.table_ver !== parsed.ver) tableOk = false;
-		if (typeof refSt.node_list_ver === "string" && refSt.node_list_ver !== "" && refSt.node_list_ver !== parsed.ver) tableOk = false;
-		if (typeof refSt.node_count === "string" && refSt.node_count !== "" && Number(refSt.node_count) !== nodes.length) tableOk = false;
-	}
+	var tableOk = !!refSt && nodes.length > 0 && refSt.table_ver === parsed.ver &&
+		refSt.node_list_ver === parsed.ver && String(refSt.node_count) === String(nodes.length) &&
+		refSt.active_node === String(db_mr["mr_active_node"] || "") &&
+		refSt.active_name === String(db_mr["mr_active_name"] || "") &&
+		refSt.reselect_required === (db_mr["mr_reselect_required"] === "1" ? "1" : "0");
 	mr_has_reliable_ver = mr_node_sync_inflight ? false : (parsed.reliable && tableOk);
 	mr_rendered_ver = mr_has_reliable_ver ? parsed.ver : "";
 	mr_rendered_uids = {};
+	mr_rendered_fps = {};
 	if (nodes.length && mr_has_reliable_ver) {
 		for (var ui = 0; ui < nodes.length; ui++) {
-			mr_rendered_uids[String(nodes[ui].id)] = String(nodes[ui].uid);
+			var rKey = String(nodes[ui].id);
+			mr_rendered_uids[rKey] = String(nodes[ui].uid);
+			if (nodes[ui].fp) mr_rendered_fps[rKey] = String(nodes[ui].fp);
 		}
 	}
 
 	update_notice_banner(st || null);
 
 	var needReselect = db_mr["mr_reselect_required"] === "1";
-	var isEnabled = (st && typeof st.running === "boolean")
-		? (st.running || (db_mr["mr_enable"] === "1" && !!st.degraded))
-		: (db_mr["mr_enable"] === "1");
+	var isEnabled = !!(refSt && refSt.running && refSt.cfg_synced !== false);
+	var offline = db_mr["mr_enable"] === "1" && !isEnabled;
 	var rawActive = db_mr["mr_active_node"] ? String(db_mr["mr_active_node"]) : "";
-	var activeId = (needReselect || !mr_has_reliable_ver) ? "" : rawActive;
+	var activeId = (offline || needReselect || !mr_has_reliable_ver || runtime_node_unconfirmed(refSt)) ? "" : rawActive;
 	if (refSt && typeof refSt.active_node === "string" && refSt.active_node !== activeId) {
+		activeId = "";
+	}
+	if (activeId !== "" && refSt && typeof refSt.active_fp === "string" && refSt.active_fp &&
+		mr_rendered_fps[activeId] && mr_rendered_fps[activeId] !== refSt.active_fp) {
 		activeId = "";
 	}
 
@@ -218,7 +267,7 @@ function render_node_section(st) {
 		$("#mr_node_table_wrap").show();
 		var html = "";
 		for (var i = 0; i < nodes.length; i++) {
-			var n = nodes[i];
+			var n = nodes[i] || {};
 			var sel = (!mr_node_sync_inflight && activeId !== "" && String(n.id) === activeId);
 			var actionHtml = "";
 			if (mr_node_sync_inflight) {
@@ -246,7 +295,7 @@ function render_node_section(st) {
 }
 
 function render_form() {
-	mr_node_sync_inflight = false;
+	mr_node_sync_inflight = true;
 	mr_enable_dirty = false;
 	render_form_inputs();
 	render_node_section(null);
@@ -262,14 +311,15 @@ function reload_readonly_nodes(st) {
 		dataType: "json",
 		async: true,
 		cache: false,
+		timeout: 12000,
 		success: function(data) {
 			if (mySeq !== mr_nodes_seq) return;
 			var fresh = (data && data.result && data.result[0]) ? data.result[0] : null;
 			mr_node_sync_inflight = false;
-			if (fresh) {
+			if (fresh && typeof fresh === "object" && !Array.isArray(fresh)) {
 				var roKeys = [
 					"mr_node_list", "mr_node_list_ver", "mr_node_count",
-					"mr_active_node", "mr_active_name", "mr_active_host",
+					"mr_active_state", "mr_active_node", "mr_active_name", "mr_active_host", "mr_active_fp",
 					"mr_reselect_required", "mr_last_sync", "mr_version",
 					"mr_arch", "mr_enable"
 				];
@@ -301,7 +351,15 @@ function reload_readonly_nodes(st) {
 }
 
 function refresh_status(checkNet) {
+	if (mr_form_pending) return;
+	if (!mr_form_ready) return load_dbus();
 	var sSeq = ++mr_status_seq;
+	++mr_nodes_seq;
+	mr_node_sync_inflight = true;
+	render_node_section(mr_last_st);
+	function failed() {
+		if (sSeq === mr_status_seq) invalidate_nodes("状态未确认，已暂停选点。点击检测连通性重试。");
+	}
 	var id = parseInt(Math.random() * 100000000, 10);
 	var postData = {"id": id, "method": "mr_status.sh", "params": [checkNet ? "net" : "fast"], "fields": {}};
 	$.ajax({
@@ -309,10 +367,18 @@ function refresh_status(checkNet) {
 		url: "/_api/",
 		data: JSON.stringify(postData),
 		dataType: "json",
+		timeout: 20000,
+		error: failed,
 		success: function(res) {
 			if (sSeq !== mr_status_seq) return;
 			try {
 				var st = typeof res.result === "string" ? JSON.parse(res.result) : res.result;
+				if (!st || typeof st.running !== "boolean" || typeof st.degraded !== "boolean" ||
+					(st.enabled !== "1" && st.enabled !== "0") || typeof st.table_ver !== "string" ||
+					typeof st.node_list_ver !== "string" || typeof st.node_count !== "string" ||
+					typeof st.active_node !== "string" || typeof st.active_name !== "string" ||
+					(st.reselect_required !== "0" && st.reselect_required !== "1")) return failed();
+				mr_node_sync_inflight = false;
 				if (st) {
 					mr_last_st = st;
 					var curParsed = parse_nodes_and_ver();
@@ -346,11 +412,10 @@ function refresh_status(checkNet) {
 						db_mr["mr_enable"] = st.enabled;
 					}
 					if (!mr_enable_dirty) {
-						// Keep an untouched switch aligned with the router so save never resubmits a stale "1"
 						$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 					}
 
-					if (reqDrift || verDrift || actIdDrift || actNameDrift || runStopDrift || runStartDrift || enDrift) {
+					if ((curParsed.nodes.length && !curParsed.reliable) || String(curParsed.nodes.length) !== (st.node_count || "0") || reqDrift || verDrift || actIdDrift || actNameDrift || runStopDrift || runStartDrift || enDrift) {
 						reload_readonly_nodes(st);
 					} else {
 						render_node_section(st);
@@ -361,7 +426,11 @@ function refresh_status(checkNet) {
 				} else if (st && st.degraded) {
 					var frontPort = esc(st.dns_front_port || "53");
 					var dnsBroken = (st.DNS_FRONT_OK === "0" || st.dns_restore_failed === "1" || db_mr["mr_dns_restore_failed"] === "1");
-					if (st.running && st.DNS_FRONT_OK === "0") {
+					if (runtime_keepalive_reselect(st) && !dnsBroken) {
+						$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中（原节点已变更，待重新选择节点） (Xray:' + esc(st.xray_pid) + ' / DNS:' + esc(st.cdns_pid) + ')');
+					} else if (runtime_node_unconfirmed(st) && st.cdns_pid && st.runtime_ready !== false && st.DNS_FRONT_OK !== "0" && !dnsBroken) {
+						$("#mr_run_state").html('<span class="mr-dot-ok"></span>运行中（节点身份待确认） (Xray:' + esc(st.xray_pid) + ' / DNS:' + esc(st.cdns_pid) + ')');
+					} else if ((st.running || st.runtime_ready) && st.DNS_FRONT_OK === "0") {
 						$("#mr_run_state").html('<span class="mr-dot-off"></span>降级：前端 dnsmasq 入口无响应 (端口 ' + frontPort + ')');
 					} else if (!st.running && dnsBroken) {
 						var pendingNote = ((st.reselect_required === "1" || db_mr["mr_reselect_required"] === "1") ? " · 代理已停用且待重新选择合规节点" : " · 代理已停用");
@@ -377,7 +446,7 @@ function refresh_status(checkNet) {
 				if (checkNet && st) {
 					$("#mr_net_state").text("国内连通: " + (st.cn === "ok" ? "正常" : "异常") + " | 国际出口: " + (st.intl === "ok" ? "正常" : "未通"));
 				}
-			} catch (e) {}
+			} catch (e) { failed(); }
 		}
 	});
 }
@@ -426,6 +495,7 @@ function poll_log() {
 }
 
 function save_and_apply() {
+	if (!mr_form_ready) return;
 	var fields = {
 		"mr_enable": $("#mr_enable").is(":checked") ? "1" : "0",
 		"mr_mode": $("#mr_mode").val(),
@@ -437,6 +507,7 @@ function save_and_apply() {
 }
 
 function sync_subscription() {
+	if (!mr_form_ready) return;
 	var fields = {
 		"mr_sub_url": $.trim($("#mr_sub_url").val()),
 		"mr_manual_uris": b64enc($.trim($("#mr_manual_uris").val())),
@@ -448,15 +519,18 @@ function sync_subscription() {
 function use_node(id) {
 	var key = String(id);
 	var uid = mr_rendered_uids[key] || "";
+	var fp = mr_rendered_fps[key] || "";
 	if (!mr_has_reliable_ver || !/^v1:[0-9a-f]{16}$/.test(mr_rendered_ver || "") || !/^u1:[0-9a-f]{16}$/.test(uid)) {
 		$("#mr_reselect_notice").html("<strong>节点列表需重新同步：</strong>当前页面缺少可靠的节点表版本校验信息，请先点击“立即同步订阅并校验节点”或刷新面板后再选择节点。").show();
 		return;
 	}
-	run_rpc("mr_sub.sh", "select", {
+	var payload = {
 		"mr_select_target": key,
 		"mr_select_ver": mr_rendered_ver,
 		"mr_select_uid": uid
-	});
+	};
+	if (fp) payload["mr_select_fp"] = fp;
+	run_rpc("mr_sub.sh", "select", payload);
 }
 
 function upgrade_latest() {
@@ -491,7 +565,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.13</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.14</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>

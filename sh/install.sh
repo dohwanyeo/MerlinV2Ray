@@ -1,5 +1,5 @@
 #!/bin/sh
-# MerlinV2Ray one-line SSH auto-detector, installer, subscription importer & rollback tool
+# MerlinV2Ray one-line SSH auto-detector, RSA-2048 signed installer, subscription importer & rollback tool
 # Usage on Asuswrt-Merlin / KoolCenter router SSH:
 #   curl -4fsSL https://merlinv2ray.com/sh | sh
 #   curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub "https://..." --mode gfw
@@ -8,9 +8,10 @@
 
 set -e
 
-DL_BASE="${MERLINV2RAY_DL_BASE:-https://merlinv2ray.com/dl}"
+DL_BASE="${MERLINV2RAY_DL_BASE:-${MERLINV2RAY_BASE_URL:-https://merlinv2ray.com/dl}}"
 ACTION="install"
 TARGET_VER="latest"
+IS_ROLLBACK="0"
 SUB_URL=""
 NODE_URI=""
 PROXY_MODE=""
@@ -26,10 +27,18 @@ die() {
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
-		--install) ACTION="install"; shift ;;
-		--rollback|--version)
+		--install) ACTION="install"; IS_ROLLBACK="0"; shift ;;
+		--rollback)
 			[ "$#" -ge 2 ] || die "缺少目标版本号参数（示例：--rollback 1.0.1）"
 			ACTION="install"
+			IS_ROLLBACK="1"
+			TARGET_VER="${2#v}"
+			shift 2
+			;;
+		--version)
+			[ "$#" -ge 2 ] || die "缺少目标版本号参数"
+			ACTION="install"
+			IS_ROLLBACK="0"
 			TARGET_VER="${2#v}"
 			shift 2
 			;;
@@ -92,23 +101,177 @@ detect_router_platform() {
 	esac
 }
 
+current_ua_version() {
+	uav=""
+	if [ -r /koolshare/merlinray/version ]; then
+		uav=$(sed -n '1p' /koolshare/merlinray/version 2>/dev/null | tr -d '\r\n ')
+	fi
+	[ -n "$uav" ] || uav=$(dbus get mr_version 2>/dev/null | tr -d '\r\n ' || true)
+	[ -n "$uav" ] || uav="1.0.14"
+	printf '%s\n' "$uav"
+}
+
+cmp_dotted_ver() {
+	awk -v a="$1" -v b="$2" '
+	BEGIN {
+		if (a !~ /^[0-9]+(\.[0-9]+)*$/ || b !~ /^[0-9]+(\.[0-9]+)*$/) { print "invalid"; exit 0 }
+		na = split(a, pa, "."); nb = split(b, pb, ".")
+		n = (na > nb ? na : nb)
+		for (i = 1; i <= n; i++) {
+			va = (i <= na ? pa[i] + 0 : 0)
+			vb = (i <= nb ? pb[i] + 0 : 0)
+			if (va > vb) { print "1"; exit 0 }
+			if (va < vb) { print "-1"; exit 0 }
+		}
+		print "0"
+	}'
+}
+
+pinned_legacy_manifest_sha() {
+	case "$1" in
+		1.0.0)  printf '%s\n' "ade4e65deff822e19031e346c7630ae4e0125a5d68e4571f076986deafd9214c" ;;
+		1.0.1)  printf '%s\n' "03b3b87d8e90ee95a0261e7aad838464b547549e3b96501bc1308aa058970225" ;;
+		1.0.2)  printf '%s\n' "e7de84c1139e48662252d2b54f4cc661522a18cf4be0d1082a5c1486552df82b" ;;
+		1.0.3)  printf '%s\n' "b2280b7b8e968a0f839f9cf33cdf2df1443498b37b784b1469fe4e41e5932cf0" ;;
+		1.0.4)  printf '%s\n' "4e3db61be68fdc34199b76ce1d424f50ef8c18d61592551888d0167e49adbd61" ;;
+		1.0.5)  printf '%s\n' "de5e3ef9a8bc3a257355eeb4f99756e142f2fd8d35e6d5cbe6533b02329e748e" ;;
+		1.0.6)  printf '%s\n' "e5f19c014ab60d0274c042b9ccee1976f91d87029579ab153c536dcb6592b2ea" ;;
+		1.0.7)  printf '%s\n' "3d4c4693e5f23f961d646c5bcc95ec2f5b1b45c8c576a578127afae27b8a5251" ;;
+		1.0.8)  printf '%s\n' "3ba9f891c82251cd424715357f10bbb3de70eed50d4e09058fa588c570ddb083" ;;
+		1.0.9)  printf '%s\n' "332c9913a5e03d9a93e6498e2e04e13bef75211e51a49f59e279f1df0d24b420" ;;
+		1.0.10) printf '%s\n' "7587d8b2bc437957e3910caa8af8f16e9627c889bc92ab511c163cd1aad7f95c" ;;
+		1.0.11) printf '%s\n' "449f36bc6264f0adcd32b57e739467fab31ad0e89fc2a53433e00fddcae5e843" ;;
+		1.0.12) printf '%s\n' "26155d2494e439501a4828c42a9ac2f0e2e509d9e52824c1d0d3f4725aeccc0d" ;;
+		1.0.13) printf '%s\n' "cd9b48a0ea9c6af331b98922c7711087b3ece24d88f33cb955192c5c20625702" ;;
+		*)      printf '%s\n' "" ;;
+	esac
+}
+
+# A3: Manifest & signature fetches strictly use CA-verified curl (zero wget fallback)
+fetch_manifest() {
+	url="$1"
+	dest="$2"
+	ua_v=$(current_ua_version)
+	curl_bin=$(command -v curl 2>/dev/null || true)
+	[ -z "$curl_bin" ] && [ -x /usr/sbin/curl ] && curl_bin="/usr/sbin/curl"
+	[ -z "$curl_bin" ] && [ -x /koolshare/bin/curl ] && curl_bin="/koolshare/bin/curl"
+	[ -n "$curl_bin" ] || return 1
+	set -- -4fsSL --connect-timeout 10 --max-time 60 -A "MerlinV2Ray/${ua_v}"
+	for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
+		if [ -s "$ca" ]; then
+			set -- "$@" --cacert "$ca"
+			break
+		fi
+	done
+	"$curl_bin" "$@" -o "$dest" "$url" 2>/dev/null && return 0
+	return 1
+}
+
 fetch_file() {
 	url="$1"
 	dest="$2"
+	ua_v=$(current_ua_version)
 	if command -v curl >/dev/null 2>&1; then
-		curl -4fsSL --connect-timeout 10 --max-time 60 -o "$dest" "$url" && return 0
+		set -- -4fsSL --connect-timeout 10 --max-time 60 -A "MerlinV2Ray/${ua_v}"
+		for ca in /etc/ssl/certs/ca-certificates.crt /rom/etc/ssl/certs/ca-certificates.crt; do
+			if [ -s "$ca" ]; then
+				set -- "$@" --cacert "$ca"
+				break
+			fi
+		done
+		curl "$@" -o "$dest" "$url" 2>/dev/null && return 0
 	fi
 	if command -v wget >/dev/null 2>&1; then
-		wget -q -T 45 -O "$dest" "$url" && return 0
+		wget -q -T 45 -U "MerlinV2Ray/${ua_v}" -O "$dest" "$url" 2>/dev/null && return 0
 	fi
 	return 1
 }
 
+write_release_pubkey() {
+	cat >"$1" <<'EOF_PUB'
+-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwX2hIOAt+41sYpqTU7cB
+vefhdGk6IfUBVLZ14ewL0Vc8C+8rQAZwQA9QXwWSsQZB1uV+lSP7ruHyjJFg5j7J
+impQJYEuGUMK/SaERvvWismz9lDm/4HmPx9M9jYgR+Cffi4zKTW0DuiFKiji7yqZ
+4U/U1qUGNwjs6R6usU+S3FQ2edWwhkzlXqSXgMI3uptXuT/gWepVS7qqPHdwG9oi
+UnNyT6RRUslKZRUXkNSna22R3zaJnENA5UhswHobZSi4r6KJ8+3otPGQSAr4ajLE
+3AuO5yqgzV4DPRGWek7mvF+Ny6Qd+enrk8J6S76k0d3iyCeC/iOVFWO8WnRa2pNg
+QwIDAQAB
+-----END PUBLIC KEY-----
+EOF_PUB
+}
+
+decode_b64_sh() {
+	awk '{
+		gsub(/[ \t\r\n]/, "", $0)
+		gsub(/-/, "+", $0)
+		gsub(/_/, "/", $0)
+		rem = length($0) % 4
+		if (rem == 2) $0 = $0 "=="
+		else if (rem == 3) $0 = $0 "="
+		print $0
+	}' | {
+		if base64 -d >/dev/null 2>&1 </dev/null; then
+			base64 -d 2>/dev/null
+		elif openssl enc -d -base64 >/dev/null 2>&1 </dev/null; then
+			openssl enc -d -base64 -A 2>/dev/null
+		else
+			base64 -D 2>/dev/null
+		fi
+	}
+}
+
+verify_release_signature() {
+	vrs_data="$1"
+	vrs_sig_url="$2"
+	vrs_ver="$3"
+	vrs_is_rb="$4"
+	vrs_work="$5"
+	vrs_label="${6:-sha256sum.txt}"
+
+	vrs_pinned=""
+	if [ "$vrs_is_rb" = "1" ]; then
+		vrs_pinned=$(pinned_legacy_manifest_sha "$vrs_ver")
+	fi
+	if [ -n "$vrs_pinned" ]; then
+		vrs_act_sha=$(calc_sha256 "$vrs_data")
+		[ "$vrs_act_sha" = "$vrs_pinned" ] || \
+			die "历史版本 v${vrs_ver} 的 ${vrs_label} SHA-256 与内置固定常量不匹配（期望 ${vrs_pinned}，实际 ${vrs_act_sha}），已拒绝回滚"
+		log "历史版本 v${vrs_ver}（签名启用前发布）${vrs_label} 已通过内置固定 SHA-256 常量核验（${vrs_act_sha}）"
+		return 0
+	fi
+
+	vrs_sig_b64="${vrs_work}/${vrs_label}.sig"
+	vrs_sig_bin="${vrs_work}/${vrs_label}.sig.bin"
+	vrs_pub="${vrs_work}/release-pubkey.pem"
+	if [ -s "${MERLINV2RAY_PUBKEY_OVERRIDE:-}" ]; then
+		cp -f "$MERLINV2RAY_PUBKEY_OVERRIDE" "$vrs_pub"
+	else
+		write_release_pubkey "$vrs_pub"
+	fi
+
+	if ! fetch_manifest "$vrs_sig_url" "$vrs_sig_b64" || [ ! -s "$vrs_sig_b64" ]; then
+		die "无法经 CA 校验的 curl 获取官方数字签名 ${vrs_sig_url}，已拒绝信任未签名的校验清单"
+	fi
+
+	osl_bin=$(command -v openssl 2>/dev/null || true)
+	[ -z "$osl_bin" ] && [ -x /usr/sbin/openssl ] && osl_bin="/usr/sbin/openssl"
+	[ -z "$osl_bin" ] && [ -x /usr/bin/openssl ] && osl_bin="/usr/bin/openssl"
+	[ -z "$osl_bin" ] && [ -x /koolshare/bin/openssl ] && osl_bin="/koolshare/bin/openssl"
+	[ -n "$osl_bin" ] || die "路由器缺少 openssl 工具，无法核验安装包数字签名"
+
+	decode_b64_sh <"$vrs_sig_b64" >"$vrs_sig_bin" || die "数字签名文件解码失败"
+	[ -s "$vrs_sig_bin" ] || die "数字签名文件为空"
+	"$osl_bin" dgst -sha256 -verify "$vrs_pub" -signature "$vrs_sig_bin" "$vrs_data" >/dev/null 2>&1 || \
+		die "${vrs_label} RSA-2048 官方数字签名校验未通过，校验清单疑似被篡改，已中止安装"
+	log "${vrs_label} RSA-2048 官方数字签名校验通过"
+}
+
 calc_sha256() {
 	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$1" | awk '{print $1}'
+		sha256sum "$@" | awk '{print $1}'
 	elif command -v openssl >/dev/null 2>&1; then
-		openssl dgst -sha256 "$1" | awk '{print $NF}'
+		openssl dgst -sha256 "$@" | awk '{print $NF}'
 	else
 		die "路由器缺少 sha256sum 与 openssl，无法校验安装包完整性。"
 	fi
@@ -149,6 +312,14 @@ udp_port_up() {
 	return 1
 }
 
+run_short_timeout() {
+	if command -v timeout >/dev/null 2>&1 && timeout 1 true >/dev/null 2>&1; then
+		timeout 3 "$@"
+		return $?
+	fi
+	"$@"
+}
+
 v6only_inodes_sh() {
 	ss_bin=$(command -v ss 2>/dev/null || true)
 	[ -z "$ss_bin" ] && [ -x /usr/sbin/ss ] && ss_bin="/usr/sbin/ss"
@@ -182,64 +353,6 @@ v6wild_covers_ipv4_sh() {
 			printf '0\n'
 			return 0
 		fi
-	fi
-	if command -v python3 >/dev/null 2>&1; then
-		vw_py=$(python3 - "$vw_port" "$vw_host" <<'PY' 2>/dev/null || echo "unknown"
-import errno, socket, sys
-port = int(sys.argv[1])
-fb = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else "127.0.0.1"
-used4 = set()
-for fn, off in (("/proc/net/udp", 0), ("/proc/net/udp6", 24)):
-    try:
-        with open(fn, "r") as f:
-            next(f, None)
-            for ln in f:
-                ps = ln.split()
-                if len(ps) > 1 and ":" in ps[1]:
-                    ah, ph = ps[1].split(":", 1)
-                    ah = ah.upper()
-                    if int(ph, 16) != port:
-                        continue
-                    if off == 0 and len(ah) == 8:
-                        raw = bytes.fromhex(ah)
-                        used4.add(socket.inet_ntoa(raw[::-1] if sys.byteorder == "little" else raw))
-                    elif off == 24 and len(ah) == 32 and ah[:24] in ("0000000000000000FFFF0000", "00000000000000000000FFFF"):
-                        raw = bytes.fromhex(ah[24:])
-                        used4.add(socket.inet_ntoa(raw[::-1] if ah[:24].endswith("FFFF0000") else raw))
-    except Exception:
-        pass
-if "0.0.0.0" in used4:
-    print("0")
-    sys.exit(0)
-cands = []
-for h in (fb, "127.0.0.1", "127.254.254.53"):
-    if h and h != "0.0.0.0" and h not in used4 and h not in cands:
-        cands.append(h)
-for h in cands:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.bind((h, port))
-        print("0")
-        sys.exit(0)
-    except OSError as e:
-        if e.errno == errno.EADDRINUSE:
-            print("1")
-            sys.exit(0)
-        if e.errno == errno.EADDRNOTAVAIL:
-            continue
-        break
-    finally:
-        s.close()
-print("0" if used4 else "unknown")
-PY
-)
-		vw_py=$(printf '%s' "$vw_py" | tr -d '\r\n ')
-		if [ "$vw_py" = "0" ] || [ "$vw_py" = "1" ]; then
-			printf '%s\n' "$vw_py"
-			return 0
-		fi
-	fi
-	if [ -r /proc/net/udp ]; then
 		if awk -v h="$vw_host" -v p=":${vw_hex}" '
 		BEGIN {
 			n = split(h, o, ".")
@@ -255,12 +368,33 @@ PY
 			return 0
 		fi
 	fi
-	dns_probe_host_port "$vw_host" "$vw_port" "www.qq.com" || true
-	if [ "${LAST_DNS_PROBE:-0}" = "1" ]; then
-		printf '1\n'
-	else
-		printf '0\n'
+	if command -v dig >/dev/null 2>&1; then
+		vw_out=$(run_short_timeout dig +time=1 +tries=1 -p "$vw_port" "@${vw_host}" "www.qq.com" A 2>&1 || true)
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(status:|connection timed out)'; then
+			printf '1\n'
+			return 0
+		fi
 	fi
+	if command -v nslookup >/dev/null 2>&1; then
+		if nslookup --help 2>&1 | grep -qi 'busybox'; then
+			vw_out=$(run_short_timeout nslookup "www.qq.com" "${vw_host}:${vw_port}" 2>&1 || true)
+		else
+			vw_out=$(run_short_timeout nslookup "-port=${vw_port}" -timeout=1 -retry=1 "www.qq.com" "$vw_host" 2>&1 || true)
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi 'connection refused'; then
+			printf '0\n'
+			return 0
+		fi
+		if printf '%s\n' "$vw_out" | grep -Eqi '(^Server:|timed out|can'\''t resolve|can'\''t find|SERVFAIL|NXDOMAIN|REFUSED)'; then
+			printf '1\n'
+			return 0
+		fi
+	fi
+	printf '0\n'
 }
 
 udp_host_port_up() {
@@ -355,12 +489,111 @@ read_pidfile_alive() {
 	printf '%s\n' "$p"
 }
 
-run_short_timeout() {
-	if command -v timeout >/dev/null 2>&1 && timeout 1 true >/dev/null 2>&1; then
-		timeout 3 "$@"
-		return $?
-	fi
-	"$@"
+# Pure POSIX awk multi-line JSON parser & key-sorted canonical serializer (zero python3)
+json_canon_awk_sh() {
+	jca_mode="$1"
+	shift
+	awk -v MODE="$jca_mode" '
+	function skip_ws(   c) {
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == " " || c == "\t" || c == "\r" || c == "\n") POS++
+			else break
+		}
+	}
+	function parse_str(   start, c, esc) {
+		if (substr(SRC, POS, 1) != "\"") { ERR = 1; return "" }
+		start = POS; POS++; esc = 0
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (esc) { esc = 0; POS++ }
+			else if (c == "\\") { esc = 1; POS++ }
+			else if (c == "\"") { POS++; return substr(SRC, start, POS - start) }
+			else POS++
+		}
+		ERR = 1; return ""
+	}
+	function parse_prim(   start, c, tok) {
+		start = POS
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == "," || c == "}" || c == "]" || c == " " || c == "\t" || c == "\r" || c == "\n") break
+			POS++
+		}
+		tok = substr(SRC, start, POS - start)
+		if (tok == "true" || tok == "false" || tok == "null" || tok ~ /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/) return tok
+		ERR = 1; return ""
+	}
+	function parse_arr(depth, is_outbounds,   out, first, elem) {
+		POS++; skip_ws()
+		if (substr(SRC, POS, 1) == "]") { POS++; return "[]" }
+		out = "["; first = 1
+		while (POS <= LEN && !ERR) {
+			LAST_OBJ_TAG = ""
+			elem = parse_val(depth + 1, 0)
+			if (ERR) return ""
+			if (is_outbounds && PROXY_FOUND == "" && LAST_OBJ_TAG == "\"proxy\"") PROXY_FOUND = elem
+			out = out (first ? "" : ",") elem
+			first = 0; skip_ws()
+			if (substr(SRC, POS, 1) == ",") { POS++; skip_ws() }
+			else if (substr(SRC, POS, 1) == "]") { POS++; return out "]" }
+			else { ERR = 1; return "" }
+		}
+		ERR = 1; return ""
+	}
+	function parse_obj(depth,   id, cnt, k, v, my_tag, i, j, tk, tv, out) {
+		POS++; skip_ws()
+		if (substr(SRC, POS, 1) == "}") { POS++; LAST_OBJ_TAG = ""; return "{}" }
+		OBJ_SEQ++; id = OBJ_SEQ; cnt = 0; my_tag = ""
+		while (POS <= LEN && !ERR) {
+			skip_ws(); k = parse_str(); if (ERR) return ""
+			skip_ws(); if (substr(SRC, POS, 1) != ":") { ERR = 1; return "" }
+			POS++; skip_ws()
+			v = parse_val(depth + 1, (depth == 0 && k == "\"outbounds\"") ? 1 : 0)
+			if (ERR) return ""
+			if (k == "\"tag\"") my_tag = v
+			if (k != "\"useSystemCA\"") { cnt++; OK[id, cnt] = k; OV[id, cnt] = v }
+			skip_ws()
+			if (substr(SRC, POS, 1) == ",") { POS++; skip_ws() }
+			else if (substr(SRC, POS, 1) == "}") {
+				POS++
+				for (i = 2; i <= cnt; i++) {
+					tk = OK[id, i]; tv = OV[id, i]; j = i - 1
+					while (j >= 1 && OK[id, j] > tk) { OK[id, j + 1] = OK[id, j]; OV[id, j + 1] = OV[id, j]; j-- }
+					OK[id, j + 1] = tk; OV[id, j + 1] = tv
+				}
+				out = "{"
+				for (i = 1; i <= cnt; i++) {
+					out = out (i > 1 ? "," : "") OK[id, i] ":" OV[id, i]
+					delete OK[id, i]; delete OV[id, i]
+				}
+				LAST_OBJ_TAG = my_tag
+				return out "}"
+			} else { ERR = 1; return "" }
+		}
+		ERR = 1; return ""
+	}
+	function parse_val(depth, is_outbounds,   c) {
+		skip_ws()
+		if (POS > LEN) { ERR = 1; return "" }
+		c = substr(SRC, POS, 1)
+		if (c == "{") return parse_obj(depth)
+		if (c == "[") return parse_arr(depth, is_outbounds)
+		if (c == "\"") return parse_str()
+		return parse_prim()
+	}
+	BEGIN { SRC = ""; ERR = 0; OBJ_SEQ = 0; PROXY_FOUND = "" }
+	{ SRC = SRC (NR > 1 ? "\n" : "") $0 }
+	END {
+		LEN = length(SRC); POS = 1
+		res = parse_val(0, 0); skip_ws()
+		if (ERR || POS <= LEN) exit 1
+		if (MODE == "extract_proxy") {
+			if (PROXY_FOUND == "") exit 1
+			printf "%s", PROXY_FOUND; exit 0
+		}
+		printf "%s", res; exit 0
+	}' "$@" 2>/dev/null
 }
 
 parse_nslookup_answer() {
@@ -432,6 +665,200 @@ dns_probe_host_port() {
 	fi
 	LAST_DNS_PROBE="unverified"
 	return 0
+}
+
+# Pure BusyBox/POSIX SOCKS5 TCP DNS probe (127.0.0.1:socks_port -> target_ip:target_port for www.google.com A).
+# Uses lockstep FIFO + nc + dd + od + awk (zero python3) so both real Xray and offline test harnesses work identically.
+socks5_tcp_dns_probe_sh() {
+	s5_socks_port="$1"
+	s5_up_ip="$2"
+	s5_up_port="$3"
+	s5_bb=""
+	if command -v busybox >/dev/null 2>&1; then
+		s5_bb_apps=$(busybox --list 2>/dev/null || true)
+		if printf '%s\n' "$s5_bb_apps" | grep -qx 'nc' &&
+		   printf '%s\n' "$s5_bb_apps" | grep -qx 'mkfifo' &&
+		   printf '%s\n' "$s5_bb_apps" | grep -qx 'dd' &&
+		   printf '%s\n' "$s5_bb_apps" | grep -qx 'od'; then
+			s5_bb="busybox"
+		fi
+	fi
+	if [ -z "$s5_bb" ]; then
+		for s5_t in nc mkfifo dd od; do
+			s5_tp=$(command -v "$s5_t" 2>/dev/null || true)
+			if [ -z "$s5_tp" ] || [ ! -x "$s5_tp" ]; then
+				printf 'unverified\n'
+				return 0
+			fi
+		done
+	fi
+	s5_req_oct=$(awk -v ip="$s5_up_ip" -v port="$s5_up_port" -v seed="$$" '
+	BEGIN {
+		n = split(ip, o, ".")
+		if (n != 4) exit 1
+		p = port + 0
+		if (p < 1 || p > 65535) exit 1
+		tx1 = (seed % 251) + 1
+		tx2 = ((seed / 7) % 251) + 1
+		# CONNECT: 05 01 00 01 <4B IP> <2B port>
+		conn = sprintf("\\005\\001\\000\\001\\%03o\\%03o\\%03o\\%03o\\%03o\\%03o", o[1]+0, o[2]+0, o[3]+0, o[4]+0, int(p/256), p%256)
+		# TCP DNS query for www.google.com IN A (32 bytes body, 2-byte length 0x0020):
+		# Header (12B): tx1 tx2 01 00 00 01 00 00 00 00 00 00
+		# QNAME (16B): 03 "www" 06 "google" 03 "com" 00
+		# QTYPE/QCLASS (4B): 00 01 00 01
+		dns = sprintf("\\000\\040\\%03o\\%03o\\001\\000\\000\\001\\000\\000\\000\\000\\000\\000\\003www\\006google\\003com\\000\\000\\001\\000\\001", tx1, tx2)
+		tx_hex = sprintf("%02x%02x", tx1, tx2)
+		printf "%s|%s|%s\n", conn, dns, tx_hex
+	}' 2>/dev/null || true)
+	[ -n "$s5_req_oct" ] || { printf '0\n'; return 0; }
+	s5_conn_oct=${s5_req_oct%%|*}
+	s5_rest=${s5_req_oct#*|}
+	s5_dns_oct=${s5_rest%%|*}
+	s5_tx_hex=${s5_rest#*|}
+
+	s5_dir="/tmp/.mr_s5.$$"
+	rm -rf "$s5_dir" >/dev/null 2>&1 || true
+	mkdir -p "$s5_dir" || { printf 'unverified\n'; return 0; }
+	if [ -n "$s5_bb" ]; then
+		busybox mkfifo "$s5_dir/in" "$s5_dir/out" 2>/dev/null || { rm -rf "$s5_dir"; printf 'unverified\n'; return 0; }
+	else
+		mkfifo "$s5_dir/in" "$s5_dir/out" 2>/dev/null || { rm -rf "$s5_dir"; printf 'unverified\n'; return 0; }
+	fi
+
+	s5_res=$(
+		(
+			if [ -n "$s5_bb" ]; then
+				run_short_timeout busybox nc 127.0.0.1 "$s5_socks_port" <"$s5_dir/in" >"$s5_dir/out" 2>/dev/null &
+			else
+				run_short_timeout nc 127.0.0.1 "$s5_socks_port" <"$s5_dir/in" >"$s5_dir/out" 2>/dev/null &
+			fi
+			nc_pid=$!
+			exec 6>"$s5_dir/in" 7<"$s5_dir/out"
+			printf '\005\001\000' >&6 2>/dev/null || { kill "$nc_pid" 2>/dev/null || true; printf '0\n'; exit 0; }
+			if [ -n "$s5_bb" ]; then
+				g_hex=$(busybox dd bs=1 count=2 <&7 2>/dev/null | busybox od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			else
+				g_hex=$(dd bs=1 count=2 <&7 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			fi
+			if [ "$g_hex" != "0500" ]; then
+				exec 6>&- 7<&-
+				kill "$nc_pid" 2>/dev/null || true
+				printf '0\n'
+				exit 0
+			fi
+			printf '%b' "$s5_conn_oct" >&6 2>/dev/null || { kill "$nc_pid" 2>/dev/null || true; printf '0\n'; exit 0; }
+			if [ -n "$s5_bb" ]; then
+				c_hex=$(busybox dd bs=1 count=10 <&7 2>/dev/null | busybox od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			else
+				c_hex=$(dd bs=1 count=10 <&7 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			fi
+			case "$c_hex" in
+				0500????????????*) ;;
+				*)
+					exec 6>&- 7<&-
+					kill "$nc_pid" 2>/dev/null || true
+					printf '0\n'
+					exit 0
+					;;
+			esac
+			printf '%b' "$s5_dns_oct" >&6 2>/dev/null || { kill "$nc_pid" 2>/dev/null || true; printf '0\n'; exit 0; }
+			if [ -n "$s5_bb" ]; then
+				len_hex=$(busybox dd bs=1 count=2 <&7 2>/dev/null | busybox od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			else
+				len_hex=$(dd bs=1 count=2 <&7 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			fi
+			body_len=$(awk -v h="$len_hex" '
+			function h2d(s,   i, c, v, d) {
+				if (length(s) != 4) return 0
+				v = 0
+				for (i = 1; i <= 4; i++) {
+					c = toupper(substr(s, i, 1))
+					d = index("0123456789ABCDEF", c) - 1
+					if (d < 0) return 0
+					v = v * 16 + d
+				}
+				return v
+			}
+			BEGIN { printf "%d\n", h2d(h) }')
+			if [ "${body_len:-0}" -lt 28 ] || [ "${body_len:-0}" -gt 2048 ]; then
+				exec 6>&- 7<&-
+				kill "$nc_pid" 2>/dev/null || true
+				printf '0\n'
+				exit 0
+			fi
+			if [ -n "$s5_bb" ]; then
+				pkt_hex=$(busybox dd bs=1 count="$body_len" <&7 2>/dev/null | busybox od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			else
+				pkt_hex=$(dd bs=1 count="$body_len" <&7 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \t\r\n')
+			fi
+			exec 6>&- 7<&-
+			kill "$nc_pid" 2>/dev/null || true
+			wait "$nc_pid" 2>/dev/null || true
+			awk -v hex="$pkt_hex" -v tx="$s5_tx_hex" '
+			function b_at(idx,   s, i, c, v, d) {
+				if (idx * 2 + 2 > length(HEX)) return -1
+				s = substr(HEX, idx * 2 + 1, 2)
+				v = 0
+				for (i = 1; i <= 2; i++) {
+					c = substr(s, i, 1)
+					d = index("0123456789ABCDEF", c) - 1
+					if (d < 0) return -1
+					v = v * 16 + d
+				}
+				return v
+			}
+			function u16(idx,   hi, lo) {
+				hi = b_at(idx); lo = b_at(idx + 1)
+				if (hi < 0 || lo < 0) return -1
+				return hi * 256 + lo
+			}
+			function skip_name(off,   ln) {
+				while (off < BLEN) {
+					ln = b_at(off)
+					if (ln < 0) return -1
+					if (ln == 0) return off + 1
+					if (int(ln / 64) == 3) return (off + 1 < BLEN) ? (off + 2) : -1
+					if (int(ln / 64) != 0) return -1
+					off += 1 + ln
+				}
+				return -1
+			}
+			BEGIN {
+				HEX = toupper(hex)
+				TX = toupper(tx)
+				BLEN = int(length(HEX) / 2)
+				if (BLEN < 28 || substr(HEX, 1, 4) != TX) { print "0"; exit 0 }
+				f_hi = b_at(2); f_lo = b_at(3)
+				if (f_hi < 128 || (f_lo % 16) != 0) { print "0"; exit 0 }
+				qdc = u16(4); anc = u16(6)
+				if (qdc < 1 || anc < 1) { print "0"; exit 0 }
+				off = 12
+				for (qi = 0; qi < qdc; qi++) {
+					off = skip_name(off)
+					if (off < 0 || off + 4 > BLEN) { print "0"; exit 0 }
+					off += 4
+				}
+				ok = 0
+				for (ai = 0; ai < anc; ai++) {
+					off = skip_name(off)
+					if (off < 0 || off + 10 > BLEN) break
+					rt = u16(off); rc = u16(off + 2); rdlen = u16(off + 8)
+					off += 10
+					if (rdlen < 0 || off + rdlen > BLEN) break
+					rhex = substr(HEX, off * 2 + 1, rdlen * 2)
+					off += rdlen
+					if (rc == 1) {
+						if (rt == 1 && rdlen == 4 && rhex != "00000000") { ok = 1; break }
+						if (rt == 28 && rdlen == 16 && rhex != "00000000000000000000000000000000") { ok = 1; break }
+					}
+				}
+				print (ok ? "1" : "0")
+			}'
+		) 2>/dev/null || printf '0\n'
+	)
+	rm -rf "$s5_dir" >/dev/null 2>&1 || true
+	s5_res=$(printf '%s' "$s5_res" | tr -d '\r\n ')
+	printf '%s\n' "${s5_res:-0}"
 }
 
 list_udp_port_owners_sh() {
@@ -776,26 +1203,129 @@ run_doctor() {
 	fi
 
 	LOADED_CFG_MATCH="0"
+	DISK_SHA=""
+	LOAD_SHA=$(dbus get mr_loaded_cfg_hash 2>/dev/null | tr -d '\r\n ')
 	if [ -s /koolshare/merlinray/xray.json ]; then
 		DISK_SHA=$(calc_sha256 /koolshare/merlinray/xray.json 2>/dev/null || true)
-		LOAD_SHA=$(dbus get mr_loaded_cfg_hash 2>/dev/null | tr -d '\r\n ')
 		if [ -n "$DISK_SHA" ] && [ "$DISK_SHA" = "$LOAD_SHA" ]; then
 			LOADED_CFG_MATCH="1"
 		fi
 	fi
+	HAS_S1_STATE="1"
+	case "${INST_VER:-}" in
+		1.0.[0-9]|1.0.1[0-3]) HAS_S1_STATE="0" ;;
+	esac
+	DOC_LIVE_OK="0"
+	DOC_LIVE_FP=""
+	DOC_LIVE_LABEL=""
+	DOC_LIVE_GEN="0"
+	if [ "$HAS_S1_STATE" = "1" ] && [ -n "$XRAY_PID" ]; then
+		for doc_live in /var/run/merlinray_xray.live /tmp/merlinray_xray.live; do
+			[ -f "$doc_live" ] && [ ! -L "$doc_live" ] || continue
+			doc_pid=""; doc_ticks=""; doc_sha=""; doc_fp=""; doc_label=""; doc_mode=""; doc_gen=""; doc_tail=""
+			read -r doc_pid doc_ticks doc_sha doc_fp doc_label doc_mode doc_gen doc_tail <"$doc_live" || continue
+			[ "$doc_pid" = "$XRAY_PID" ] && [ -n "$doc_ticks" ] && [ -z "$doc_tail" ] || continue
+			case "${doc_sha}${doc_fp}${doc_label}" in *[!0-9a-f]*) continue ;; esac
+			[ "${#doc_sha}" = 64 ] && [ "${#doc_fp}" = 64 ] && [ "${#doc_label}" = 64 ] || continue
+			case "$doc_mode" in gfw|chn|global) ;; *) continue ;; esac
+			case "$doc_gen" in ''|0|*[!0-9]*) continue ;; esac
+			[ "$doc_ticks" = "$(awk '{sub(/^.*\) /,"");print $20}' "/proc/$XRAY_PID/stat" 2>/dev/null)" ] || continue
+			[ "$doc_sha" = "$LOAD_SHA" ] || LOADED_CFG_MATCH="0"
+			DOC_LIVE_OK="1"
+			DOC_LIVE_FP="$doc_fp"
+			DOC_LIVE_LABEL="$doc_label"
+			DOC_LIVE_GEN="$doc_gen"
+			break
+		done
+		[ "$DOC_LIVE_OK" = "1" ] || LOADED_CFG_MATCH="0"
+	fi
 
 	ACTIVE_NODE_MATCH="1"
 	DOC_REQ_FLAG=$(dbus get mr_reselect_required 2>/dev/null | tr -d '\r\n ')
-	if [ -s /koolshare/merlinray/xray.json ]; then
-		if [ "$DOC_REQ_FLAG" = "1" ] || [ -f /koolshare/merlinray/reselect_required ]; then
-			ACTIVE_NODE_MATCH="0"
-		fi
-		DOC_CFG_OB=$(sed -n 's/^[ \t]*\({"tag":"proxy".*}\)[ \t,]*$/\1/p' /koolshare/merlinray/xray.json 2>/dev/null | sed -n '1p')
-		DOC_NORM_CFG=$(printf '%s' "$DOC_CFG_OB" | awk '{gsub(/,"useSystemCA":(true|false)/, ""); gsub(/"useSystemCA":(true|false),/, ""); printf "%s", $0}')
+	if [ "$DOC_REQ_FLAG" = "1" ] || [ -f /koolshare/merlinray/reselect_required ]; then
+		ACTIVE_NODE_MATCH="0"
+	elif [ -s /koolshare/merlinray/xray.json ]; then
+		DOC_NORM_CFG=$(json_canon_awk_sh extract_proxy /koolshare/merlinray/xray.json || true)
+		DOC_CFG_FP=""
+		[ -n "$DOC_NORM_CFG" ] && DOC_CFG_FP=$(printf '%s' "$DOC_NORM_CFG" | calc_sha256 2>/dev/null || true)
+		[ -n "$DOC_CFG_FP" ] || ACTIVE_NODE_MATCH="0"
+
 		DOC_ACT_ID=$(dbus get mr_active_node 2>/dev/null | tr -d '\r\n ')
 		DOC_ACT_NAME=$(dbus get mr_active_name 2>/dev/null | tr -d '\r\n')
 		DOC_ACT_HOST=$(dbus get mr_active_host 2>/dev/null | tr -d '\r\n ')
 		DOC_ACT_FP=$(dbus get mr_active_fp 2>/dev/null | tr -d '\r\n ')
+		DOC_AS_RAW=$(dbus get mr_active_state 2>/dev/null | tr -d '\r\n')
+
+		if [ "$HAS_S1_STATE" != "1" ]; then
+			if [ -n "$DOC_ACT_FP" ] && [ "$DOC_ACT_FP" != "$DOC_CFG_FP" ]; then
+				ACTIVE_NODE_MATCH="0"
+			fi
+		elif [ -z "$DOC_AS_RAW" ]; then
+			ACTIVE_NODE_MATCH="0"
+		else
+			DOC_AS_PARSED=$(printf '%s' "$DOC_AS_RAW" | awk '
+			function unesc(s,   out, i, c) {
+				out = ""; i = 1
+				while (i <= length(s)) {
+					c = substr(s, i, 1)
+					if (c == "\\" && i < length(s)) { i++; out = out substr(s, i, 1) }
+					else out = out c
+					i++
+				}
+				return out
+			}
+			function jstr(src, key,   pat, rest, i, c, esc) {
+				pat = "\"" key "\"[ \t]*:[ \t]*\""
+				if (!match(src, pat)) return ""
+				rest = substr(src, RSTART + RLENGTH); esc = 0
+				for (i = 1; i <= length(rest); i++) {
+					c = substr(rest, i, 1)
+					if (esc) esc = 0
+					else if (c == "\\") esc = 1
+					else if (c == "\"") return unesc(substr(rest, 1, i - 1))
+				}
+				return ""
+			}
+			function jint(src, key,   pat, rest) {
+				pat = "\"" key "\"[ \t]*:[ \t]*"
+				if (!match(src, pat)) return ""
+				rest = substr(src, RSTART + RLENGTH)
+				if (match(rest, /^[0-9]+/)) return substr(rest, RSTART, RLENGTH)
+				return ""
+			}
+			{
+				gen = jint($0, "gen"); row = jint($0, "row")
+				fp = jstr($0, "fp"); nm = jstr($0, "name"); ho = jstr($0, "host")
+				if (gen == "" || gen + 0 < 1 || fp !~ /^[0-9a-f]{64}$/ || nm == "" || ho == "" || row == "") exit 1
+				printf "%s\n%s\n%s\n%s\n%s\n", gen, fp, nm, ho, row
+			}' 2>/dev/null || true)
+			if [ -z "$DOC_AS_PARSED" ]; then
+				ACTIVE_NODE_MATCH="0"
+			else
+				DOC_AS_GEN=$(printf '%s\n' "$DOC_AS_PARSED" | sed -n '1p')
+				DOC_AS_FP=$(printf '%s\n' "$DOC_AS_PARSED" | sed -n '2p')
+				DOC_AS_NM=$(printf '%s\n' "$DOC_AS_PARSED" | sed -n '3p')
+				DOC_AS_HO=$(printf '%s\n' "$DOC_AS_PARSED" | sed -n '4p')
+				DOC_AS_ROW=$(printf '%s\n' "$DOC_AS_PARSED" | sed -n '5p')
+				if [ "$DOC_AS_FP" != "$DOC_CFG_FP" ] ||
+				   [ "$DOC_ACT_ID" != "$DOC_AS_ROW" ] ||
+				   [ "$DOC_ACT_FP" != "$DOC_AS_FP" ] ||
+				   [ "$DOC_ACT_NAME" != "$DOC_AS_NM" ] ||
+				   [ "$DOC_ACT_HOST" != "$DOC_AS_HO" ]; then
+					ACTIVE_NODE_MATCH="0"
+				fi
+				if [ "$DOC_LIVE_OK" = "1" ]; then
+					[ "$DOC_AS_FP" = "$DOC_LIVE_FP" ] || ACTIVE_NODE_MATCH="0"
+					[ "$DOC_AS_GEN" -ge "$DOC_LIVE_GEN" ] 2>/dev/null || ACTIVE_NODE_MATCH="0"
+				fi
+			fi
+		fi
+
+		if [ -n "$DOC_LIVE_LABEL" ]; then
+			DOC_NAME_SHA=$(printf '%s' "$DOC_ACT_NAME" | calc_sha256 2>/dev/null || true)
+			[ "$DOC_LIVE_LABEL" = "$DOC_NAME_SHA" ] || ACTIVE_NODE_MATCH="0"
+		fi
+
 		if [ -s /koolshare/merlinray/nodes.tsv ]; then
 			if [ -z "$DOC_ACT_ID" ]; then
 				ACTIVE_NODE_MATCH="0"
@@ -807,23 +1337,16 @@ run_doctor() {
 					DOC_ROW_NAME=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $3}')
 					DOC_ROW_HOST=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $4}')
 					DOC_ROW_OB=$(printf '%s\n' "$DOC_ROW" | awk -F '\t' '{print $6}')
-					DOC_NORM_ROW=$(printf '%s' "$DOC_ROW_OB" | awk '{gsub(/,"useSystemCA":(true|false)/, ""); gsub(/"useSystemCA":(true|false),/, ""); printf "%s", $0}')
-					if [ -n "$DOC_NORM_CFG" ] && [ "$DOC_NORM_CFG" != "$DOC_NORM_ROW" ]; then
+					DOC_NORM_ROW=$(printf '%s' "$DOC_ROW_OB" | json_canon_awk_sh norm || true)
+					if [ -z "$DOC_NORM_ROW" ] || [ "$DOC_NORM_CFG" != "$DOC_NORM_ROW" ] ||
+					   [ "$DOC_ACT_NAME" != "$DOC_ROW_NAME" ] || [ "$DOC_ACT_HOST" != "$DOC_ROW_HOST" ]; then
 						ACTIVE_NODE_MATCH="0"
-					elif [ -n "$DOC_ACT_NAME" ] && [ "$DOC_ACT_NAME" != "$DOC_ROW_NAME" ]; then
-						ACTIVE_NODE_MATCH="0"
-					elif [ -n "$DOC_ACT_HOST" ] && [ "$DOC_ACT_HOST" != "$DOC_ROW_HOST" ]; then
-						ACTIVE_NODE_MATCH="0"
-					elif [ -n "$DOC_ACT_FP" ] && [ -n "$DOC_NORM_ROW" ] && command -v sha256sum >/dev/null 2>&1; then
-						DOC_ROW_FP=$(printf '%s' "$DOC_NORM_ROW" | sha256sum 2>/dev/null | awk '{print $1}')
-						[ -n "$DOC_ROW_FP" ] && [ "$DOC_ACT_FP" != "$DOC_ROW_FP" ] && ACTIVE_NODE_MATCH="0"
 					fi
 				fi
 			fi
-		elif [ -n "$DOC_ACT_FP" ] && [ -n "$DOC_NORM_CFG" ] && command -v sha256sum >/dev/null 2>&1; then
-			DOC_CFG_FP=$(printf '%s' "$DOC_NORM_CFG" | sha256sum 2>/dev/null | awk '{print $1}')
-			[ -n "$DOC_CFG_FP" ] && [ "$DOC_ACT_FP" != "$DOC_CFG_FP" ] && ACTIVE_NODE_MATCH="0"
 		fi
+	elif [ "$ENABLE" = "1" ]; then
+		ACTIVE_NODE_MATCH="0"
 	fi
 
 	PORTS_LISTENING="1"
@@ -882,92 +1405,6 @@ run_doctor() {
 			DNS_FRONT_OK="unverified"
 		elif [ "$STALE_CFG" = "1" ] || ! udp_host_port_up "$FRONT_HOST" "$FRONT_PORT"; then
 			DNS_FRONT_OK="0"
-		elif command -v python3 >/dev/null 2>&1; then
-			DNS_FRONT_OK=$(python3 - "$PROBE_FRONT_HOSTS" "$FRONT_PORT" "$ENABLE" "$P_DIRECT_HOST" "$P_DIRECT_PORT" <<'PY' 2>/dev/null || echo "0"
-import os, socket, struct, sys
-
-hosts = [h for h in sys.argv[1].split() if h]
-port = int(sys.argv[2])
-enabled = sys.argv[3] == "1"
-w_host, w_port = sys.argv[4], int(sys.argv[5])
-nc = os.urandom(4).hex()
-
-def skip_name(buf, off):
-    while off < len(buf):
-        ln = buf[off]
-        if ln == 0:
-            return off + 1
-        if (ln & 0xC0) == 0xC0:
-            return off + 2 if off + 1 < len(buf) else -1
-        if (ln & 0xC0) != 0:
-            return -1
-        off += 1 + ln
-    return -1
-
-def valid_dns_ip(r, tx):
-    if len(r) < 28 or r[:2] != tx or (r[2] & 0x80) == 0 or (r[3] & 0x0F) != 0:
-        return False
-    qdc = int.from_bytes(r[4:6], "big")
-    anc = int.from_bytes(r[6:8], "big")
-    if qdc < 1 or anc < 1:
-        return False
-    off = 12
-    for _ in range(qdc):
-        off = skip_name(r, off)
-        if off < 0 or off + 4 > len(r):
-            return False
-        off += 4
-    for _ in range(anc):
-        off = skip_name(r, off)
-        if off < 0 or off + 10 > len(r):
-            break
-        rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", r[off:off + 10])
-        off += 10
-        if off + rdlen > len(r):
-            break
-        rdata = r[off:off + rdlen]
-        off += rdlen
-        if rclass == 1:
-            if rtype == 1 and rdlen == 4 and rdata != b"\x00\x00\x00\x00":
-                return True
-            if rtype == 28 and rdlen == 16 and rdata != (b"\x00" * 16):
-                return True
-    return False
-
-def q(h, p, name):
-    tx = os.urandom(2)
-    lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
-    pkt = tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(1.2)
-    try:
-        s.sendto(pkt, (h, p))
-        r, _ = s.recvfrom(2048)
-        return valid_dns_ip(r, tx)
-    except OSError:
-        return False
-    finally:
-        s.close()
-
-all_ok = True
-for fh in hosts:
-    if enabled:
-        if not any(q(fh, port, n) for n in ("www.qq.com", f"inside{nc}.example.test", "www.google.com", f"mrprobe-{nc}.github.io")):
-            all_ok = False
-            break
-    else:
-        if not any(q(fh, port, n) for n in (f"inside{nc}.example.test", "www.qq.com", "www.baidu.com")):
-            all_ok = False
-            break
-        split_names = (f"listed{nc}.0rz.tw", f"mrprobe-{nc}.github.io")
-        if not any(q(fh, port, n) for n in split_names):
-            if any(q(w_host, w_port, n) for n in split_names):
-                all_ok = False
-                break
-print("1" if all_ok else "0")
-PY
-)
-			[ -z "$DNS_FRONT_OK" ] && DNS_FRONT_OK="0"
 		else
 			NC_SH=$(fresh_nonce)
 			DNS_FRONT_OK="1"
@@ -1059,133 +1496,24 @@ PY
 		P_UP_HOST="${MR_PROBE_UPSTREAM_HOST:-8.8.8.8}"
 		P_UP_PORT="${MR_PROBE_UPSTREAM_PORT:-53}"
 
-		if command -v python3 >/dev/null 2>&1; then
-			PROBE_OUT=$(python3 - "$LOCAL_HEALTHY" "$P_DIRECT_HOST" "$P_DIRECT_PORT" "$P_CDNS_PORT" "$P_SOCKS_PORT" "$P_UP_HOST" "$P_UP_PORT" <<'PY' 2>/dev/null || echo "0 0 0"
-import os, socket, struct, sys
+		dns_probe_host_port "$P_DIRECT_HOST" "$P_DIRECT_PORT" "www.qq.com"
+		DNS_DIRECT_OK="$LAST_DNS_PROBE"
+		if [ "$LOCAL_HEALTHY" = "1" ]; then
+			DNS_TRUST_OK="0"
+			t_any_unver="0"
+			for tdom in "www.google.com" "www.google.com.hk" "www.google.co.jp"; do
+				dns_probe_host_port "127.0.0.1" "$P_CDNS_PORT" "$tdom"
+				if [ "$LAST_DNS_PROBE" = "1" ]; then
+					DNS_TRUST_OK="1"
+					break
+				elif [ "$LAST_DNS_PROBE" = "unverified" ]; then
+					t_any_unver="1"
+				fi
+			done
+			[ "$DNS_TRUST_OK" != "1" ] && [ "$t_any_unver" = "1" ] && DNS_TRUST_OK="unverified"
 
-loc_ok, d_host, d_port, c_port, s_port, u_host, u_port = (
-    sys.argv[1] == "1", sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6], int(sys.argv[7])
-)
-
-def make_q(name):
-    tx = os.urandom(2)
-    lbl = b"".join(bytes((len(x),)) + x.encode("ascii") for x in name.split("."))
-    return tx, tx + struct.pack("!HHHHH", 0x0100, 1, 0, 0, 0) + lbl + b"\x00\x00\x01\x00\x01"
-
-def skip_name(buf, off):
-    while off < len(buf):
-        ln = buf[off]
-        if ln == 0:
-            return off + 1
-        if (ln & 0xC0) == 0xC0:
-            return off + 2 if off + 1 < len(buf) else -1
-        if (ln & 0xC0) != 0:
-            return -1
-        off += 1 + ln
-    return -1
-
-def valid_dns(r, tx):
-    if len(r) < 28 or r[:2] != tx or (r[2] & 0x80) == 0 or (r[3] & 0x0F) != 0:
-        return False
-    qdc = int.from_bytes(r[4:6], "big")
-    anc = int.from_bytes(r[6:8], "big")
-    if qdc < 1 or anc < 1:
-        return False
-    off = 12
-    for _ in range(qdc):
-        off = skip_name(r, off)
-        if off < 0 or off + 4 > len(r):
-            return False
-        off += 4
-    for _ in range(anc):
-        off = skip_name(r, off)
-        if off < 0 or off + 10 > len(r):
-            break
-        rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", r[off:off + 10])
-        off += 10
-        if off + rdlen > len(r):
-            break
-        rdata = r[off:off + rdlen]
-        off += rdlen
-        if rclass == 1:
-            if rtype == 1 and rdlen == 4 and rdata != b"\x00\x00\x00\x00":
-                return True
-            if rtype == 28 and rdlen == 16 and rdata != (b"\x00" * 16):
-                return True
-    return False
-
-def udp_q_any(host, port, names, timeout=1.3):
-    for name in names:
-        tx, pkt = make_q(name)
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(timeout)
-        try:
-            s.sendto(pkt, (host, port))
-            r, _ = s.recvfrom(2048)
-            return "1" if valid_dns(r, tx) else "0"
-        except socket.timeout:
-            continue
-        except OSError:
-            return "0"
-        finally:
-            s.close()
-    return "0"
-
-def recv_n(s, n):
-    b = b""
-    while len(b) < n:
-        c = s.recv(n - len(b))
-        if not c:
-            return b""
-        b += c
-    return b
-
-def socks5_tcp_dns(socks_port, target_ip, target_port, name, timeout=2.5):
-    tx, pkt = make_q(name)
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.settimeout(timeout)
-    try:
-        s.connect(("127.0.0.1", socks_port))
-        s.sendall(b"\x05\x01\x00")
-        if recv_n(s, 2) != b"\x05\x00":
-            return "0"
-        req = b"\x05\x01\x00\x01" + socket.inet_aton(target_ip) + struct.pack("!H", target_port)
-        s.sendall(req)
-        rep = recv_n(s, 10)
-        if len(rep) < 10 or rep[1] != 0:
-            return "0"
-        s.sendall(struct.pack("!H", len(pkt)) + pkt)
-        lh = recv_n(s, 2)
-        if len(lh) < 2:
-            return "0"
-        body = recv_n(s, struct.unpack("!H", lh)[0])
-        return "1" if valid_dns(body, tx) else "0"
-    except OSError:
-        return "0"
-    finally:
-        s.close()
-
-d_res = udp_q_any(d_host, d_port, ("www.qq.com",), 1.5)
-if loc_ok:
-    t_res = udp_q_any("127.0.0.1", c_port, ("www.google.com", "www.google.com.hk", "www.google.co.jp", "www.google.co.uk", "www.google.de"), 1.2)
-    u_res = socks5_tcp_dns(s_port, u_host, u_port, "www.google.com", 2.5)
-else:
-    t_res, u_res = "0", "0"
-print(f"{d_res} {t_res} {u_res}")
-PY
-)
-			DNS_DIRECT_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $1}')
-			DNS_TRUST_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $2}')
-			UPSTREAM_OK=$(printf '%s' "$PROBE_OUT" | awk '{print $3}')
-			[ -z "$DNS_DIRECT_OK" ] && DNS_DIRECT_OK="0"
-			[ -z "$DNS_TRUST_OK" ] && DNS_TRUST_OK="0"
-			[ -z "$UPSTREAM_OK" ] && UPSTREAM_OK="0"
-		else
-			dns_probe_host_port "$P_DIRECT_HOST" "$P_DIRECT_PORT" "www.qq.com"
-			DNS_DIRECT_OK="$LAST_DNS_PROBE"
-			if [ "$LOCAL_HEALTHY" = "1" ]; then
-				dns_probe_host_port "127.0.0.1" "$P_CDNS_PORT" "www.google.com"
-				DNS_TRUST_OK="$LAST_DNS_PROBE"
+			UPSTREAM_OK=$(socks5_tcp_dns_probe_sh "$P_SOCKS_PORT" "$P_UP_HOST" "$P_UP_PORT")
+			if [ "$UPSTREAM_OK" = "unverified" ]; then
 				if command -v curl >/dev/null 2>&1; then
 					if curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://cp.cloudflare.com/generate_204" >/dev/null 2>&1 || \
 					   curl -4fsSI --connect-timeout 3 --max-time 5 -x "socks5h://127.0.0.1:${P_SOCKS_PORT}" "https://www.google.com/generate_204" >/dev/null 2>&1; then
@@ -1193,13 +1521,11 @@ PY
 					else
 						UPSTREAM_OK="0"
 					fi
-				else
-					UPSTREAM_OK="unverified"
 				fi
-			else
-				DNS_TRUST_OK="0"
-				UPSTREAM_OK="0"
 			fi
+		else
+			DNS_TRUST_OK="0"
+			UPSTREAM_OK="0"
 		fi
 	fi
 
@@ -1272,20 +1598,45 @@ if [ "$ACTION" = "uninstall" ]; then
 fi
 
 detect_router_platform
-if [ "$TARGET_VER" = "latest" ]; then
-	REF_PATH="latest"
-else
-	case "$TARGET_VER" in *[!0-9.]*|'') die "非法版本号：${TARGET_VER}" ;; esac
-	REF_PATH="v${TARGET_VER}"
-fi
-
 PKG_FILE="merlinray_${PLAT}.tar.gz"
 WORK="/tmp/merlinray_ssh.$$"
 mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
-log "识别机型 ${MODEL:-ASUS} (${UNAME_M} / Linux ${KVER}) -> 匹配离线包 ${PKG_FILE} (${REF_PATH})"
-fetch_file "${DL_BASE}/${REF_PATH}/sha256sum.txt" "${WORK}/sha256sum.txt" || die "无法获取校验清单 ${DL_BASE}/${REF_PATH}/sha256sum.txt"
+ONLINE_VER=""
+if [ "$TARGET_VER" = "latest" ]; then
+	IS_ROLLBACK="0"
+	fetch_manifest "${DL_BASE}/version.json" "${WORK}/version.json" || die "无法经 CA 校验的 curl 获取版本清单 ${DL_BASE}/version.json"
+	verify_release_signature "${WORK}/version.json" "${DL_BASE}/version.json.sig" "latest" "0" "${WORK}" "version.json"
+	ONLINE_VER=$(awk -F '"' '/"version"/ {print $4; exit}' "${WORK}/version.json")
+	case "$ONLINE_VER" in *[!0-9.]*|'') die "版本清单中的版本号格式无效：${ONLINE_VER}" ;; esac
+	REF_PATH="latest"
+else
+	case "$TARGET_VER" in *[!0-9.]*|'') die "非法版本号：${TARGET_VER}" ;; esac
+	ONLINE_VER="$TARGET_VER"
+	REF_PATH="v${TARGET_VER}"
+fi
+
+# A1: Anti-rollback dotted-numeric version check when router already has MerlinV2Ray installed
+CUR_INST_VER=$(dbus get mr_version 2>/dev/null | tr -d '\r\n ' || true)
+if [ -z "$CUR_INST_VER" ] && [ -r /koolshare/merlinray/version ]; then
+	CUR_INST_VER=$(sed -n '1p' /koolshare/merlinray/version 2>/dev/null | tr -d '\r\n ' || true)
+fi
+if [ "$IS_ROLLBACK" != "1" ] && [ -n "$CUR_INST_VER" ]; then
+	INST_VCMP=$(cmp_dotted_ver "$ONLINE_VER" "$CUR_INST_VER")
+	if [ "$INST_VCMP" = "0" ]; then
+		log "当前已是最新版本 v${CUR_INST_VER}，无需升级。"
+		exit 0
+	elif [ "$INST_VCMP" = "-1" ]; then
+		die "远端版本 v${ONLINE_VER} 低于当前已安装版本 v${CUR_INST_VER}，已拒绝降级安装（如需回退历史版本请改用 --rollback ${ONLINE_VER}）"
+	elif [ "$INST_VCMP" != "1" ]; then
+		die "版本号点分数字校验失败（online=${ONLINE_VER}, current=${CUR_INST_VER}）"
+	fi
+fi
+
+log "识别机型 ${MODEL:-ASUS} (${UNAME_M} / Linux ${KVER}) -> 匹配离线包 ${PKG_FILE} (${REF_PATH}, v${ONLINE_VER})"
+fetch_manifest "${DL_BASE}/${REF_PATH}/sha256sum.txt" "${WORK}/sha256sum.txt" || die "无法经 CA 校验的 curl 获取校验清单 ${DL_BASE}/${REF_PATH}/sha256sum.txt"
+verify_release_signature "${WORK}/sha256sum.txt" "${DL_BASE}/${REF_PATH}/sha256sum.txt.sig" "${ONLINE_VER}" "${IS_ROLLBACK}" "${WORK}" "sha256sum.txt"
 EXP_SHA=$(awk -v f="$PKG_FILE" '$2 == f || $2 == "*"f {print $1; exit}' "${WORK}/sha256sum.txt")
 [ -n "$EXP_SHA" ] || die "校验清单中未找到 ${PKG_FILE}"
 

@@ -10,7 +10,7 @@
 
 [![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/en/)
 [![Research Archive](https://img.shields.io/badge/RESEARCH%20%26%20DOIS-ZENODO%20ARCHIVE-3546DF?style=for-the-badge&logo=zenodo&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/en/)
-[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25441803-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25441803)
+[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25465479-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25465479)
 [![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
 [![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205%20GATES&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
 [![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-7-platform-direct-offline-packages)
@@ -35,11 +35,11 @@
 
 ---
 
-# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.13)
+# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.14)
 
 Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
 
-**MerlinV2Ray (`v1.0.13`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.13 ~ 7.26 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
+**MerlinV2Ray (`v1.0.14`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.13 ~ 7.26 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
 
 ---
 
@@ -116,13 +116,14 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 
 <br>
 
-| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.13 Clean Isolation |
+| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.14 Clean Isolation |
 | :--- | :--- | :--- |
 | **Admin UI Integrity** | Loads remote Gist scripts and unescaped HTML banners inside authenticated router admin pages | `Module_merlinray.asp` makes **0 external HTTP requests, shows 0 ad banners, and sends 0 telemetry** (enforced by CI Gate 5) |
 | **Plugin Coexistence** | Overwrites `/koolshare/bin/xray` and calls `killall`, breaking other installed router tools | Isolates binaries inside `/koolshare/merlinray/bin/` and manages daemons strictly via owned PID files + `/proc/<pid>/cmdline` |
-| **Anti-Blackhole DNS Gate** | Writes `no-resolv` into `dnsmasq` without checking whether DNS split-routing actually started | Routes `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) through Xray's loopback DNS tunnel with socket & SHA-256 loaded-config checks plus a 2-minute fail-open watchdog |
+| **Anti-Blackhole DNS Gate** | Writes `no-resolv` into `dnsmasq` without checking whether DNS split-routing actually started | Routes `ChinaDNS-NG` (`-t tcp://127.0.0.1#7914`) through Xray's loopback DNS tunnel with process-bound receipt checks, single-shot `no-resolv` revocation, and exponential reload backoff up to 30 minutes |
+| **IPv4 Data-Plane & QUIC/DNS Guard** | Redirects only TCP without LAN DNS interception, letting hardcoded resolvers, QUIC, or dual-stack AAAA answers bypass split-routing | Operates an IPv4-only transparent data plane: redirects LAN `br0` `UDP/TCP 53` to local `dnsmasq`, rejects forwarded `853 (DoT)` and proxied `UDP 443 (QUIC)` to force clean TCP fallback, and suppresses `AAAA` records via `ChinaDNS-NG -N` across `chn` and `global` modes |
 | **Legacy Linux 2.6.36 ABI** | Ships Go 1.24+ binaries (requiring Linux `>= 3.2`) that crash on `RT-AC68U` 384/386 routers | Compiles `merlinray_arm.tar.gz` with **Go 1.23 (`Xray v25.1.30`, Linux `2.6.32+`)** and modern 4.x/5.4 targets with **`Xray v26.11.9`** |
-| **Transactional Upgrades** | Overwrites live node tables before validation and leaves broken half-upgraded installs behind | Verifies SHA-256 backup manifests before mutating `/koolshare`, commits files via same-filesystem `rename(2)`, and preserves cron recovery hooks |
+| **Signed Updates & Keep-Alive Sync** | Fetches unsigned manifests and kills live tunnels whenever a subscription removes the selected row | Verifies deterministic `RSA-2048` OpenSSL signatures (`version.json.sig` and `sha256sum.txt.sig`) before `SHA-256` checks, and keeps active Xray connections running while flagging `reselect_required=1` if a synced subscription drops the active node |
 
 ---
 
@@ -145,7 +146,7 @@ All core engineering invariants are published as citable technical notes authore
 | **`TR-2026-04`** | VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/paper.pdf) |
 
 * **[Systems Research Archive & 20-DOI Master Bibliography](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
-* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.13)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.14)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
 
 ---
 
@@ -180,6 +181,29 @@ Yes. Because Go 1.24+ dropped Linux 2.6 kernel compatibility, our CI pipeline bu
 <br>
 
 No. All binaries live inside `/koolshare/merlinray/bin/`, zero files in `/koolshare/bin/` are touched, and zero `killall` calls exist anywhere in the codebase.
+
+</details>
+
+<details>
+<summary><strong>4. Why are IPv6 `AAAA` DNS answers suppressed in `chn` and `global` modes, and how are QUIC and custom DNS handled?</strong></summary>
+<br>
+
+MerlinV2Ray implements an IPv4-only transparent data plane (`iptables -t nat` and `filter`). Passing bare `-N` to `ChinaDNS-NG` suppresses all `AAAA` DNS responses in `chn` and `global` modes (and listed domains in `gfw` mode) so dual-stack LAN clients do not bypass the IPv4 proxy tunnel over direct IPv6. On `br0`, inbound LAN `UDP/TCP 53` traffic is redirected to local `dnsmasq`, while non-whitelisted forwarded `853 (DoT)` and proxied `UDP 443 (QUIC)` packets are rejected in `MERLINRAY_FWD` so browsers immediately fall back to proxied IPv4 `TCP 443`. Clients configured with application-level encrypted `DoH` or hardcoded external IPv6 sockets are not intercepted by IPv4 `iptables` and should disable browser-level Secure DNS to follow router split-routing.
+
+</details>
+
+<details>
+<summary><strong>5. Why do Android Private DNS strict mode and iOS encrypted DNS profiles lose connectivity, and how can I whitelist my own DoT server?</strong></summary>
+<br>
+
+To stop clients from bypassing router split-horizon DNS and `mr_gfwlist` ipset population, `MERLINRAY_FWD` rejects forwarded `TCP/UDP 853 (DoT)` traffic after checking `mr_whitelist` destination `RETURN` rules. Devices in opportunistic/automatic DoT mode immediately fall back to router-managed port `53`, whereas Android "Private DNS" explicit-hostname strict mode and iOS encrypted DoT configuration profiles refuse fallback by design and fail closed (no DNS resolution). To restore connectivity on such devices, either set Android Private DNS to Automatic/Off (or remove the iOS DoT profile), or add your own trusted DoT server IPv4 address to the persistent router whitelist over SSH:
+
+```sh
+dbus set mr_custom_whitelist="YOUR_DOT_SERVER_IP/32"
+/bin/sh /koolshare/scripts/mr_config.sh nat
+```
+
+(Multiple IPs or CIDRs may be comma-separated; for temporary session testing you can also run `ipset add mr_whitelist YOUR_DOT_SERVER_IP/32 -exist`.)
 
 </details>
 
