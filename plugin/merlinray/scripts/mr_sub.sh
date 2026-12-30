@@ -10,19 +10,83 @@ BUILT_NODE_NAME=""
 BUILT_NODE_FP=""
 BUILT_NODE_ROT_FP=""
 COMMITTED_ACTIVE_GEN=""
+MR_CACHED_XRAY_BIN=""
+MR_CACHED_XRAY_VER=""
+MR_XRAY_SYSCA_SUP="0"
+MR_XRAY_FLAT_OUTBOUND="0"
+
+# B3 Xray Outbound Schema Version Switch (sampled from `MR_XRAY_BIN version` row 1 col 2 at most once per sync):
+# Field-by-field comparison between legacy vnext/servers (< 26.12, e.g. v25.1.30 & v26.11.9) and flat settings (>= 26.12, e.g. v26.12.22):
+#   1) VLESS outbound `settings`:
+#      - Xray < 26.12 (`vnext`):   {"vnext":[{"address":HOST,"port":PORT,"users":[{"id":UUID,"encryption":ENC,"flow":FLOW}]}]}
+#      - Xray >= 26.12 (`flat`):   {"address":HOST,"port":PORT,"id":UUID,"encryption":ENC,"flow":FLOW}   (omit "flow" when empty)
+#   2) VMess outbound `settings`:
+#      - Xray < 26.12 (`vnext`):   {"vnext":[{"address":HOST,"port":PORT,"users":[{"id":UUID,"alterId":AID,"security":SCY}]}]}
+#      - Xray >= 26.12 (`flat`):   {"address":HOST,"port":PORT,"id":UUID,"security":SCY}
+#   3) Shadowsocks outbound `settings`:
+#      - Xray < 26.12 (`servers`): {"servers":[{"address":HOST,"port":PORT,"method":CIPHER,"password":PASS}]}
+#      - Xray >= 26.12 (`flat`):   {"address":HOST,"port":PORT,"method":CIPHER,"password":PASS}
+#   4) `streamSettings.tlsSettings`:
+#      - `allowInsecure` is never emitted (false is Xray default; Xray >= 26.12 removed the field); insecure URIs remain strictly rejected.
+MR_XRAY_CAPS_CACHE="${MR_XRAY_CAPS_CACHE:-/tmp/.merlinray_xray_caps}"
+
+mr_reset_xray_caps_cache() {
+	MR_CACHED_XRAY_BIN=""
+	MR_CACHED_XRAY_VER=""
+	MR_XRAY_SYSCA_SUP="0"
+	MR_XRAY_FLAT_OUTBOUND="0"
+	rm -f "$MR_XRAY_CAPS_CACHE" >/dev/null 2>&1 || true
+}
+
+mr_detect_xray_caps() {
+	if [ "$MR_CACHED_XRAY_BIN" = "${MR_XRAY_BIN:-}" ] && [ -n "$MR_CACHED_XRAY_VER" ]; then
+		return 0
+	fi
+	if [ -f "$MR_XRAY_CAPS_CACHE" ]; then
+		_xc_bin=""
+		_xc_ver=""
+		_xc_sys=""
+		_xc_flt=""
+		IFS='	' read -r _xc_bin _xc_ver _xc_sys _xc_flt <"$MR_XRAY_CAPS_CACHE" 2>/dev/null || true
+		if [ "$_xc_bin" = "${MR_XRAY_BIN:-}" ] && [ -n "$_xc_ver" ]; then
+			MR_CACHED_XRAY_BIN="$_xc_bin"
+			MR_CACHED_XRAY_VER="$_xc_ver"
+			MR_XRAY_SYSCA_SUP="${_xc_sys:-0}"
+			MR_XRAY_FLAT_OUTBOUND="${_xc_flt:-0}"
+			return 0
+		fi
+	fi
+	MR_CACHED_XRAY_BIN="${MR_XRAY_BIN:-}"
+	MR_CACHED_XRAY_VER="none"
+	MR_XRAY_SYSCA_SUP="0"
+	MR_XRAY_FLAT_OUTBOUND="0"
+	if [ -n "${MR_XRAY_BIN:-}" ] && [ -x "$MR_XRAY_BIN" ]; then
+		xv=$("$MR_XRAY_BIN" version 2>/dev/null | awk 'NR==1 {print $2}')
+		[ -n "$xv" ] && MR_CACHED_XRAY_VER="$xv"
+		case "$xv" in 26.*|27.*|28.*|29.*) MR_XRAY_SYSCA_SUP="1" ;; esac
+		if printf '%s\n' "$xv" | awk -F '.' '
+			$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ {
+				maj = $1 + 0; min = $2 + 0
+				if (maj > 26 || (maj == 26 && min >= 12)) exit 0
+			}
+			{ exit 1 }
+		'; then
+			MR_XRAY_FLAT_OUTBOUND="1"
+		fi
+	fi
+	printf '%s	%s	%s	%s\n' "$MR_CACHED_XRAY_BIN" "$MR_CACHED_XRAY_VER" "$MR_XRAY_SYSCA_SUP" "$MR_XRAY_FLAT_OUTBOUND" >"${MR_XRAY_CAPS_CACHE}.$$" 2>/dev/null && 		mv -f "${MR_XRAY_CAPS_CACHE}.$$" "$MR_XRAY_CAPS_CACHE" 2>/dev/null || rm -f "${MR_XRAY_CAPS_CACHE}.$$" >/dev/null 2>&1 || true
+}
 
 parse_single_uri() {
 	uri="$1"
 	idx="$2"
 	sysca_def="$(mr_get mr_tls_system_ca)"
-	sysca_sup="0"
-	if [ -x "$MR_XRAY_BIN" ]; then
-		xv=$("$MR_XRAY_BIN" version 2>/dev/null | awk 'NR==1 {print $2}')
-		case "$xv" in 26.*|27.*|28.*|29.*) sysca_sup="1" ;; esac
-	fi
+	mr_detect_xray_caps
+	sysca_sup="$MR_XRAY_SYSCA_SUP"
+	flat_ob="$MR_XRAY_FLAT_OUTBOUND"
 	case "$uri" in
 		vless://*)
-			printf '%s\n' "$uri" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" '
+			printf '%s\n' "$uri" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" -v flat_ob="$flat_ob" '
 			function init_hex(   i) {
 				for (i = 0; i < 10; i++) hex[sprintf("%d", i)] = i
 				hex["a"]=10; hex["b"]=11; hex["c"]=12; hex["d"]=13; hex["e"]=14; hex["f"]=15
@@ -151,7 +215,7 @@ parse_single_uri() {
 					if (sysca_sup == "1" && (qp["useSystemCA"] == "1" || qp["useSystemCA"] == "true" || sysca_def == "1")) {
 						tls_extra = tls_extra ",\"useSystemCA\":true"
 					}
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":false" tls_extra "}"
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\"" tls_extra "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -165,7 +229,12 @@ parse_single_uri() {
 				}
 
 				flow_kv = (flow != "" ? ",\"flow\":\"" jesc(flow) "\"" : "")
-				ob = "{\"tag\":\"proxy\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"" jesc(host) "\",\"port\":" port ",\"users\":[{\"id\":\"" jesc(uuid) "\",\"encryption\":\"" jesc(enc) "\"" flow_kv "}]}]},\"streamSettings\":{" stream "}}"
+				if (flat_ob == "1") {
+					vl_set = "{\"address\":\"" jesc(host) "\",\"port\":" port ",\"id\":\"" jesc(uuid) "\",\"encryption\":\"" jesc(enc) "\"" flow_kv "}"
+				} else {
+					vl_set = "{\"vnext\":[{\"address\":\"" jesc(host) "\",\"port\":" port ",\"users\":[{\"id\":\"" jesc(uuid) "\",\"encryption\":\"" jesc(enc) "\"" flow_kv "}]}]}"
+				}
+				ob = "{\"tag\":\"proxy\",\"protocol\":\"vless\",\"settings\":" vl_set ",\"streamSettings\":{" stream "}}"
 				printf "%d\tvless\t%s\t%s\t%s\t%s\n", idx, jesc(remark), jesc(host), port, ob
 			}'
 			;;
@@ -174,7 +243,7 @@ parse_single_uri() {
 			b64_part=${b64_part%%#*}
 			decoded=$(printf '%s' "$b64_part" | mr_b64_decode)
 			[ -z "$decoded" ] && return 1
-			printf '%s\n' "$decoded" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" '
+			printf '%s\n' "$decoded" | awk -v idx="$idx" -v sysca_def="$sysca_def" -v sysca_sup="$sysca_sup" -v flat_ob="$flat_ob" '
 			function jesc(s,   t) {
 				t = s
 				gsub(/\\/, "\\\\", t)
@@ -273,7 +342,7 @@ parse_single_uri() {
 					if (sysca_sup == "1" && (jval(full, "useSystemCA") == "1" || jval(full, "useSystemCA") == "true" || sysca_def == "1")) {
 						vm_sysca = ",\"useSystemCA\":true"
 					}
-					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\",\"allowInsecure\":false" vm_sysca "}"
+					stream = stream ",\"tlsSettings\":{\"serverName\":\"" jesc(sni) "\",\"fingerprint\":\"" jesc(fp) "\"" vm_sysca "}"
 				}
 				if (net == "ws") {
 					hobj = (whost != "" ? ",\"headers\":{\"Host\":\"" jesc(whost) "\"}" : "")
@@ -281,7 +350,12 @@ parse_single_uri() {
 				} else if (net == "grpc") {
 					stream = stream ",\"grpcSettings\":{\"serviceName\":\"" jesc(path) "\"}"
 				}
-				ob = "{\"tag\":\"proxy\",\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\"" jesc(host) "\",\"port\":" port ",\"users\":[{\"id\":\"" jesc(uuid) "\",\"alterId\":" aid ",\"security\":\"" jesc(scy) "\"}]}]},\"streamSettings\":{" stream "}}"
+				if (flat_ob == "1") {
+					vm_set = "{\"address\":\"" jesc(host) "\",\"port\":" port ",\"id\":\"" jesc(uuid) "\",\"security\":\"" jesc(scy) "\"}"
+				} else {
+					vm_set = "{\"vnext\":[{\"address\":\"" jesc(host) "\",\"port\":" port ",\"users\":[{\"id\":\"" jesc(uuid) "\",\"alterId\":" aid ",\"security\":\"" jesc(scy) "\"}]}]}"
+				}
+				ob = "{\"tag\":\"proxy\",\"protocol\":\"vmess\",\"settings\":" vm_set ",\"streamSettings\":{" stream "}}"
 				printf "%d\tvmess\t%s\t%s\t%s\t%s\n", idx, jesc(remark), jesc(host), port, ob
 			}'
 			;;
@@ -318,7 +392,7 @@ parse_single_uri() {
 			if [ -z "$method" ] || [ -z "$password" ] || [ -z "$host" ] || [ -z "$port" ]; then
 				return 1
 			fi
-			printf '%s\t%s\t%s\t%s\t%s\n' "$method" "$password" "$host" "$port" "$remark" | awk -F '\t' -v idx="$idx" '
+			printf '%s\t%s\t%s\t%s\t%s\n' "$method" "$password" "$host" "$port" "$remark" | awk -F '\t' -v idx="$idx" -v flat_ob="$flat_ob" '
 			function init_hex(   i) {
 				for (i = 0; i < 10; i++) hex[sprintf("%d", i)] = i
 				hex["a"]=10; hex["b"]=11; hex["c"]=12; hex["d"]=13; hex["e"]=14; hex["f"]=15
@@ -346,7 +420,12 @@ parse_single_uri() {
 				m = $1; pw = urldecode($2); h = $3; pt = $4; rm = urldecode($5)
 				if (pt !~ /^[0-9]+$/) exit 1
 				if (rm == "") rm = "SS-" h ":" pt
-				ob = "{\"tag\":\"proxy\",\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\"" jesc(h) "\",\"port\":" pt ",\"method\":\"" jesc(m) "\",\"password\":\"" jesc(pw) "\"}]}}"
+				if (flat_ob == "1") {
+					ss_set = "{\"address\":\"" jesc(h) "\",\"port\":" pt ",\"method\":\"" jesc(m) "\",\"password\":\"" jesc(pw) "\"}"
+				} else {
+					ss_set = "{\"servers\":[{\"address\":\"" jesc(h) "\",\"port\":" pt ",\"method\":\"" jesc(m) "\",\"password\":\"" jesc(pw) "\"}]}"
+				}
+				ob = "{\"tag\":\"proxy\",\"protocol\":\"shadowsocks\",\"settings\":" ss_set "}"
 				printf "%d\tss\t%s\t%s\t%s\t%s\n", idx, jesc(rm), jesc(h), pt, ob
 			}'
 			;;
@@ -1124,7 +1203,16 @@ resolve_active_identity_in_tsv() {
 		[ -n "$r_norm" ] || continue
 		r_fp=$(mr_str_sha256 "$r_norm" || true)
 		r_raw_fp=$(mr_str_sha256 "$r_ob" || true)
-		if { [ -n "$r_fp" ] && [ "$r_fp" = "$rai_fp" ]; } || { [ -n "$r_raw_fp" ] && [ "$r_raw_fp" = "$rai_fp" ]; }; then
+		r_leg_tls_fp=""
+		case "$r_norm" in
+			*'"tlsSettings":{'*)
+				if ! printf '%s' "$r_norm" | grep -q '"allowInsecure"' 2>/dev/null; then
+					r_leg_norm=$(mr_norm_outbound_identity "$(printf '%s' "$r_norm" | sed 's/"tlsSettings":{/"tlsSettings":{"allowInsecure":false,/')" || true)
+					[ -n "$r_leg_norm" ] && r_leg_tls_fp=$(mr_str_sha256 "$r_leg_norm" || true)
+				fi
+				;;
+		esac
+		if { [ -n "$r_fp" ] && [ "$r_fp" = "$rai_fp" ]; } || { [ -n "$r_raw_fp" ] && [ "$r_raw_fp" = "$rai_fp" ]; } || { [ -n "$r_leg_tls_fp" ] && [ "$r_leg_tls_fp" = "$rai_fp" ]; }; then
 			rai_ob_cnt=$((rai_ob_cnt + 1))
 			rai_ob_id="$r_id"
 			if [ -n "$rai_name" ] && [ "$r_nm" = "$rai_name" ]; then
@@ -1408,7 +1496,7 @@ ensure_node_identity_metadata() {
 			echo_date "检测到 DBus 原子活动状态缺失或回退，拒绝从旧版行号或磁盘配置推断活动节点，请手动重新选择节点！"
 			return 1
 		fi
-		# Legacy upgrade path (pre-v1.0.14 had no mr_active_state and gen_hw == 0)
+		# Legacy upgrade path (1.0.0..1.0.13 had no mr_active_state and gen_hw == 0)
 		enm_row_fp=""
 		enm_row_nm=""
 		if [ -n "$enm_leg_id" ]; then
@@ -1494,10 +1582,10 @@ migrate_xray_schema() {
 	fi
 	cp -f "$MR_XRAY_JSON" "${MR_XRAY_JSON}.v100.bak" >/dev/null 2>&1 || true
 	if ! build_xray_config ""; then
-		echo_date "旧版 xray.json 自动迁移至 v1.0.14 合规架构失败。"
+		echo_date "旧版 xray.json 自动迁移至 v1.0.15 合规架构失败。"
 		return 1
 	fi
-	echo_date "已自动将旧版 xray.json 迁移至 v1.0.14 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
+	echo_date "已自动将旧版 xray.json 迁移至 v1.0.15 架构（补齐 127.0.0.1:7914 dns-tunnel 入站并锁定严格 TLS 校验）。"
 	return 0
 }
 
@@ -1664,6 +1752,567 @@ mr_publish_choices_only() {
 	return 1
 }
 
+MR_LEG_SRC_MIG_FILE="/tmp/.merlinray_leg_src_mig"
+
+mr_decode_sources_field() {
+	dsf_raw="$1"
+	[ -n "$dsf_raw" ] || return 0
+	dsf_clean=$(printf '%s' "$dsf_raw" | tr -d '\r')
+	case "$dsf_clean" in
+		b64:*)
+			printf '%s' "${dsf_clean#b64:}" | mr_b64_decode 2>/dev/null || printf '%s' "${dsf_clean#b64:}"
+			;;
+		http://*|https://*|file://*|vless://*|vmess://*|ss://*|'{'*|*' '*|*'	'*|*':'*)
+			printf '%s' "$dsf_clean"
+			;;
+		*)
+			if printf '%s' "$dsf_clean" | grep -Eq '^[A-Za-z0-9+/=]+$' 2>/dev/null; then
+				dsf_dec=$(printf '%s' "$dsf_clean" | mr_b64_decode 2>/dev/null || true)
+				if [ -n "$dsf_dec" ]; then
+					printf '%s' "$dsf_dec"
+					return 0
+				fi
+			fi
+			printf '%s' "$dsf_clean"
+			;;
+	esac
+}
+
+mr_retire_legacy_source_keys_on_rpc() {
+	rm -f "$MR_LEG_SRC_MIG_FILE" >/dev/null 2>&1 || true
+	[ -n "$(mr_get mr_sub_url)" ] && mr_del mr_sub_url
+	[ -n "$(mr_get mr_manual_uris)" ] && mr_del mr_manual_uris
+	return 0
+}
+
+# B4: Reads DBus mr_sources; when empty (or when legacy CLI keys changed directly after an automatic migration),
+# falls back to reading legacy mr_sub_url + mr_manual_uris and persists the merged result into mr_sources so zero sources are lost on upgrade.
+mr_resolve_sources_text() {
+	rst_raw=$(mr_get mr_sources)
+	rst_leg_sub=$(mr_get mr_sub_url)
+	rst_leg_man=$(mr_get mr_manual_uris)
+	rst_use_legacy="0"
+	rst_dec=$(mr_decode_sources_field "$rst_raw")
+	rst_trimmed=$(printf '%s' "$rst_dec" | tr -d ' \t\r\n')
+
+	if [ -z "$rst_trimmed" ]; then
+		if [ -n "$rst_leg_sub" ] || [ -n "$rst_leg_man" ]; then
+			rst_use_legacy="1"
+		fi
+	elif [ -f "$MR_LEG_SRC_MIG_FILE" ]; then
+		rst_m_src=""
+		rst_m_leg=""
+		read -r rst_m_src rst_m_leg <"$MR_LEG_SRC_MIG_FILE" 2>/dev/null || true
+		rst_cur_src_sha=$(mr_str_sha256 "$rst_raw" || true)
+		rst_cur_leg_sha=$(mr_str_sha256 "${rst_leg_sub}|${rst_leg_man}" || true)
+		if [ -n "$rst_m_src" ] && [ "$rst_cur_src_sha" = "$rst_m_src" ] && [ "$rst_cur_leg_sha" != "$rst_m_leg" ]; then
+			rst_use_legacy="1"
+		fi
+	fi
+
+	if [ "$rst_use_legacy" = "1" ]; then
+		rst_man_dec=$(mr_decode_sources_field "$rst_leg_man")
+		rst_merged=""
+		if [ -n "$rst_leg_sub" ] && [ -n "$rst_man_dec" ]; then
+			rst_merged=$(printf '%s\n%s' "$rst_leg_sub" "$rst_man_dec")
+		elif [ -n "$rst_leg_sub" ]; then
+			rst_merged="$rst_leg_sub"
+		else
+			rst_merged="$rst_man_dec"
+		fi
+		if [ -n "$(printf '%s' "$rst_merged" | tr -d ' \t\r\n')" ]; then
+			rst_b64="b64:$(printf '%s' "$rst_merged" | base64 | tr -d '\r\n ')"
+			if mr_set mr_sources "$rst_b64"; then
+				printf '%s %s\n' "$(mr_str_sha256 "$rst_b64")" "$(mr_str_sha256 "${rst_leg_sub}|${rst_leg_man}")" >"${MR_LEG_SRC_MIG_FILE}.$$" 2>/dev/null && \
+					mv -f "${MR_LEG_SRC_MIG_FILE}.$$" "$MR_LEG_SRC_MIG_FILE" 2>/dev/null || rm -f "${MR_LEG_SRC_MIG_FILE}.$$" >/dev/null 2>&1 || true
+			fi
+		else
+			mr_del mr_sources
+			rm -f "$MR_LEG_SRC_MIG_FILE" >/dev/null 2>&1 || true
+		fi
+		printf '%s\n' "$rst_merged"
+		return 0
+	fi
+
+	printf '%s\n' "$rst_dec"
+}
+
+# B4: Pure POSIX awk multi-line source classifier & brace-balanced JSON segment splitter.
+# Output records (tab-separated):
+#   SUB<TAB>line_no<TAB>url
+#   URI<TAB>line_no<TAB>uri
+#   JSON<TAB>start_line[-end_line]<TAB>single_line_json
+#   BADJSON<TAB>start_line[-end_line]<TAB>reason
+#   UNKNOWN<TAB>line_no<TAB>snippet
+mr_split_sources_awk() {
+	awk '
+	function trim(s,   t) {
+		t = s
+		sub(/^[ \t\r]+/, "", t)
+		sub(/[ \t\r]+$/, "", t)
+		return t
+	}
+	function clean_snip(s,   t) {
+		t = trim(s)
+		gsub(/\t/, " ", t)
+		if (length(t) > 72) t = substr(t, 1, 72) "..."
+		return t
+	}
+	BEGIN {
+		in_json = 0
+		j_buf = ""
+		j_start = 0
+		j_depth = 0
+		j_str = 0
+		j_esc = 0
+	}
+	{
+		raw = $0
+		gsub(/\r/, "", raw)
+		if (!in_json) {
+			t = trim(raw)
+			if (t == "") next
+			tl = tolower(t)
+			if (tl ~ /^(http|https|file):\/\/[^ \t]+$/) {
+				printf "SUB\t%d\t%s\n", NR, t
+				next
+			}
+			if (tl ~ /^(vless|vmess|ss):\/\/[^ \t]+$/) {
+				printf "URI\t%d\t%s\n", NR, t
+				next
+			}
+			if (substr(t, 1, 1) != "{") {
+				printf "UNKNOWN\t%d\t%s\n", NR, clean_snip(t)
+				next
+			}
+			in_json = 1
+			j_buf = ""
+			j_start = NR
+			j_depth = 0
+			j_str = 0
+			j_esc = 0
+			scan = t
+		} else {
+			scan = raw
+		}
+
+		n = length(scan)
+		closed_at = 0
+		for (i = 1; i <= n; i++) {
+			c = substr(scan, i, 1)
+			if (j_str) {
+				if (j_esc) {
+					j_esc = 0
+				} else if (c == "\\") {
+					j_esc = 1
+				} else if (c == "\"") {
+					j_str = 0
+				}
+			} else {
+				if (c == "\"") {
+					j_str = 1
+				} else if (c == "{") {
+					j_depth++
+				} else if (c == "}") {
+					j_depth--
+					if (j_depth == 0) {
+						closed_at = i
+						break
+					}
+				}
+			}
+		}
+
+		rng = (NR == j_start ? sprintf("%d", j_start) : sprintf("%d-%d", j_start, NR))
+		if (closed_at > 0) {
+			head_part = substr(scan, 1, closed_at)
+			tail_part = trim(substr(scan, closed_at + 1))
+			gsub(/\t/, " ", head_part)
+			j_buf = (j_buf == "" ? head_part : j_buf " " head_part)
+			in_json = 0
+			if (tail_part != "") {
+				printf "BADJSON\t%s\t闭合右花括号后存在多余字符\n", rng
+			} else {
+				printf "JSON\t%s\t%s\n", rng, j_buf
+			}
+		} else {
+			part = scan
+			gsub(/\t/, " ", part)
+			j_buf = (j_buf == "" ? part : j_buf " " part)
+		}
+	}
+	END {
+		if (in_json) {
+			rng = (NR <= j_start ? sprintf("%d", j_start) : sprintf("%d-%d", j_start, NR))
+			printf "BADJSON\t%s\t花括号或字符串未闭合\n", rng
+		}
+	}'
+}
+
+# B4: Pure POSIX awk JSON outbound parser supporting BOTH {"outbounds":[...]} and single outbound {...}.
+# Admits protocol in {vmess, vless, shadowsocks, trojan}, extracts address, port, and user tag (display name),
+# normalizes column-6 outbound "tag" to "proxy", and emits WARN/ERR lines for missing protocol or invalid JSON.
+# Output records (tab-separated):
+#   NODE<TAB>proto<TAB>name<TAB>host<TAB>port<TAB>outbound_json
+#   WARN<TAB>reason
+#   ERR<TAB>reason
+mr_parse_json_outbounds_awk() {
+	awk '
+	function skip_ws() {
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == " " || c == "\t" || c == "\r" || c == "\n") POS++
+			else break
+		}
+	}
+	function unquote_json(qstr,   inner, out, i, n, c) {
+		if (length(qstr) < 2) return ""
+		inner = substr(qstr, 2, length(qstr) - 2)
+		out = ""
+		n = length(inner)
+		i = 1
+		while (i <= n) {
+			c = substr(inner, i, 1)
+			if (c == "\\" && i < n) {
+				i++
+				c2 = substr(inner, i, 1)
+				if (c2 == "\"" || c2 == "\\" || c2 == "/") out = out c2
+				else if (c2 == "n" || c2 == "r" || c2 == "t") out = out " "
+				else out = out "\\" c2
+			} else {
+				out = out c
+			}
+			i++
+		}
+		gsub(/[\t\r\n]/, " ", out)
+		sub(/^ +/, "", out)
+		sub(/ +$/, "", out)
+		return out
+	}
+	function jesc_plain(s,   t) {
+		t = s
+		gsub(/\\/, "\\\\", t)
+		gsub(/"/, "\\\"", t)
+		gsub(/[\t\r\n]/, " ", t)
+		return t
+	}
+	function parse_str(   start, c) {
+		if (substr(SRC, POS, 1) != "\"") { ERR = 1; return "" }
+		start = POS
+		POS++
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == "\\") {
+				POS += 2
+			} else if (c == "\"") {
+				POS++
+				return substr(SRC, start, POS - start)
+			} else {
+				POS++
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_lit(   start, tok) {
+		start = POS
+		while (POS <= LEN) {
+			c = substr(SRC, POS, 1)
+			if (c == "," || c == "}" || c == "]" || c == " " || c == "\t" || c == "\r" || c == "\n") break
+			POS++
+		}
+		tok = substr(SRC, start, POS - start)
+		if (tok == "true" || tok == "false" || tok == "null" || tok ~ /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/) {
+			return tok
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_arr(path,   idx, v, out) {
+		POS++
+		skip_ws()
+		if (substr(SRC, POS, 1) == "]") {
+			POS++
+			if (path == ".outbounds") { HAS_OUTBOUNDS_ARR = 1; OUTBOUNDS_CNT = 0 }
+			return "[]"
+		}
+		idx = 0
+		out = "["
+		while (POS <= LEN && !ERR) {
+			idx++
+			v = parse_val(path "[" idx "]")
+			if (ERR) return ""
+			if (path == ".outbounds") {
+				HAS_OUTBOUNDS_ARR = 1
+				OUTBOUNDS_CNT = idx
+				OB_IS_OBJ[idx] = LAST_WAS_OBJ
+				OB_RAW[idx] = v
+			}
+			out = out (idx > 1 ? "," : "") v
+			skip_ws()
+			if (substr(SRC, POS, 1) == ",") {
+				POS++
+				skip_ws()
+			} else if (substr(SRC, POS, 1) == "]") {
+				POS++
+				return out "]"
+			} else {
+				ERR = 1
+				return ""
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_obj(path,   id, cnt, k, ku, v, i, out, has_tag) {
+		POS++
+		skip_ws()
+		if (substr(SRC, POS, 1) == "}") {
+			POS++
+			LAST_WAS_OBJ = 1
+			return "{}"
+		}
+		OBJ_SEQ++
+		id = OBJ_SEQ
+		cnt = 0
+		has_tag = 0
+		while (POS <= LEN && !ERR) {
+			skip_ws()
+			k = parse_str()
+			if (ERR) return ""
+			ku = unquote_json(k)
+			skip_ws()
+			if (substr(SRC, POS, 1) != ":") { ERR = 1; return "" }
+			POS++
+			skip_ws()
+			v = parse_val(path "." ku)
+			if (ERR) return ""
+			FIELD_VAL[path "." ku] = v
+			FIELD_TYPE[path "." ku] = LAST_TYPE
+			cnt++
+			if ((path == "" || path ~ /^\.outbounds\[[0-9]+\]$/) && ku == "tag") {
+				OK[id, cnt] = "\"tag\""
+				OV[id, cnt] = "\"proxy\""
+				has_tag = 1
+			} else {
+				OK[id, cnt] = k
+				OV[id, cnt] = v
+			}
+			skip_ws()
+			if (substr(SRC, POS, 1) == ",") {
+				POS++
+				skip_ws()
+			} else if (substr(SRC, POS, 1) == "}") {
+				POS++
+				out = "{"
+				if ((path == "" || path ~ /^\.outbounds\[[0-9]+\]$/) && !has_tag) {
+					out = out "\"tag\":\"proxy\"" (cnt > 0 ? "," : "")
+				}
+				for (i = 1; i <= cnt; i++) {
+					out = out (i > 1 ? "," : "") OK[id, i] ":" OV[id, i]
+					delete OK[id, i]
+					delete OV[id, i]
+				}
+				LAST_WAS_OBJ = 1
+				return out "}"
+			} else {
+				ERR = 1
+				return ""
+			}
+		}
+		ERR = 1
+		return ""
+	}
+	function parse_val(path,   c, res) {
+		skip_ws()
+		if (POS > LEN) { ERR = 1; return "" }
+		c = substr(SRC, POS, 1)
+		if (c == "{") {
+			res = parse_obj(path)
+			LAST_TYPE = "obj"
+			LAST_WAS_OBJ = 1
+			return res
+		}
+		if (c == "[") {
+			res = parse_arr(path)
+			LAST_TYPE = "arr"
+			LAST_WAS_OBJ = 0
+			return res
+		}
+		if (c == "\"") {
+			res = parse_str()
+			LAST_TYPE = "str"
+			LAST_WAS_OBJ = 0
+			return res
+		}
+		res = parse_lit()
+		LAST_TYPE = "lit"
+		LAST_WAS_OBJ = 0
+		return res
+	}
+	function extract_port(raw_p,   p) {
+		if (raw_p == "") return ""
+		if (substr(raw_p, 1, 1) == "\"") p = unquote_json(raw_p)
+		else p = raw_p
+		if (p ~ /^[0-9]+$/ && (p + 0) >= 1 && (p + 0) <= 65535) return sprintf("%d", p + 0)
+		return ""
+	}
+	function emit_candidate(prefix, raw_ob, label_ctx,   p_raw, proto, tag_raw, disp_tag, addr, prt, short_pr) {
+		if (FIELD_TYPE[prefix ".protocol"] != "str") {
+			if (label_ctx == "root") printf "ERR\tJSON 对象缺少字符串类型的 protocol 字段\n"
+			else printf "WARN\t%s 缺少 protocol 字段，已跳过\n", label_ctx
+			return
+		}
+		proto = tolower(unquote_json(FIELD_VAL[prefix ".protocol"]))
+		if (proto == "") {
+			if (label_ctx == "root") printf "ERR\tJSON 对象 protocol 字段为空\n"
+			else printf "WARN\t%s 的 protocol 字段为空，已跳过\n", label_ctx
+			return
+		}
+		if (proto != "vmess" && proto != "vless" && proto != "shadowsocks" && proto != "trojan") {
+			if (label_ctx == "root") printf "ERR\t不支持的 protocol \"%s\"（仅接收 vmess、vless、shadowsocks、trojan）\n", proto
+			else printf "WARN\t%s 的 protocol 为 \"%s\"（非代理节点协议，仅接收 vmess、vless、shadowsocks、trojan），已跳过\n", label_ctx, proto
+			return
+		}
+		addr = ""
+		prt = ""
+		if (FIELD_TYPE[prefix ".settings.address"] == "str") {
+			addr = unquote_json(FIELD_VAL[prefix ".settings.address"])
+			prt = extract_port(FIELD_VAL[prefix ".settings.port"])
+		}
+		if ((addr == "" || prt == "") && (proto == "vmess" || proto == "vless")) {
+			if (FIELD_TYPE[prefix ".settings.vnext[1].address"] == "str") {
+				addr = unquote_json(FIELD_VAL[prefix ".settings.vnext[1].address"])
+				prt = extract_port(FIELD_VAL[prefix ".settings.vnext[1].port"])
+			}
+		}
+		if ((addr == "" || prt == "") && (proto == "shadowsocks" || proto == "trojan")) {
+			if (FIELD_TYPE[prefix ".settings.servers[1].address"] == "str") {
+				addr = unquote_json(FIELD_VAL[prefix ".settings.servers[1].address"])
+				prt = extract_port(FIELD_VAL[prefix ".settings.servers[1].port"])
+			}
+		}
+		if (addr == "" || prt == "") {
+			printf "WARN\t%s（protocol=%s）缺少有效的服务器 address 或 1-65535 数字 port，已跳过\n", (label_ctx == "root" ? "出站 JSON" : label_ctx), proto
+			return
+		}
+		disp_tag = ""
+		if (FIELD_TYPE[prefix ".tag"] == "str") {
+			disp_tag = unquote_json(FIELD_VAL[prefix ".tag"])
+		}
+		short_pr = (proto == "shadowsocks" ? "ss" : proto)
+		if (disp_tag == "" || disp_tag == "proxy") {
+			disp_tag = toupper(short_pr) "-" addr ":" prt
+		}
+		printf "NODE\t%s\t%s\t%s\t%s\t%s\n", short_pr, jesc_plain(disp_tag), jesc_plain(addr), prt, raw_ob
+	}
+	BEGIN { SRC = "" }
+	{ SRC = SRC (NR > 1 ? "\n" : "") $0 }
+	END {
+		LEN = length(SRC)
+		POS = 1
+		ERR = 0
+		OBJ_SEQ = 0
+		HAS_OUTBOUNDS_ARR = 0
+		OUTBOUNDS_CNT = 0
+		root_val = parse_val("")
+		skip_ws()
+		if (ERR || POS <= LEN) {
+			printf "ERR\t不是合法的 JSON 语法\n"
+			exit 0
+		}
+		if (FIELD_TYPE[""] != "" && LAST_TYPE != "obj" && substr(root_val, 1, 1) != "{") {
+			printf "ERR\t顶层必须是 JSON 对象\n"
+			exit 0
+		}
+		if ( substr(root_val, 1, 1) != "{" ) {
+			printf "ERR\t顶层必须是单个出站 JSON 对象或包含 outbounds 数组的对象\n"
+			exit 0
+		}
+		if (".outbounds" in FIELD_TYPE) {
+			if (FIELD_TYPE[".outbounds"] != "arr" || !HAS_OUTBOUNDS_ARR) {
+				printf "ERR\toutbounds 字段必须是 JSON 数组\n"
+				exit 0
+			}
+			if (OUTBOUNDS_CNT == 0) {
+				printf "ERR\toutbounds 数组为空，未包含任何出站对象\n"
+				exit 0
+			}
+			for (k = 1; k <= OUTBOUNDS_CNT; k++) {
+				if (!OB_IS_OBJ[k]) {
+					printf "WARN\toutbounds[%d] 不是 JSON 对象，已跳过\n", k
+					continue
+				}
+				emit_candidate(".outbounds[" k "]", OB_RAW[k], sprintf("outbounds[%d]", k))
+			}
+		} else {
+			emit_candidate("", root_val, "root")
+		}
+	}'
+}
+
+# B4: Tests a single JSON outbound candidate against full router Xray config template + real `xray run -test`.
+mr_validate_json_outbound_candidate() {
+	vjo_ob="$1"
+	vjo_cfg="/tmp/.mr_json_test.$$.json"
+	cat >"$vjo_cfg" <<EOF_JTEST || { rm -f "$vjo_cfg"; return 1; }
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "tproxy-redir",
+      "listen": "0.0.0.0",
+      "port": ${MR_REDIR_PORT},
+      "protocol": "dokodemo-door",
+      "settings": { "network": "tcp", "followRedirect": true },
+      "sniffing": { "enabled": true, "destOverride": ["http", "tls"], "routeOnly": true }
+    },
+    {
+      "tag": "local-socks",
+      "listen": "127.0.0.1",
+      "port": ${MR_SOCKS_PORT},
+      "protocol": "socks",
+      "settings": { "auth": "noauth", "udp": true }
+    },
+    {
+      "tag": "dns-tunnel",
+      "listen": "127.0.0.1",
+      "port": ${MR_TRUST_DNS_PORT},
+      "protocol": "dokodemo-door",
+      "settings": { "address": "8.8.8.8", "port": 53, "network": "tcp,udp" }
+    }
+  ],
+  "outbounds": [
+    ${vjo_ob},
+    { "tag": "direct", "protocol": "freedom", "settings": {} },
+    { "tag": "block", "protocol": "blackhole", "settings": {} }
+  ],
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      { "type": "field", "inboundTag": ["dns-tunnel"], "outboundTag": "proxy" },
+      { "type": "field", "ip": ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"], "outboundTag": "direct" }
+    ]
+  }
+}
+EOF_JTEST
+	if ! mr_verify_xray_schema "$vjo_cfg"; then
+		rm -f "$vjo_cfg"
+		return 1
+	fi
+	if [ ! -x "$MR_XRAY_BIN" ]; then
+		rm -f "$vjo_cfg"
+		[ "${MR_JSON_ALLOW_NO_XRAY:-0}" = "1" ] && return 0
+		return 2
+	fi
+	if ! "$MR_XRAY_BIN" run -test -c "$vjo_cfg" >/dev/null 2>&1; then
+		rm -f "$vjo_cfg"
+		return 1
+	fi
+	rm -f "$vjo_cfg"
+	return 0
+}
+
 refresh_nodes_from_sources() {
 	mkdir -p "$MR_DIR" || { echo_date "创建配置目录 ${MR_DIR} 失败。"; return 1; }
 	sync_request="${1:-background}"
@@ -1681,60 +2330,123 @@ refresh_nodes_from_sources() {
 			choices_only=1
 		fi
 	fi
-	sub_url=$(mr_get mr_sub_url)
-	manual_raw=$(mr_get mr_manual_uris)
+	mr_reset_xray_caps_cache
+	mr_detect_xray_caps
+	sources_text=$(mr_resolve_sources_text)
 	work_raw="/tmp/mr_sub_raw.$$"
-	work_lines="/tmp/mr_sub_lines.$$"
+	work_items="/tmp/mr_sub_items.$$"
+	work_sub_lines="/tmp/mr_sub_lines.$$"
+	work_json_out="/tmp/mr_sub_jout.$$"
 	work_tsv="$MR_DIR/.nodes_new.$$.tsv"
 	cand_cfg="$MR_DIR/.xray_new.$$.json"
-	: >"$work_lines" || return 1
-	: >"$work_tsv" || { rm -f "$work_lines"; echo_date "配置分区无法写入暂存节点表。"; return 1; }
+	: >"$work_items" || return 1
+	: >"$work_tsv" || { rm -f "$work_items"; echo_date "配置分区无法写入暂存节点表。"; return 1; }
 
-	if [ -n "$sub_url" ]; then
-		echo_date "正在拉取订阅链接..."
-		if mr_fetch_url "$sub_url" "$work_raw"; then
-			if grep -Eq '^(vless|vmess|ss)://' "$work_raw" 2>/dev/null; then
-				cat "$work_raw" >>"$work_lines"
-			else
-				mr_b64_decode <"$work_raw" >>"$work_lines"
-			fi
-			printf '\n' >>"$work_lines"
-		else
-			echo_date "订阅拉取失败，请检查订阅地址或网络连接。"
-			rm -f "$work_raw" "$work_lines" "$work_tsv" "$cand_cfg"
-			return 1
-		fi
-	fi
-
-	if [ -n "$manual_raw" ]; then
-		printf '%s\n' "$manual_raw" | mr_b64_decode >>"$work_lines" 2>/dev/null || printf '%s\n' "$manual_raw" >>"$work_lines"
-		printf '\n' >>"$work_lines"
+	if [ -n "$(printf '%s' "$sources_text" | tr -d ' \t\r\n')" ]; then
+		printf '%s\n' "$sources_text" | mr_split_sources_awk >"$work_items"
 	fi
 
 	count=0
 	rejected_tls=0
-	while IFS= read -r line || [ -n "$line" ]; do
-		uri=$(printf '%s' "$line" | tr -d '\r\n ')
-		case "$uri" in
-			vless://*|vmess://*|ss://*)
+	manual_rejected_tls=0
+	while IFS='	' read -r item_kind item_ln item_val || [ -n "$item_kind" ]; do
+		[ -n "$item_kind" ] || continue
+		case "$item_kind" in
+			SUB)
+				echo_date "正在拉取订阅链接（第 ${item_ln} 行）..."
+				: >"$work_sub_lines"
+				if mr_fetch_url "$item_val" "$work_raw"; then
+					if grep -Eq '^(vless|vmess|ss)://' "$work_raw" 2>/dev/null; then
+						cat "$work_raw" >"$work_sub_lines"
+					else
+						mr_b64_decode <"$work_raw" >"$work_sub_lines" 2>/dev/null || true
+					fi
+					printf '\n' >>"$work_sub_lines"
+					while IFS= read -r sline || [ -n "$sline" ]; do
+						suri=$(printf '%s' "$sline" | tr -d '\r\n ')
+						case "$suri" in
+							vless://*|vmess://*|ss://*)
+								next=$((count + 1))
+								p_rc=0
+								parsed=$(parse_single_uri "$suri" "$next") || p_rc=$?
+								if [ "$p_rc" -eq 2 ] && [ -n "$parsed" ]; then
+									rejected_tls=$((rejected_tls + 1))
+									echo_date "拒绝导入要求关闭 TLS 证书校验的节点（${parsed}），已跳过该不安全节点。"
+								elif [ "$p_rc" -eq 0 ] && [ -n "$parsed" ]; then
+									printf '%s\n' "$parsed" >>"$work_tsv" || {
+										rm -f "$work_raw" "$work_items" "$work_sub_lines" "$work_json_out" "$work_tsv" "$cand_cfg"
+										return 1
+									}
+									count="$next"
+								fi
+								;;
+						esac
+					done <"$work_sub_lines"
+				else
+					echo_date "订阅拉取失败（第 ${item_ln} 行），请检查订阅地址或网络连接。"
+					rm -f "$work_raw" "$work_items" "$work_sub_lines" "$work_json_out" "$work_tsv" "$cand_cfg"
+					return 1
+				fi
+				;;
+			URI)
 				next=$((count + 1))
 				p_rc=0
-				parsed=$(parse_single_uri "$uri" "$next") || p_rc=$?
+				parsed=$(parse_single_uri "$item_val" "$next") || p_rc=$?
 				if [ "$p_rc" -eq 2 ] && [ -n "$parsed" ]; then
-					rejected_tls=$((rejected_tls + 1))
-					echo_date "拒绝导入要求关闭 TLS 证书校验的节点（${parsed}），已跳过该不安全节点。"
+					manual_rejected_tls=$((manual_rejected_tls + 1))
+					echo_date "拒绝导入要求关闭 TLS 证书校验的节点（第 ${item_ln} 行：${parsed}），已跳过该不安全节点。"
 				elif [ "$p_rc" -eq 0 ] && [ -n "$parsed" ]; then
 					printf '%s\n' "$parsed" >>"$work_tsv" || {
-						rm -f "$work_raw" "$work_lines" "$work_tsv" "$cand_cfg"
+						rm -f "$work_raw" "$work_items" "$work_sub_lines" "$work_json_out" "$work_tsv" "$cand_cfg"
 						return 1
 					}
 					count="$next"
+				else
+					echo_date "第 ${item_ln} 行节点链接格式无效，无法提取完整地址端口或凭据，已跳过。"
 				fi
 				;;
+			JSON)
+				printf '%s\n' "$item_val" | mr_parse_json_outbounds_awk >"$work_json_out"
+				while IFS='	' read -r j_status j_c1 j_c2 j_c3 j_c4 j_c5 || [ -n "$j_status" ]; do
+					[ -n "$j_status" ] || continue
+					case "$j_status" in
+						ERR|WARN)
+							echo_date "第 ${item_ln} 行 JSON 未导入：${j_c1}"
+							;;
+						NODE)
+							if mr_has_insecure_tls_setting "$j_c5"; then
+								manual_rejected_tls=$((manual_rejected_tls + 1))
+								echo_date "拒绝导入要求关闭 TLS 证书校验的 JSON 节点（第 ${item_ln} 行：${j_c2}），已跳过该不安全节点。"
+							else
+								vj_rc=0
+								mr_validate_json_outbound_candidate "$j_c5" || vj_rc=$?
+								if [ "$vj_rc" -eq 0 ]; then
+									next=$((count + 1))
+									printf '%d	%s	%s	%s	%s	%s\n' "$next" "$j_c1" "$j_c2" "$j_c3" "$j_c4" "$j_c5" >>"$work_tsv" || {
+										rm -f "$work_raw" "$work_items" "$work_sub_lines" "$work_json_out" "$work_tsv" "$cand_cfg"
+										return 1
+									}
+									count="$next"
+								elif [ "$vj_rc" -eq 2 ]; then
+									echo_date "第 ${item_ln} 行 JSON 节点（${j_c2}）缺少可执行 Xray 内核完成 run -test 校验，已拒绝入表。"
+								else
+									echo_date "第 ${item_ln} 行 JSON 节点（${j_c2}）未通过 Xray run -test 候选配置校验，已拒绝入表。"
+								fi
+							fi
+							;;
+					esac
+				done <"$work_json_out"
+				;;
+			BADJSON)
+				echo_date "第 ${item_ln} 行不是合法的 JSON 对象（${item_val}），已跳过。"
+				;;
+			UNKNOWN)
+				echo_date "第 ${item_ln} 行内容无法识别（${item_val}）：请粘贴 http/https 订阅地址、vless/vmess/ss 节点链接或以 { 开头的出站 JSON，已跳过。"
+				;;
 		esac
-	done <"$work_lines"
+	done <"$work_items"
 
-	rm -f "$work_raw" "$work_lines"
+	rm -f "$work_raw" "$work_items" "$work_sub_lines" "$work_json_ou"
 
 	if [ "$count" -eq 0 ]; then
 		rm -f "$work_tsv" "$cand_cfg"
@@ -1751,7 +2463,11 @@ refresh_nodes_from_sources() {
 			fi
 			return 1
 		fi
-		echo_date "未解析到有效节点（支持 VLESS Reality/TLS、VMess、Shadowsocks 链接与 Base64 订阅），保留现有配置。"
+		if [ "${manual_rejected_tls:-0}" -gt 0 ]; then
+			echo_date "手动粘贴的节点（共 ${manual_rejected_tls} 个）均因要求关闭 TLS 证书校验被安全策略拒收，保留现有配置。"
+			return 1
+		fi
+		echo_date "未解析到有效节点（支持多条 http/https 订阅、VLESS/VMess/SS 链接与 Xray 出站 JSON），保留现有配置。"
 		return 1
 	fi
 
@@ -1871,7 +2587,7 @@ refresh_nodes_from_sources() {
 				echo_date "检测到 DBus 原子活动状态缺失或代际回退且无运行进程，拒绝自动推测节点，请手动重新选择合规节点！"
 				return 1
 			fi
-			# Pre-v1.0.14 legacy DBus or fresh blank state (gen_hw == 0)
+			# Legacy 1.0.0..1.0.13 DBus or fresh blank state (gen_hw == 0)
 			leg_row_fp=""
 			leg_row_pr=""
 			leg_row_nm="$orig_prev_name"
@@ -2039,6 +2755,12 @@ case "$1" in
 	sync)
 		mr_with_tx_lock refresh_nodes_from_sources manual
 		;;
+	_sync_locked_manual)
+		refresh_nodes_from_sources manual
+		;;
+	migrate_sources)
+		mr_with_tx_lock mr_resolve_sources_text >/dev/null
+		;;
 	cron)
 		if [ "$(mr_get mr_auto_sync)" = "1" ]; then
 			mkdir -p "$(dirname "$MR_LOG")" >/dev/null 2>&1 || true
@@ -2066,7 +2788,15 @@ case "$1" in
 	*)
 		if [ -n "$2" ]; then
 			case "$2" in
-				sync) mr_rpc_run "$1" mr_with_tx_lock refresh_nodes_from_sources manual ;;
+				sync)
+					mr_rpc_run "$1" mr_with_tx_lock sh -c '
+						. /koolshare/scripts/mr_base.sh
+						rm -f /tmp/.merlinray_leg_src_mig >/dev/null 2>&1 || true
+						[ -n "$(mr_get mr_sub_url)" ] && mr_del mr_sub_url
+						[ -n "$(mr_get mr_manual_uris)" ] && mr_del mr_manual_uris
+						exec /bin/sh /koolshare/scripts/mr_sub.sh _sync_locked_manual
+					'
+					;;
 				select) mr_rpc_run "$1" mr_with_tx_lock select_node_atomic "$3" "rpc" ;;
 			esac
 		fi

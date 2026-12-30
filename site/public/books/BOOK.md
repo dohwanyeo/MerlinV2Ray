@@ -1,5 +1,5 @@
 ::ILANG::v5.0
-[TYPE:task][ID:MERLINV2RAY-ROUTER-BOOK][VERSION:1.0.14][DATE:2026-12-21][LANG:en]
+[TYPE:task][ID:MERLINV2RAY-ROUTER-BOOK][VERSION:1.0.15][DATE:2026-12-30][LANG:en]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 ::STATE{SITE:https://merlinv2ray.com|SH:https://merlinv2ray.com/sh|BIN:/koolshare/merlinray/bin|ARCH:arm,hnd,hnd_v8,qca,mtk,ipq32,ipq64}
 ::OBJECTIVE{DONE_WHEN:"Selected LAN SSH router action completes with RSA-2048 signature or pinned SHA-256 verification and --doctor outputs HEALTHY=1"}

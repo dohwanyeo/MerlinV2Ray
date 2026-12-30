@@ -55,10 +55,25 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
         dist = ROOT / "dist"
         vjson = json.loads((dist / "version.json").read_text(encoding="utf-8"))
         rn_txt = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")
-        mibs = [float(vjson["packages"][p]["mib"]) for p in PLATFORMS]
-        exp_range = f"单包 `{min(mibs):.2f} ~ {max(mibs):.2f} MiB`"
+        import math
+        real_mibs = [round((dist / f"merlinray_{p}.tar.gz").stat().st_size / 1048576, 2) for p in PLATFORMS if (dist / f"merlinray_{p}.tar.gz").exists()]
+        if len(real_mibs) != len(PLATFORMS):
+            fail("Missing one or more merlinray_<plat>.tar.gz archives in dist/")
+        min_mib, max_mib = min(real_mibs), max(real_mibs)
+        rec_mib = max(15, int(math.ceil(max_mib * 2.0)))
+        exp_range = f"单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`"
         if exp_range not in rn_txt:
             fail(f"RELEASE_NOTES.md MiB range mismatch: expected {exp_range!r}")
+        for rname in ("README.md", "README.en.md"):
+            rtxt = (ROOT / rname).read_text(encoding="utf-8")
+            m_faq = re.search(r"<!-- FAQ4_DIST_SIZE_START -->(.*?)<!-- FAQ4_DIST_SIZE_END -->", rtxt, flags=re.S)
+            if not m_faq:
+                fail(f"B5: {rname} missing <!-- FAQ4_DIST_SIZE_START --> ... <!-- FAQ4_DIST_SIZE_END --> markers")
+            faq_blk = m_faq.group(1)
+            exp_faq_range = f"`{min_mib:.2f} ~ {max_mib:.2f} MiB`"
+            exp_faq_rec = f"`{rec_mib} MiB`"
+            if exp_faq_range not in faq_blk or exp_faq_rec not in faq_blk:
+                fail(f"B5: {rname} FAQ4 numbers do not match dist computed values ({exp_faq_range}, {exp_faq_rec}):\n{faq_blk.strip()}")
         for plat in PLATFORMS:
             tar_path = dist / f"merlinray_{plat}.tar.gz"
             if not tar_path.exists():
@@ -136,7 +151,7 @@ def gate2_network_symmetry() -> None:
     chg = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## [1.0.13]", 1)[0]
     for kw in ("RSA-2048", "53", "853", "udp 443", "退避", "mr_active_state", "node_fp", "tmpfs", "Python", "online_ver > cur_ver", "14 条", "wget"):
         if kw not in chg:
-            fail(f"A5: CHANGELOG.md 1.0.14 entry missing required closeout item {kw!r}")
+            fail(f"A5: CHANGELOG.md closeout entry missing required item {kw!r}")
     st_sh = (ROOT / "plugin/merlinray/scripts/mr_status.sh").read_text(encoding="utf-8")
     if "mr_set mr_runtime_status" in st_sh:
         fail("mr_status.sh must write runtime status to tmpfs (/tmp) instead of DBus")

@@ -6,7 +6,7 @@
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MODULE="merlinray"
 PLVER=$(sed -n '1p' "$DIR/version" 2>/dev/null | tr -d '\r\n ')
-[ -z "$PLVER" ] && PLVER="1.0.14"
+[ -z "$PLVER" ] && PLVER="1.0.15"
 PKG_ARCH=$(sed -n '1p' "$DIR/.arch" 2>/dev/null | tr -d '\r\n ')
 BACKUP_DIR="/tmp/mr_install_bak.$$"
 HAD_PREV_INSTALL="0"
@@ -1107,6 +1107,55 @@ revoke_unhealthy_rollback_takeover() {
 	fi
 }
 
+# B2: Inode-safe same-filesystem atomic file replacement:
+# Write to dst.new.$$ -> chmod -> verify SHA-256 digest -> mv -f to dst so any running old process retains its old unlinked inode.
+atomic_replace_verified() {
+	arv_src="$1"
+	arv_dst="$2"
+	arv_mode="$3"
+	[ -s "$arv_src" ] || { ARV_FAIL_STEP="missing_src"; return 1; }
+	arv_src_sha=$(calc_sha256_file "$arv_src") || { ARV_FAIL_STEP="src_sha"; return 1; }
+	arv_tmp="${arv_dst}.new.$$"
+	rm -f "$arv_tmp" >/dev/null 2>&1 || true
+	if ! cp -f "$arv_src" "$arv_tmp"; then
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="cp_tmp"
+		return 1
+	fi
+	if ! chmod "$arv_mode" "$arv_tmp"; then
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="chmod_tmp"
+		return 1
+	fi
+	arv_tmp_sha=$(calc_sha256_file "$arv_tmp") || {
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="tmp_sha"
+		return 1
+	}
+	if [ "$arv_src_sha" != "$arv_tmp_sha" ]; then
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="sha_mismatch"
+		return 1
+	fi
+	if [ "$arv_mode" = "0755" ] && [ ! -x "$arv_tmp" ]; then
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="exec_bit"
+		return 1
+	fi
+	if ! mv -f "$arv_tmp" "$arv_dst"; then
+		rm -f "$arv_tmp" >/dev/null 2>&1 || true
+		ARV_FAIL_STEP="mv_dst"
+		return 1
+	fi
+	arv_dst_sha=$(calc_sha256_file "$arv_dst") || { ARV_FAIL_STEP="dst_sha"; return 1; }
+	[ "$arv_src_sha" = "$arv_dst_sha" ] || { ARV_FAIL_STEP="dst_sha_mismatch"; return 1; }
+	if [ "$arv_mode" = "0755" ] && [ ! -x "$arv_dst" ]; then
+		ARV_FAIL_STEP="dst_exec_bit"
+		return 1
+	fi
+	return 0
+}
+
 rollback_and_fail() {
 	reason="$1"
 	echo_date "安装事务失败：${reason}"
@@ -1154,16 +1203,16 @@ rollback_and_fail() {
 
 		for s in mr_base.sh mr_sub.sh mr_config.sh mr_status.sh mr_update.sh uninstall_merlinray.sh; do
 			if [ -f "$BACKUP_DIR/scripts/$s" ]; then
-				cp -f "$BACKUP_DIR/scripts/$s" "/koolshare/scripts/$s" && chmod 0755 "/koolshare/scripts/$s" || KEEP_BACKUP_ON_EXIT="1"
+				atomic_replace_verified "$BACKUP_DIR/scripts/$s" "/koolshare/scripts/$s" 0755 || KEEP_BACKUP_ON_EXIT="1"
 			else
 				rm -f "/koolshare/scripts/$s" >/dev/null 2>&1 || true
 			fi
 		done
-		[ -f "$BACKUP_DIR/webs/Module_merlinray.asp" ] && cp -f "$BACKUP_DIR/webs/Module_merlinray.asp" /koolshare/webs/Module_merlinray.asp || true
-		[ -f "$BACKUP_DIR/res/merlinray.css" ] && cp -f "$BACKUP_DIR/res/merlinray.css" /koolshare/res/merlinray.css || true
-		[ -f "$BACKUP_DIR/res/icon-merlinray.png" ] && cp -f "$BACKUP_DIR/res/icon-merlinray.png" /koolshare/res/icon-merlinray.png || true
+		[ -f "$BACKUP_DIR/webs/Module_merlinray.asp" ] && { atomic_replace_verified "$BACKUP_DIR/webs/Module_merlinray.asp" /koolshare/webs/Module_merlinray.asp 0644 || KEEP_BACKUP_ON_EXIT="1"; } || true
+		[ -f "$BACKUP_DIR/res/merlinray.css" ] && { atomic_replace_verified "$BACKUP_DIR/res/merlinray.css" /koolshare/res/merlinray.css 0644 || KEEP_BACKUP_ON_EXIT="1"; } || true
+		[ -f "$BACKUP_DIR/res/icon-merlinray.png" ] && { atomic_replace_verified "$BACKUP_DIR/res/icon-merlinray.png" /koolshare/res/icon-merlinray.png 0644 || KEEP_BACKUP_ON_EXIT="1"; } || true
 		if [ -f "$BACKUP_DIR/res/merlinray-release-pubkey.pem" ]; then
-			cp -f "$BACKUP_DIR/res/merlinray-release-pubkey.pem" /koolshare/res/merlinray-release-pubkey.pem || true
+			atomic_replace_verified "$BACKUP_DIR/res/merlinray-release-pubkey.pem" /koolshare/res/merlinray-release-pubkey.pem 0644 || KEEP_BACKUP_ON_EXIT="1"
 		else
 			rm -f /koolshare/res/merlinray-release-pubkey.pem >/dev/null 2>&1 || true
 		fi
@@ -1214,14 +1263,19 @@ install_file() {
 	src="$1"
 	dst="$2"
 	mode="$3"
-	[ -s "$src" ] || rollback_and_fail "安装包缺失文件 ${src}"
-	src_sha=$(calc_sha256_file "$src") || rollback_and_fail "读取源文件摘要失败 ${src}"
-	cp -f "$src" "$dst" || rollback_and_fail "复制文件失败 ${dst}"
-	chmod "$mode" "$dst" || rollback_and_fail "设置文件权限失败 ${dst}"
-	dst_sha=$(calc_sha256_file "$dst") || rollback_and_fail "读取目标文件摘要失败 ${dst}"
-	[ "$src_sha" = "$dst_sha" ] || rollback_and_fail "写入摘要校验不一致 ${dst}"
-	if [ "$mode" = "0755" ] && [ ! -x "$dst" ]; then
-		rollback_and_fail "可执行权限校验失败 ${dst}"
+	ARV_FAIL_STEP=""
+	if ! atomic_replace_verified "$src" "$dst" "$mode"; then
+		case "$ARV_FAIL_STEP" in
+			missing_src) rollback_and_fail "安装包缺失文件 ${src}" ;;
+			src_sha) rollback_and_fail "读取源文件摘要失败 ${src}" ;;
+			cp_tmp) rollback_and_fail "写入暂存文件失败 ${dst}.new.$$" ;;
+			chmod_tmp) rollback_and_fail "设置文件权限失败 ${dst}.new.$$" ;;
+			tmp_sha|dst_sha) rollback_and_fail "读取目标文件摘要失败 ${dst}" ;;
+			sha_mismatch|dst_sha_mismatch) rollback_and_fail "写入摘要校验不一致 ${dst}" ;;
+			exec_bit|dst_exec_bit) rollback_and_fail "可执行权限校验失败 ${dst}" ;;
+			mv_dst) rollback_and_fail "原子替换文件失败 ${dst}" ;;
+			*) rollback_and_fail "安装文件失败 ${dst}" ;;
+		esac
 	fi
 }
 
@@ -1267,7 +1321,7 @@ fi
 [ -z "$(dbus get mr_auto_sync 2>/dev/null)" ] && dbus set mr_auto_sync="1"
 [ -z "$(dbus get mr_enable 2>/dev/null)" ] && dbus set mr_enable="0"
 
-# Clear any stale v1.0.14+ atomic active-state cache if upgrading from a pre-1.0.14 release
+# Clear any stale atomic active-state cache if upgrading from a legacy 1.0.0..1.0.13 release
 case "$PREV_VER" in
 	1.0.[0-9]|1.0.1[0-3])
 		dbus remove mr_active_state >/dev/null 2>&1 || true

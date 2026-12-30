@@ -6,77 +6,95 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
-TMP_DIR="$(mktemp -d)"
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+mkdir -p "${TMPDIR:-/tmp}"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mr-qgate.XXXXXX")"
 cleanup() {
 	pkill -P $$ >/dev/null 2>&1 || true
-	rm -rf "${TMP_DIR}"
+	mr_safe_rm_rf "${TMP_DIR}"
 }
 trap cleanup EXIT
 
-cat > "${TMP_DIR}/vless_reality_dns.json" <<'EOF'
-{
-  "log": {"loglevel": "warning"},
-  "inbounds": [
-    {"tag": "tproxy-redir", "listen": "0.0.0.0", "port": 3333, "protocol": "dokodemo-door", "settings": {"network": "tcp,udp", "followRedirect": true}},
-    {"tag": "local-socks", "listen": "127.0.0.1", "port": 23456, "protocol": "socks", "settings": {"auth": "noauth", "udp": true}},
-    {"tag": "dns-tunnel", "listen": "127.0.0.1", "port": 7914, "protocol": "dokodemo-door", "settings": {"address": "8.8.8.8", "port": 53, "network": "tcp,udp"}}
-  ],
-  "outbounds": [
-    {
-      "tag": "proxy",
-      "protocol": "vless",
-      "settings": {"vnext": [{"address": "c1s3.jamjams.net", "port": 443, "users": [{"id": "b831381d-6324-4d53-ad4f-8cda48b30811", "encryption": "none", "flow": "xtls-rprx-vision"}]}]},
-      "streamSettings": {
-        "network": "tcp",
-        "security": "reality",
-        "realitySettings": {
-          "serverName": "www.apple.com",
-          "fingerprint": "chrome",
-          "publicKey": "y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg",
-          "shortId": "1a2b3c4d",
-          "spiderX": "/"
-        }
-      }
-    },
-    {"tag": "direct", "protocol": "freedom", "settings": {}}
-  ],
-  "routing": {
-    "domainStrategy": "AsIs",
-    "rules": [
-      {"type": "field", "inboundTag": ["dns-tunnel"], "outboundTag": "proxy"}
-    ]
-  }
-}
-EOF
+# B3 Fixed Sample URIs (vless Reality, vless TLS, vmess WS+TLS, ss) fed directly through mr_sub.sh parse_single_uri:
+SAMPLE_VLESS_URI='vless://b831381d-6324-4d53-ad4f-8cda48b30811@c1s3.jamjams.net:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.apple.com&fp=chrome&pbk=y3BjOXGpXI2x6KMlfZ_Vfpof6iAcG_M8LMJXOFrOdCg&sid=1a2b3c4d&type=tcp#Sample-VLESS-Reality'
+SAMPLE_VLESS_TLS_URI='vless://b831381d-6324-4d53-ad4f-8cda48b30811@vless-tls.example.com:443?encryption=none&security=tls&sni=vless-tls.example.com&fp=chrome&type=ws&host=vless-tls.example.com&path=%2Fvless#Sample-VLESS-TLS'
+SAMPLE_VMESS_JSON='{"v":"2","ps":"Sample-VMess-WS-TLS","add":"node.example.com","port":"443","id":"b831381d-6324-4d53-ad4f-8cda48b30811","aid":"0","scy":"auto","net":"ws","type":"none","host":"node.example.com","path":"/ws","tls":"tls","sni":"node.example.com"}'
+SAMPLE_VMESS_URI="vmess://$(printf '%s' "${SAMPLE_VMESS_JSON}" | base64 | tr -d '\r\n ')"
+SAMPLE_SS_URI="ss://$(printf 'aes-256-gcm:testpassword123' | base64 | tr -d '\r\n ')@c1s1.jamjams.net:1443#Sample-SS"
 
-cat > "${TMP_DIR}/vmess_ws_tls.json" <<'EOF'
-{
-  "log": {"loglevel": "warning"},
-  "inbounds": [{"tag": "socks", "listen": "127.0.0.1", "port": 23456, "protocol": "socks", "settings": {"auth": "noauth"}}],
-  "outbounds": [
-    {
-      "tag": "proxy",
-      "protocol": "vmess",
-      "settings": {"vnext": [{"address": "node.example.com", "port": 443, "users": [{"id": "b831381d-6324-4d53-ad4f-8cda48b30811", "alterId": 0, "security": "auto"}]}]},
-      "streamSettings": {"network": "ws", "security": "tls", "tlsSettings": {"serverName": "node.example.com", "fingerprint": "chrome"}, "wsSettings": {"path": "/ws", "headers": {"Host": "node.example.com"}}}
-    }
-  ]
-}
-EOF
+# Helper: invokes real mr_sub.sh parse_single_uri + build_xray_config_from_tsv against a target Xray binary wrapper
+generate_and_test_uri_configs() {
+	local label="$1" scripts_dir="$2" xray_wrap="$3" expect_flat="$4" out_dir="$5"
+	mkdir -p "${out_dir}"
+	grep -v '/koolshare/scripts/base.sh' "${scripts_dir}/mr_base.sh" > "${out_dir}/mr_base.sh"
+	grep -v '^\. /koolshare/scripts/mr_base.sh' "${scripts_dir}/mr_sub.sh" | sed '/^case "\$1" in/,$d' > "${out_dir}/mr_sub.sh"
 
-cat > "${TMP_DIR}/ss_s1.json" <<'EOF'
-{
-  "log": {"loglevel": "warning"},
-  "inbounds": [{"tag": "socks", "listen": "127.0.0.1", "port": 23456, "protocol": "socks", "settings": {"auth": "noauth"}}],
-  "outbounds": [
-    {
-      "tag": "proxy",
-      "protocol": "shadowsocks",
-      "settings": {"servers": [{"address": "c1s1.jamjams.net", "port": 1443, "method": "aes-256-gcm", "password": "testpassword123"}]}
-    }
-  ]
+	sh -e -c '
+		OUT_DIR="$1"
+		XWRAP="$2"
+		EXP_FLAT="$3"
+		U_VL="$4"
+		U_VLT="$5"
+		U_VM="$6"
+		U_SS="$7"
+		. "${OUT_DIR}/mr_base.sh"
+		mr_get() { echo ""; }
+		. "${OUT_DIR}/mr_sub.sh"
+		MR_XRAY_CAPS_CACHE="${OUT_DIR}/xray_caps"
+		MR_XRAY_BIN="${XWRAP}"
+		mr_reset_xray_caps_cache
+		TSV="${OUT_DIR}/nodes.tsv"
+		: > "${TSV}"
+		idx=0
+		for u in "${U_VL}" "${U_VLT}" "${U_VM}" "${U_SS}"; do
+			idx=$((idx + 1))
+			parse_single_uri "${u}" "${idx}" >> "${TSV}"
+		done
+		if grep -qi "allowInsecure" "${TSV}"; then
+			echo "[FAIL] B3 violation: generated TSV contains allowInsecure!" >&2
+			exit 1
+		fi
+		if [ "${EXP_FLAT}" = "1" ]; then
+			if grep -Eq "\"(vnext|servers)\"" "${TSV}"; then
+				echo "[FAIL] B3 violation: >=26.12 flat TSV still contains legacy vnext/servers!" >&2
+				exit 1
+			fi
+		else
+			grep -q "\"vnext\"" "${TSV}" || { echo "[FAIL] B3 violation: <26.12 TSV missing vnext!" >&2; exit 1; }
+			grep -q "\"servers\"" "${TSV}" || { echo "[FAIL] B3 violation: <26.12 TSV missing servers!" >&2; exit 1; }
+		fi
+		for row_id in 1 2 3 4; do
+			CFG="${OUT_DIR}/cfg_${row_id}.json"
+			build_xray_config_from_tsv "${TSV}" "${row_id}" "${CFG}" "0"
+			if grep -qi "allowInsecure" "${CFG}"; then
+				echo "[FAIL] B3 violation: generated config ${CFG} contains allowInsecure!" >&2
+				exit 1
+			fi
+		done
+	' sh "${out_dir}" "${xray_wrap}" "${expect_flat}" "${SAMPLE_VLESS_URI}" "${SAMPLE_VLESS_TLS_URI}" "${SAMPLE_VMESS_URI}" "${SAMPLE_SS_URI}"
 }
-EOF
 
 printf 'google.com\nyoutube.com\nvalid.example.test\n' > "${TMP_DIR}/gfw_mini.txt"
 
@@ -284,6 +302,10 @@ resolve_runner_bin() {
 		printf '%s\n' "${req_bin}"
 		return 0
 	fi
+	if [ "${elf_machine}" = "X86-64" ] && { [ "${host_arch}" = "x86_64" ] || [ "${host_arch}" = "amd64" ]; }; then
+		printf '\n'
+		return 0
+	fi
 	if [ "${elf_machine}" = "AArch64" ] && { [ "${host_arch}" = "aarch64" ] || [ "${host_arch}" = "arm64" ]; }; then
 		printf '\n'
 		return 0
@@ -350,9 +372,14 @@ verify_packaged_tarball() {
 	ver_out="$(run_with_runner "${qemu_bin}" "${xray_exec}" version)"
 	echo "${ver_out}" | grep -q "${expected_go_prefix}"
 
-	for cfg in vless_reality_dns.json vmess_ws_tls.json ss_s1.json; do
-		run_with_runner "${qemu_bin}" "${xray_exec}" run -test -c "${TMP_DIR}/${cfg}" >/dev/null
-	done
+	local xwrap="${unpack}/xray_runner_wrap.sh"
+	if [ -n "${qemu_bin}" ]; then
+		printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$(command -v "${qemu_bin}")" "${xray_exec}" > "${xwrap}"
+	else
+		printf '#!/bin/sh\nexec "%s" "$@"\n' "${xray_exec}" > "${xwrap}"
+	fi
+	chmod 0755 "${xwrap}"
+	generate_and_test_uri_configs "${plat}" "${unpack}/merlinray/scripts" "${xwrap}" "0" "${unpack}/uri_cfgs" 
 
 	# 3. Live socket binding (/proc/net/{tcp,udp}) + end-to-end DNS UDP->TCP tunnel query check!
 	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${TMP_DIR}/gfw_mini.txt" "${TMP_DIR}" "${base_port}"
@@ -367,4 +394,51 @@ verify_packaged_tarball "mtk"    "qemu-aarch64-static" "AArch64" "Xray 26.11.9" 
 verify_packaged_tarball "ipq32"  "qemu-arm-static"     "ARM"     "Xray 26.11.9" "18200"
 verify_packaged_tarball "ipq64"  "qemu-aarch64-static" "AArch64" "Xray 26.11.9" "18220"
 
-echo "[PASS] Gate 3: All 7 final .tar.gz packages passed ELF ABI, Go 1.23/1.27 target check, CLI matrix, and live QEMU DNS tunnel loopback."
+# 4. B3 Future-Core Proofing: Download official Xray v26.12.22 (linux-arm64 & linux-amd64) and run `run -test` on flat branch
+XRAY_FUTURE_TAG="${XRAY_FUTURE_TAG:-v26.12.22}"
+XRAY_CACHE_DIR="${XRAY_2612_CACHE_DIR:-}"
+
+verify_xray_2612_flat() {
+	local arch_label="$1" zip_asset="$2" req_qemu="$3" elf_mach="$4"
+	local dest_dir="${TMP_DIR}/xray2612_${arch_label}"
+	mkdir -p "${dest_dir}"
+	if [ -n "${XRAY_CACHE_DIR}" ] && [ -x "${XRAY_CACHE_DIR}/${arch_label}/xray" ]; then
+		cp -f "${XRAY_CACHE_DIR}/${arch_label}/xray" "${dest_dir}/xray"
+	else
+		curl -4fsSL --retry 3 "https://github.com/XTLS/Xray-core/releases/download/${XRAY_FUTURE_TAG}/${zip_asset}" -o "${dest_dir}/xray.zip"
+		python3 -m zipfile -e "${dest_dir}/xray.zip" "${dest_dir}"
+	fi
+	chmod 0755 "${dest_dir}/xray"
+	local elf_hdr
+	elf_hdr="$(readelf -h "${dest_dir}/xray")"
+	printf '%s\n' "${elf_hdr}" | grep -q "Machine:.*${elf_mach}"
+	local qbin
+	qbin="$(resolve_runner_bin "${req_qemu}" "${elf_mach}" "${dest_dir}/xray")"
+	local xwrap="${dest_dir}/xray_wrap.sh"
+	if [ -n "${qbin}" ]; then
+		printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$(command -v "${qbin}")" "${dest_dir}/xray" > "${xwrap}"
+	else
+		printf '#!/bin/sh\nexec "%s" "$@"\n' "${dest_dir}/xray" > "${xwrap}"
+	fi
+	chmod 0755 "${xwrap}"
+	local ver_all ver_line
+	ver_all="$("${xwrap}" version)"
+	ver_line="$(printf '%s\n' "${ver_all}" | awk 'NR==1 {print}')"
+	printf '%s\n' "${ver_line}" | grep -q "Xray 26.12.22"
+
+	echo ">>> [Gate 3 / B3] Auditing official ${ver_line} (${arch_label}) flat outbound branch via parse_single_uri..."
+	generate_and_test_uri_configs "xray2612_${arch_label}" "${ROOT_DIR}/plugin/merlinray/scripts" "${xwrap}" "1" "${dest_dir}/uri_cfgs"
+
+	# Empirical proof check: verify Xray 26.12.22 rejects legacy VLESS settings.vnext (confirming vless MUST also switch to flat settings)
+	local legacy_vless_cfg="${TMP_DIR}/pkg_hnd_v8/uri_cfgs/cfg_1.json"
+	if "${xwrap}" run -test -c "${legacy_vless_cfg}" >/dev/null 2>&1; then
+		echo "[FAIL] Expected Xray 26.12.22 to reject legacy VLESS settings.vnext, but it returned 0!" >&2
+		exit 1
+	fi
+	echo "  -> [PASS] Xray 26.12.22 (${arch_label}): vmess/vless/ss flat branch passed run -test (0 allowInsecure), and legacy VLESS vnext rejection confirmed."
+}
+
+verify_xray_2612_flat "arm64" "Xray-linux-arm64-v8a.zip" "qemu-aarch64-static" "AArch64"
+verify_xray_2612_flat "amd64" "Xray-linux-64.zip"        "qemu-x86_64-static"  "X86-64"
+
+echo "[PASS] Gate 3: All 7 final .tar.gz packages + Xray 26.12.22 (arm64 & amd64) flat branch passed parse_single_uri run -test, ELF ABI, Go 1.23/1.27 target check, CLI matrix, and live QEMU DNS tunnel loopback."

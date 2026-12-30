@@ -199,3 +199,31 @@
 body[skin="ROG"] .mr-btn-primary { background: #b91c1c; border-color: #ef4444; }
 body[skin="TUF"] .mr-btn-primary { background: #b45309; border-color: #f59e0b; }
 body[skin="TS"] .mr-btn-primary { background: #0d9488; border-color: #2dd4bf; }
+.mr-sources-preview {
+	margin-top: 8px;
+	padding: 8px 10px;
+	background: rgba(15, 23, 42, 0.55);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 5px;
+	font-size: 12px;
+	line-height: 1.65;
+}
+.mr-src-item {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 2px 0;
+	word-break: break-all;
+}
+.mr-src-tag {
+	display: inline-block;
+	flex-shrink: 0;
+	padding: 1px 6px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+}
+.mr-src-sub { background: rgba(37, 99, 235, 0.24); color: #93c5fd; }
+.mr-src-uri { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.mr-src-json { background: rgba(139, 92, 246, 0.24); color: #c4b5fd; }
+.mr-src-bad { background: rgba(239, 68, 68, 0.24); color: #fca5a5; }

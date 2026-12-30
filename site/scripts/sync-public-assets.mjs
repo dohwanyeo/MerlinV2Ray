@@ -7,7 +7,7 @@ const repoRoot = path.resolve(siteDir, "..");
 const pubDir = path.join(siteDir, "public");
 const isPages = process.env.PUBLIC_SITE_TARGET === "pages";
 const origin = isPages ? "https://dohwanyeo.github.io/MerlinV2Ray" : "https://merlinv2ray.com";
-const today = "2026-12-21";
+const today = "2026-12-30";
 
 function writeLf(relPath, content) {
   const full = path.join(pubDir, relPath);
@@ -110,7 +110,7 @@ writeLf(
           name: "merlinv2ray",
           type: "skill-md",
           description:
-            "Install, configure, verify, or roll back the clean ad-free MerlinV2Ray v1.0.14 (Xray VLESS/Reality + VMess + ChinaDNS-NG 7914 tunnel) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH.",
+            "Install, configure, verify, or roll back the clean ad-free MerlinV2Ray v1.0.15 (Xray VLESS/Reality + VMess + ChinaDNS-NG 7914 tunnel) transparent proxy plugin on Asuswrt-Merlin and KoolCenter routers over LAN SSH.",
           url: `${origin}/skills/merlinv2ray/SKILL.md`,
           digest: `sha256:${skillSha256}`,
         },
@@ -164,9 +164,9 @@ if (isPages) {
     },
     {
       name: "merlinv2ray_package_manifest",
-      title: "Get v1.0.14 Offline Package Manifest",
+      title: "Get v1.0.15 Offline Package Manifest",
       description:
-        "Retrieve exact v1.0.14 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
+        "Retrieve exact v1.0.15 release archive bytes, MiB sizes, Xray-core versions, SHA-256/MD5 checksums, and edge download URLs for one or all 7 hardware platforms.",
       inputSchema: {
         type: "object",
         properties: {
@@ -209,7 +209,7 @@ if (isPages) {
           title: "MerlinV2Ray Router & Package Lookup",
         },
         description:
-          "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.14 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
+          "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.15 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
         documentationUrl: "https://merlinv2ray.com/ai/",
         transport: {
           type: "streamable-http",
@@ -269,7 +269,7 @@ if (isPages) {
           title: "MerlinV2Ray Public Read-Only Lookup API",
           version: releaseManifest.version,
           description:
-            "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.14 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
+            "Public, unauthenticated read-only lookup endpoints for the 67-entry Asuswrt-Merlin / KoolCenter router compatibility directory, 7-platform v1.0.15 release archive SHA-256 manifest, and LAN SSH troubleshooting runbooks.",
           license: {
             name: "GPL-3.0",
             url: "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -317,7 +317,7 @@ if (isPages) {
           "/api/agent/packages": {
             get: {
               operationId: "getPackageManifest",
-              summary: "Retrieve v1.0.14 package sizes, Xray versions, and SHA-256 checksums",
+              summary: "Retrieve v1.0.15 package sizes, Xray versions, and SHA-256 checksums",
               parameters: [
                 {
                   name: "platform",
@@ -388,10 +388,10 @@ if (isPages) {
             type: "application/mcp-server-card+json",
             url: "https://merlinv2ray.com/.well-known/mcp/server-card.json",
             description:
-              "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.14 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
+              "Read-only Streamable HTTP MCP server for 67-model router package matching, v1.0.15 SHA-256 checksum lookup, and LAN SSH troubleshooting guides.",
             representativeQueries: [
               "Which MerlinV2Ray package and SHA-256 checksum matches RT-AX86U or RT-AC86U?",
-              "Check exact byte sizes for all 7 MerlinV2Ray v1.0.14 offline router tarballs",
+              "Check exact byte sizes for all 7 MerlinV2Ray v1.0.15 offline router tarballs",
               "How do I diagnose port 7914 ChinaDNS-NG TCP tunnel health over router SSH?",
             ],
           },
@@ -441,7 +441,7 @@ if (isPages) {
               type: "mcp",
               endpoint: "https://merlinv2ray.com/mcp",
               description:
-                "Public read-only MCP lookup for 67 router models, 7-platform v1.0.14 package checksums, and LAN SSH troubleshooting guides.",
+                "Public read-only MCP lookup for 67 router models, 7-platform v1.0.15 package checksums, and LAN SSH troubleshooting guides.",
             },
           ],
         },
@@ -492,7 +492,7 @@ if (isPages) {
 
 ::MODULE{RETRIEVAL_CONTRACT}
   [LINE] Match a router model or SoC via GET https://merlinv2ray.com/api/agent/models?q=<model> or MCP tool merlinv2ray_match_router
-  [LINE] Read exact v1.0.14 tarball byte sizes (${minMib} to ${maxMib} MiB) and SHA-256 digests via GET https://merlinv2ray.com/api/agent/packages or MCP tool merlinv2ray_package_manifest
+  [LINE] Read exact v1.0.15 tarball byte sizes (${minMib} to ${maxMib} MiB) and SHA-256 digests via GET https://merlinv2ray.com/api/agent/packages or MCP tool merlinv2ray_package_manifest
   [LINE] Search LAN SSH troubleshooting runbooks and Zenodo DOI report summaries via GET https://merlinv2ray.com/.well-known/search?q=<query> or MCP tool merlinv2ray_search_docs
   [LINE] Execute router LAN SSH delivery strictly per https://merlinv2ray.com/books/BOOK.md without collecting or echoing plaintext SSH passwords
 ::ILANG::COMPLETE::

@@ -18,7 +18,31 @@ if [ "${1:-}" = "--refresh-rules" ]; then
 	REFRESH_RULES="1"
 fi
 
-rm -rf "${OUT_DIR}" "${WORK_DIR}"
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+
+mr_safe_rm_rf "${OUT_DIR}" "${WORK_DIR}"
 mkdir -p "${OUT_DIR}" "${WORK_DIR}/bins" "${WORK_DIR}/rules"
 
 LDFLAGS="-s -w -buildid="
@@ -167,7 +191,7 @@ echo ">>> [5/5] Packaging 7 platform offline tarballs..."
 pack_platform() {
 	local plat="$1" bin_arch="$2" valid_tags="$3"
 	local stage="${WORK_DIR}/stage_${plat}/merlinray"
-	rm -rf "${WORK_DIR}/stage_${plat}"
+	mr_safe_rm_rf "${WORK_DIR}/stage_${plat}"
 	mkdir -p "${stage}/bin" "${stage}/rules"
 	cp -R "${ROOT_DIR}/plugin/merlinray/scripts" "${stage}/"
 	cp -R "${ROOT_DIR}/plugin/merlinray/webs" "${stage}/"
@@ -238,16 +262,41 @@ Path("version.json").write_text(json.dumps({
     "packages": pkgs,
 }, indent=2) + "\n", encoding="utf-8")
 
-# A5: Auto-generate RELEASE_NOTES.md 7-package byte counts, MiB values, and MiB range directly from built dist artifacts
-rn_path = Path("..") / "RELEASE_NOTES.md"
+import math, re
+mibs = [p["mib"] for p in pkgs.values()]
+min_mib, max_mib = min(mibs), max(mibs)
+rec_mib = max(15, int(math.ceil(max_mib * 2.0)))
+repo_root = Path("..")
+
+# Sync data/release_manifest.json directly from dist/version.json
+manifest_dst = repo_root / "data/release_manifest.json"
+if manifest_dst.parent.is_dir():
+    manifest_dst.write_text(Path("version.json").read_text(encoding="utf-8").replace("\r\n", "\n"), encoding="utf-8")
+
+# Sync data/field_guides.json exact 7-package MiB & byte table directly from dist
+fg_path = repo_root / "data/field_guides.json"
+if fg_path.is_file():
+    fg_obj = json.loads(fg_path.read_text(encoding="utf-8"))
+    g_raw = fg_obj.get("guides", {})
+    g_iter = g_raw.values() if isinstance(g_raw, dict) else g_raw
+    for guide in g_iter:
+        if not isinstance(guide, dict):
+            continue
+        for key in ("checklistRowsZh", "checklistRowsEn"):
+            for row in guide.get(key, []):
+                if isinstance(row, list) and len(row) >= 3 and str(row[0]).startswith("merlinray_") and str(row[0]).endswith(".tar.gz"):
+                    pl = str(row[0]).removeprefix("merlinray_").removesuffix(".tar.gz")
+                    if pl in pkgs:
+                        row[2] = f"{pkgs[pl]['mib']:.2f} MiB ({pkgs[pl]['bytes']:,} B)"
+    fg_path.write_text(json.dumps(fg_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+# A5: Auto-generate RELEASE_NOTES.md 7-package byte counts, MiB values, MiB range, and recommended JFFS MiB directly from dist
+rn_path = repo_root / "RELEASE_NOTES.md"
 if rn_path.is_file():
-    import re
     rn_txt = rn_path.read_text(encoding="utf-8")
-    mibs = [p["mib"] for p in pkgs.values()]
-    min_mib, max_mib = min(mibs), max(mibs)
     rn_txt = re.sub(
-        r"### 7 大平台离线安装包（单包 `[0-9.]+ ~ [0-9.]+ MiB`",
-        f"### 7 大平台离线安装包（单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`",
+        r"### 7 大平台离线安装包（单包 `[0-9.]+ ~ [0-9.]+ MiB`，建议可用 JFFS `>= [0-9]+ MiB`）",
+        f"### 7 大平台离线安装包（单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`，建议可用 JFFS `>= {rec_mib} MiB`）",
         rn_txt,
     )
     for plat, meta in pkgs.items():
@@ -258,12 +307,56 @@ if rn_path.is_file():
             rn_txt,
         )
     rn_path.write_text(rn_txt.replace("\r\n", "\n"), encoding="utf-8")
+
+# B5: Auto-generate README.md and README.en.md FAQ4 marked sections (and intro range) directly from dist
+rm_zh_path = repo_root / "README.md"
+if rm_zh_path.is_file():
+    zh_txt = rm_zh_path.read_text(encoding="utf-8")
+    zh_faq4 = (
+        "<!-- FAQ4_DIST_SIZE_START -->\n"
+        f"MerlinV2Ray 七大平台单包体积约为 `{min_mib:.2f} ~ {max_mib:.2f} MiB`，安装脚本自带 JFFS 空间动态核算预检。"
+        f"考虑到升级事务需先建立校验快照再原子替换旧二进制，建议保留不少于 `{rec_mib} MiB` 可用空间。"
+        "若老机型（如部分 `RT-AX56U` 早期固件）`/jffs` 剩余不足，可在软件中心卸载不再使用的闲置大体积插件后再安装。\n"
+        "<!-- FAQ4_DIST_SIZE_END -->"
+    )
+    zh_txt, n_zh = re.subn(
+        r"<!-- FAQ4_DIST_SIZE_START -->.*?<!-- FAQ4_DIST_SIZE_END -->",
+        zh_faq4,
+        zh_txt,
+        flags=re.S,
+    )
+    if n_zh != 1:
+        sys.exit("README.md missing FAQ4_DIST_SIZE_START/END markers")
+    zh_txt = re.sub(r"单包 `[0-9.]+ ~ [0-9.]+ MiB` 轻量落地", f"单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB` 轻量落地", zh_txt)
+    rm_zh_path.write_text(zh_txt.replace("\r\n", "\n"), encoding="utf-8")
+
+rm_en_path = repo_root / "README.en.md"
+if rm_en_path.is_file():
+    en_txt = rm_en_path.read_text(encoding="utf-8")
+    en_faq4 = (
+        "<!-- FAQ4_DIST_SIZE_START -->\n"
+        f"MerlinV2Ray offline packages range from `{min_mib:.2f} ~ {max_mib:.2f} MiB` across all 7 platforms, and the installer performs a dynamic pre-flight JFFS headroom check before modifying files. "
+        f"Because transactional upgrades stage a verified backup snapshot before atomic replacement, keeping at least `{rec_mib} MiB` of free `/jffs` space is recommended. "
+        "On older routers with tight flash partitions, uninstall unused large plugins in Software Center before installing.\n"
+        "<!-- FAQ4_DIST_SIZE_END -->"
+    )
+    en_txt, n_en = re.subn(
+        r"<!-- FAQ4_DIST_SIZE_START -->.*?<!-- FAQ4_DIST_SIZE_END -->",
+        en_faq4,
+        en_txt,
+        flags=re.S,
+    )
+    if n_en != 1:
+        sys.exit("README.en.md missing FAQ4_DIST_SIZE_START/END markers")
+    en_txt = re.sub(r"compact `[0-9.]+ ~ [0-9.]+ MiB` offline archives", f"compact `{min_mib:.2f} ~ {max_mib:.2f} MiB` offline archives", en_txt)
+    rm_en_path.write_text(en_txt.replace("\r\n", "\n"), encoding="utf-8")
 PY
 
 SIGN_KEY_TMP=""
 SIGN_KEY_PATH="${MERLINV2RAY_SIGNING_KEY:-}"
 if [ -z "${SIGN_KEY_PATH}" ] && [ -n "${MERLINV2RAY_RELEASE_PRIVKEY_B64:-}" ]; then
-	SIGN_KEY_TMP="$(mktemp)"
+	mkdir -p "${TMPDIR:-/tmp}"
+	SIGN_KEY_TMP="$(mktemp "${TMPDIR:-/tmp}/mr-sign.XXXXXX")"
 	chmod 0600 "${SIGN_KEY_TMP}"
 	printf '%s' "${MERLINV2RAY_RELEASE_PRIVKEY_B64}" | base64 -d > "${SIGN_KEY_TMP}"
 	SIGN_KEY_PATH="${SIGN_KEY_TMP}"
@@ -277,6 +370,8 @@ if [ -n "${SIGN_KEY_PATH}" ] && [ -s "${SIGN_KEY_PATH}" ]; then
 		printf '\n' >> "${mfile}.sig"
 		rm -f "${mfile}.sig.bin"
 	done
+	cp -f sha256sum.txt.sig "${ROOT_DIR}/data/sha256sum.txt.sig"
+	cp -f version.json.sig "${ROOT_DIR}/data/version.json.sig"
 	echo ">>> [Signed] Verified deterministic RSA-2048 signatures: sha256sum.txt.sig & version.json.sig"
 fi
 [ -n "${SIGN_KEY_TMP}" ] && rm -f "${SIGN_KEY_TMP}"

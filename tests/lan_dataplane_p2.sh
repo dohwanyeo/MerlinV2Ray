@@ -20,31 +20,83 @@ if [ ! -x "${XRAY_RAW}" ] || [ ! -x "${CDNS_RAW}" ]; then
 	exit 1
 fi
 
-WORK="$(mktemp -d /tmp/mr-dataplane-p2.XXXXXX)"
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+
+run_root() {
+	if [ "$(id -u)" = "0" ]; then
+		"$@"
+	else
+		run_root -E "$@"
+	fi
+}
+
+mr_root_safe_rm_rf() {
+	if [ "$(id -u)" = "0" ]; then
+		mr_safe_rm_rf "$@"
+	else
+		run_root MERLIN_ENFORCE_LAB_PREFIX="${MERLIN_ENFORCE_LAB_PREFIX:-0}" bash -c "$(declare -f mr_safe_rm_rf); mr_safe_rm_rf "\$@"" _ "$@"
+	fi
+}
+mkdir -p "${TMPDIR:-/tmp}"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/mr-dataplane-p2.XXXXXX")"
 ID_TAG="$$"
 NS_LAN="mrlan_${ID_TAG}"
 NS_RTR="mrrtr_${ID_TAG}"
 NS_WAN="mrwan_${ID_TAG}"
+RTR_BG=""
+WAN_BG=""
 
 cleanup_all() {
-	for ns in "${NS_LAN}" "${NS_RTR}" "${NS_WAN}"; do
-		sudo ip netns pids "${ns}" 2>/dev/null | xargs -r sudo kill -9 2>/dev/null || true
-		sudo ip netns del "${ns}" 2>/dev/null || true
+	touch "${WORK}/wan_stop" "${WORK}/rtr_sb/state/rtr_stop" 2>/dev/null || true
+	for _bg in "${RTR_BG:-}" "${WAN_BG:-}"; do
+		[ -n "${_bg}" ] && wait "${_bg}" 2>/dev/null || true
 	done
-	sudo rm -rf "${WORK}" 2>/dev/null || true
+	for ns in "${NS_LAN}" "${NS_RTR}" "${NS_WAN}"; do
+		run_root ip netns pids "${ns}" 2>/dev/null | xargs -r kill -9 2>/dev/null || true
+		run_root ip netns del "${ns}" 2>/dev/null || true
+	done
+	for _w in 1 2 3 4 5 6 7 8 9 10; do
+		if ! awk -v p="${WORK}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			break
+		fi
+		sleep 0.1
+	done
+	mr_root_safe_rm_rf "${WORK}"
 }
 trap cleanup_all EXIT
 
-sudo ip netns add "${NS_LAN}"
-sudo ip netns add "${NS_RTR}"
-sudo ip netns add "${NS_WAN}"
+run_root ip netns add "${NS_LAN}"
+run_root ip netns add "${NS_RTR}"
+run_root ip netns add "${NS_WAN}"
 
 # Wire LAN <-> Router (br0 = 192.168.50.1/24, client eth0 = 192.168.50.2/24)
-sudo ip link add "v_lan_${ID_TAG}" type veth peer name "v_rbr_${ID_TAG}"
-sudo ip link set "v_lan_${ID_TAG}" netns "${NS_LAN}"
-sudo ip link set "v_rbr_${ID_TAG}" netns "${NS_RTR}"
+run_root ip link add "v_lan_${ID_TAG}" type veth peer name "v_rbr_${ID_TAG}"
+run_root ip link set "v_lan_${ID_TAG}" netns "${NS_LAN}"
+run_root ip link set "v_rbr_${ID_TAG}" netns "${NS_RTR}"
 
-sudo ip netns exec "${NS_LAN}" bash -c "
+run_root ip netns exec "${NS_LAN}" bash -c "
 	ip link set lo up
 	ip link set v_lan_${ID_TAG} name eth0
 	ip addr add 192.168.50.2/24 dev eth0
@@ -53,11 +105,11 @@ sudo ip netns exec "${NS_LAN}" bash -c "
 "
 
 # Wire Router <-> WAN (wan0 = 1.1.1.2/24, wan eth0 = 1.1.1.1/24 + simulated internet IPs on lo)
-sudo ip link add "v_rwan_${ID_TAG}" type veth peer name "v_wan_${ID_TAG}"
-sudo ip link set "v_rwan_${ID_TAG}" netns "${NS_RTR}"
-sudo ip link set "v_wan_${ID_TAG}" netns "${NS_WAN}"
+run_root ip link add "v_rwan_${ID_TAG}" type veth peer name "v_wan_${ID_TAG}"
+run_root ip link set "v_rwan_${ID_TAG}" netns "${NS_RTR}"
+run_root ip link set "v_wan_${ID_TAG}" netns "${NS_WAN}"
 
-sudo ip netns exec "${NS_RTR}" bash -c "
+run_root ip netns exec "${NS_RTR}" bash -c "
 	ip link set lo up
 	ip link set v_rbr_${ID_TAG} name br0
 	ip addr add 192.168.50.1/24 dev br0
@@ -70,7 +122,7 @@ sudo ip netns exec "${NS_RTR}" bash -c "
 	iptables -t nat -A POSTROUTING -o wan0 -j MASQUERADE
 "
 
-sudo ip netns exec "${NS_WAN}" bash -c "
+run_root ip netns exec "${NS_WAN}" bash -c "
 	ip link set lo up
 	ip link set v_wan_${ID_TAG} name eth0
 	ip addr add 1.1.1.1/24 dev eth0
@@ -263,13 +315,13 @@ finally:
     xp.terminate()
 PYWAN
 
-sudo ip netns exec "${NS_WAN}" python3 "${WORK}/wan_services.py" "${WORK}" "${XRAY_RAW}" &
+run_root ip netns exec "${NS_WAN}" python3 "${WORK}/wan_services.py" "${WORK}" "${XRAY_RAW}" &
 WAN_BG=$!
 for _i in $(seq 1 30); do [ -f "${WORK}/wan_ready" ] && break; sleep 0.1; done
 [ -f "${WORK}/wan_ready" ]
 
 # Start Router inside NS_RTR with isolated tmpfs chroot + BusyBox-only router PATH + real dnsmasq on 192.168.50.1:53 & 127.0.0.1:53!
-sudo ip netns exec "${NS_RTR}" unshare --mount --pid --fork --propagation private bash -s -- "${ROOT_DIR}" "${WORK}" "${NS_LAN}" <<'RTR_EOS' &
+run_root ip netns exec "${NS_RTR}" unshare --mount --pid --fork --propagation private bash -s -- "${ROOT_DIR}" "${WORK}" "${NS_LAN}" <<'RTR_EOS' &
 set -euo pipefail
 ROOT_DIR="$1"
 WORK="$2"
@@ -287,19 +339,66 @@ mkdir -p \
 	"${ROOTFS}/jffs/scripts" "${ROOTFS}/jffs/configs"
 chmod 1777 "${ROOTFS}/tmp"
 
+bind_ro() {
+	mount --bind "$1" "$2"
+	mount -o remount,ro,bind "$2"
+}
+
+setup_ro_dev() {
+	local droot="$1"
+	mount -t tmpfs -o size=1M,mode=0755 tmpfs "${droot}"
+	for _dn in null zero full random urandom; do
+		[ -e "/dev/${_dn}" ] || continue
+		: > "${droot}/${_dn}"
+		mount --bind "/dev/${_dn}" "${droot}/${_dn}"
+	done
+	ln -s /proc/self/fd "${droot}/fd"
+	ln -s /proc/self/fd/0 "${droot}/stdin"
+	ln -s /proc/self/fd/1 "${droot}/stdout"
+	ln -s /proc/self/fd/2 "${droot}/stderr"
+	mount -o remount,ro "${droot}"
+}
+
+assert_ro_mounts() {
+	local rfs="$1"
+	for _mp in "${rfs}/dev" "${rfs}/etc" "${rfs}/usr/lib" "${rfs}/host_usr_bin" "${rfs}/repo"; do
+		if ! awk -v m="${_mp}" '$5 == m && ($6 ~ /(^|,)ro(,|$)/ || $NF ~ /(^|,)ro(,|$)/) {ok=1} END {exit !ok}' /proc/self/mountinfo; then
+			echo "[FAIL] Sandbox mount ${_mp} is NOT read-only in /proc/self/mountinfo!" >&2
+			exit 1
+		fi
+	done
+}
+
 mount -t proc proc "${ROOTFS}/proc"
-mount --bind /sys "${ROOTFS}/sys"
-mount --rbind /dev "${ROOTFS}/dev"
-mount --bind /etc "${ROOTFS}/etc"
-mount --bind /usr/lib "${ROOTFS}/usr/lib"
-mount --bind /usr/sbin "${ROOTFS}/usr/sbin"
-mount --bind /usr/share "${ROOTFS}/usr/share"
-mount --bind /usr/bin "${ROOTFS}/host_usr_bin"
-[ -d /usr/libexec ] && { mkdir -p "${ROOTFS}/usr/libexec"; mount --bind /usr/libexec "${ROOTFS}/usr/libexec"; }
-for topd in lib lib64 sbin; do
-	if [ -L "/${topd}" ]; then ln -s "$(readlink "/${topd}")" "${ROOTFS}/${topd}"
-	elif [ -d "/${topd}" ]; then mkdir -p "${ROOTFS}/${topd}"; mount --bind "/${topd}" "${ROOTFS}/${topd}"; fi
+bind_ro /sys "${ROOTFS}/sys"
+setup_ro_dev "${ROOTFS}/dev"
+bind_ro /etc "${ROOTFS}/etc"
+bind_ro /usr/lib "${ROOTFS}/usr/lib"
+bind_ro /usr/sbin "${ROOTFS}/usr/sbin"
+bind_ro /usr/share "${ROOTFS}/usr/share"
+bind_ro /usr/bin "${ROOTFS}/host_usr_bin"
+for ulib in lib32 lib64 libx32 libexec; do
+	if [ -L "/usr/${ulib}" ]; then
+		ln -s "$(readlink "/usr/${ulib}")" "${ROOTFS}/usr/${ulib}"
+	elif [ -d "/usr/${ulib}" ]; then
+		mkdir -p "${ROOTFS}/usr/${ulib}"
+		bind_ro "/usr/${ulib}" "${ROOTFS}/usr/${ulib}"
+	fi
 done
+for topd in lib lib32 lib64 libx32 sbin; do
+	if [ -L "/${topd}" ]; then ln -s "$(readlink "/${topd}")" "${ROOTFS}/${topd}"
+	elif [ -d "/${topd}" ]; then mkdir -p "${ROOTFS}/${topd}"; bind_ro "/${topd}" "${ROOTFS}/${topd}"; fi
+done
+if [ ! -L /bin ] && [ -d /bin ]; then
+	mkdir -p "${ROOTFS}/host_bin"
+	bind_ro /bin "${ROOTFS}/host_bin"
+	for b in /bin/*; do
+		[ -e "$b" ] || continue
+		bn="$(basename "$b")"
+		case "$bn" in python|python2*|python3*|skipd) continue ;; esac
+		ln -sfn "/host_bin/${bn}" "${ROOTFS}/usr/bin/${bn}"
+	done
+fi
 for b in /usr/bin/*; do
 	[ -e "$b" ] || continue
 	bn="$(basename "$b")"
@@ -307,8 +406,9 @@ for b in /usr/bin/*; do
 	ln -sfn "/host_usr_bin/${bn}" "${ROOTFS}/usr/bin/${bn}"
 done
 ln -sfn usr/bin "${ROOTFS}/bin"
-mount --bind "${ROOT_DIR}" "${ROOTFS}/repo"
+bind_ro "${ROOT_DIR}" "${ROOTFS}/repo"
 mount --bind "${WORK}/rtr_sb" "${ROOTFS}/sandbox"
+assert_ro_mounts "${ROOTFS}"
 
 chroot "${ROOTFS}" /bin/bash -s <<'CH_RTR'
 set -euo pipefail
@@ -415,7 +515,7 @@ service restart_dnsmasq
 
 SS_WAN="ss://$(printf 'aes-256-gcm:wan_ss_dataplane_pass' | base64 | tr -d '\r\n ')@1.1.1.1:25443#WAN-Node"
 printf '%s\n' "$SS_WAN" | base64 | tr -d '\r\n ' > /sandbox/state/sub.b64
-dbus set mr_version="1.0.14"
+dbus set mr_version="1.0.15"
 dbus set mr_mode="gfw"
 dbus set mr_custom_whitelist="1.1.1.85/32"
 dbus set mr_sub_url="file:///sandbox/state/sub.b64"
@@ -454,7 +554,7 @@ if [ ! -f "${WORK}/rtr_sb/state/router_ready" ]; then
 fi
 
 # Now execute real client traffic from NS_LAN (192.168.50.2)!
-sudo ip netns exec "${NS_LAN}" python3 - "${WORK}" <<'PYLAN'
+run_root ip netns exec "${NS_LAN}" python3 - "${WORK}" <<'PYLAN'
 import json, pathlib, socket, struct, sys
 
 work = pathlib.Path(sys.argv[1])

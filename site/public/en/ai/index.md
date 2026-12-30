@@ -1,27 +1,27 @@
-# MerlinV2Ray v1.0.14 AI Engineering Book & Read-Only MCP Service
+# MerlinV2Ray v1.0.15 AI Engineering Book & Read-Only MCP Service
 
-This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (6.15 to 7.28 MiB) alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` for deterministic router SSH delivery:
+This endpoint provides the English execution guide, public read-only MCP/OpenAPI endpoints, and the 7-platform hardware matrix (6.16 to 7.29 MiB) alongside the canonical `::ILANG::v5.0::ENGINEERING_BOOK` for deterministic router SSH delivery:
 
 - Streamable HTTP MCP: https://merlinv2ray.com/mcp
 - OpenAPI 3.1 Spec: https://merlinv2ray.com/openapi.json
 - Router Lookup API: https://merlinv2ray.com/api/agent/models?q=RT-AX86U
 - Agent Search: https://merlinv2ray.com/.well-known/search?q=7914
 
-## 7-Platform Hardware & Kernel Reference Matrix (6.15 to 7.28 MiB, >= 15 MiB Free /jffs Recommended)
+## 7-Platform Hardware & Kernel Reference Matrix (6.16 to 7.29 MiB, >= 15 MiB Free /jffs Recommended)
 
 | Platform | Archive | ELF ABI | Kernel Target | Xray / Go Build | Exact Size |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.28 MiB (7,632,896 B) |
-| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.17 MiB (7,522,655 B) |
-| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.28 MiB (7,632,889 B) |
-| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.28 MiB (7,632,891 B) |
-| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.17 MiB (7,522,659 B) |
-| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.17 MiB (7,522,656 B) |
-| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.15 MiB (6,450,513 B) |
+| `hnd_v8` | `merlinray_hnd_v8.tar.gz` | `aarch64` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.29 MiB (7,643,112 B) |
+| `hnd` | `merlinray_hnd.tar.gz` | `armv7l` | Linux 4.1/4.19 | Xray v26.11.9 / Go 1.27 | 7.18 MiB (7,532,968 B) |
+| `mtk` | `merlinray_mtk.tar.gz` | `aarch64` | Linux 5.4 | Xray v26.11.9 / Go 1.27 | 7.29 MiB (7,643,105 B) |
+| `ipq64` | `merlinray_ipq64.tar.gz` | `aarch64` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.29 MiB (7,643,105 B) |
+| `ipq32` | `merlinray_ipq32.tar.gz` | `armv7l` | Linux 5.4 Wi-Fi 7 | Xray v26.11.9 / Go 1.27 | 7.18 MiB (7,532,973 B) |
+| `qca` | `merlinray_qca.tar.gz` | `armv7l` | Linux 4.4 | Xray v26.11.9 / Go 1.27 | 7.18 MiB (7,532,969 B) |
+| `arm` | `merlinray_arm.tar.gz` | `armv7l` | Linux 2.6.36 | Xray v25.1.30 / Go 1.23 | 6.16 MiB (6,460,752 B) |
 
 ```ilang
 ::ILANG::v5.0
-[TYPE:task][ID:MERLINV2RAY-ROUTER-BOOK][VERSION:1.0.14][DATE:2026-12-21][LANG:en]
+[TYPE:task][ID:MERLINV2RAY-ROUTER-BOOK][VERSION:1.0.15][DATE:2026-12-30][LANG:en]
 [FROM:@MERLINV2RAY][TO:@AGENT][STATUS:active]
 ::STATE{SITE:https://merlinv2ray.com|SH:https://merlinv2ray.com/sh|BIN:/koolshare/merlinray/bin|ARCH:arm,hnd,hnd_v8,qca,mtk,ipq32,ipq64}
 ::OBJECTIVE{DONE_WHEN:"Selected LAN SSH router action completes with RSA-2048 signature or pinned SHA-256 verification and --doctor outputs HEALTHY=1"}

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.15] - 2026-12-30
+
+- GitHub Actions `tmpfs chroot` 多架构动态库挂载修复（`tests/sandbox_ash_e2e.sh`、`tests/lan_dataplane_p2.sh`、`tests/state_matrix.sh`）：补齐 `/usr/lib64`、`/usr/lib32` 与 `/usr/libx32` 绑定挂载，解决 `x86_64` Ubuntu 24.04 运行器执行 Gate 4 `chroot /bin/bash` 时缺少动态链接器 `/lib64/ld-linux-x86-64.so.2` 报退出码 `127` 导致 `deploy-spec-pages` 被跳过的问题。
+- 同文件系统原子换名覆盖与 `exec` 交棒防自升截断（`plugin/merlinray/install.sh`、`plugin/merlinray/scripts/mr_update.sh`）：`install_file` 与回滚恢复路径统一改为先写 `dst.new.$$`、设权并核验 SHA-256 摘要后再 `mv -f` 原子替换目标路径以保持旧进程原有 `inode`，同时将 `mr_update.sh` 末行改为 `exec /bin/sh /tmp/merlinray/install.sh` 彻底不再续读旧脚本文件。
+- Xray `26.12+` 平铺出站结构按版本自适应与零 `allowInsecure` 输出（`plugin/merlinray/scripts/mr_sub.sh`、`tests/qemu_elf_gate.sh`）：移除生成 `tlsSettings` 中的 `allowInsecure` 字段（完整保留不安全节点拒收与清洗逻辑），每次同步仅采样一次 `MR_XRAY_BIN version` 并在内核 `>= 26.12` 时切换 `vmess`、`vless` 与 `shadowsocks` 平铺 `settings` 结构（对现有 `v26.11.9` 与 `v25.1.30` 七平台包保持原有 `vnext`/`servers` 结构不变），Gate 3 实跑七包与官方 `Xray 26.12.22` 双架构 `run -test` 校验。
+- 面板单一多行 `mr_sources` 混贴框与出站 JSON 校验入表（`plugin/merlinray/webs/Module_merlinray.asp`、`plugin/merlinray/scripts/mr_sub.sh`、`plugin/merlinray/scripts/mr_config.sh`）：合并双输入框为单一 `mr_sources` 多行框，前端实时按行与花括号块明示识别多条 `http/https` 订阅、`vless/vmess/ss` 链接、出站 JSON（`{"outbounds":[...]}` 或单个出站对象，限 `vmess`/`vless`/`shadowsocks`/`trojan`）及无法识别行提示，后端支持旧键 `mr_sub_url` 与 `mr_manual_uris` 无损回退迁移并对出站 JSON 执行 TLS 安全正则加候选配置 `run -test` 双重准入校验。
+- 双语 README `FAQ4` 离线包体积与建议预留空间由 `dist/` 自动核算断言（`scripts/build_packages.sh`、`tests/run_all_gates.py`、`README.md`、`README.en.md`）：打包脚本直接从 `dist/` 实算七平台最小与最大 `MiB` 及建议 `/jffs` 预留值写入中英文 README `FAQ4` 标记区间，并由 `run_all_gates.py --with-dist` 强制断言一致，彻底杜绝手工填写体积数字。
+- 真实 `v1.0.13` 自升级回归与原位覆盖负向对照入列第 33 组沙盒门禁（`tests/sandbox_ash_e2e.sh`）：沙盒内安装官方已发布 `v1.0.13` 离线包并调用其自有 `/koolshare/scripts/mr_update.sh upgrade` 升级至候选包断言退出码 `0`、`stderr` 为空、版本号与完成标记一致，同时以 `e816ee7` 原位 `cp -f` 作为负向对照稳定重现退出码 `2` 与 `Unterminated` 报错。
+
 ## [1.0.14] - 2026-12-21
 
 - 单一 7 字段进程绑定 `.live` 运行记录与纯两态对账（`mr_base.sh`、`mr_sub.sh`、`mr_config.sh`、`mr_status.sh`、`sh/install.sh`）：`/var/run/merlinray_xray.live`（`0600` 权限）绑定 `pid`、`start_ticks`、`cfg_sha256`、`node_fp`、`name_sha256`、`mode` 与 `generation` 作为唯一运行时真相；`mr_live_reconcile` 退化为纯两态（记录存在则单向修复磁盘与 DBus 派生缓存且不重启存活 Xray，记录缺失则进入进程身份未知安全态），移除跨函数全局变量 `lr_allow_choices`；订阅更新删改原活动节点时保持现有 Xray 连接不断流并置 `reselect_required=1`（`S8a`）。

@@ -2,8 +2,33 @@
 # Linux, dash or BusyBox ash. No router paths are written and no daemon is started.
 set -e
 cd "$(dirname "$0")/.."
-T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+
+mkdir -p "${TMPDIR:-/tmp}"
+T=$(mktemp -d "${TMPDIR:-/tmp}/mr-ctrl.XXXXXX")
+trap 'mr_safe_rm_rf "$T"' EXIT
 pkg=plugin/merlinray/scripts
 sed '\|/koolshare/scripts/base\.sh|d' "$pkg/mr_base.sh" >"$T/base"
 sed -e '\|^\. /koolshare/scripts/mr_base\.sh|d' -e '/^case "\$1" in/,$d' "$pkg/mr_sub.sh" >"$T/sub"
@@ -144,3 +169,64 @@ for remove_rc in 0 1; do
 	done
 done
 echo 'PASS unchanged snapshot skips all writes, changed snapshots require invalidation'
+
+# B3 & B4 pure-awk splitter, JSON outbound parser (single + outbounds array + trojan/vless/vmess/ss), and Xray version cache check
+XCOUNT_FILE="$T/xray_ver_calls"
+: >"$XCOUNT_FILE"
+cat >"$T/mock_xray_2611" <<EOF_MX1
+#!/bin/sh
+echo call >>"$XCOUNT_FILE"
+echo "Xray 26.11.9 (Xray, Penetrates Everything.)"
+EOF_MX1
+cat >"$T/mock_xray_2612" <<EOF_MX2
+#!/bin/sh
+echo call >>"$XCOUNT_FILE"
+echo "Xray 26.12.22 (Xray, Penetrates Everything.)"
+EOF_MX2
+chmod 0755 "$T/mock_xray_2611" "$T/mock_xray_2612"
+
+MR_XRAY_CAPS_CACHE="$T/xray_caps"
+MR_XRAY_BIN="$T/mock_xray_2611"
+mr_reset_xray_caps_cache
+u_vless='vless://b831381d-6324-4d53-ad4f-8cda48b30811@node.example.com:443?encryption=none&security=tls&sni=node.example.com&type=ws&path=%2Fws#VL1'
+u_vmess="vmess://$(printf '%s' '{"v":"2","ps":"VM1","add":"node.example.com","port":"443","id":"b831381d-6324-4d53-ad4f-8cda48b30811","aid":"0","scy":"auto","net":"ws","host":"node.example.com","path":"/ws","tls":"tls","sni":"node.example.com"}' | base64 | tr -d '\r\n ')"
+u_ss="ss://$(printf 'aes-256-gcm:pw123' | base64 | tr -d '\r\n ')@198.51.100.8:8388#SS1"
+r1=$(parse_single_uri "$u_vless" 1)
+r2=$(parse_single_uri "$u_vmess" 2)
+r3=$(parse_single_uri "$u_ss" 3)
+[ "$(wc -l <"$XCOUNT_FILE" | tr -d ' ')" = "1" ] || fail xray_ver_queried_more_than_once
+printf '%s\n%s\n%s\n' "$r1" "$r2" "$r3" | grep -qi 'allowInsecure' && fail allow_insecure_emitted_2611
+printf '%s\n' "$r1" | grep -q '"vnext"' || fail vless_2611_missing_vnext
+printf '%s\n' "$r2" | grep -q '"vnext"' || fail vmess_2611_missing_vnext
+
+: >"$XCOUNT_FILE"
+MR_XRAY_BIN="$T/mock_xray_2612"
+f1=$(parse_single_uri "$u_vless" 1)
+f2=$(parse_single_uri "$u_vmess" 2)
+f3=$(parse_single_uri "$u_ss" 3)
+[ "$(wc -l <"$XCOUNT_FILE" | tr -d ' ')" = "1" ] || fail xray_ver_2612_queried_more_than_once
+printf '%s\n%s\n%s\n' "$f1" "$f2" "$f3" | grep -Eqi 'allowInsecure|"vnext"|"servers"' && fail flat_2612_contains_legacy_fields
+echo 'PASS B3 single-query Xray version switch (26.11 vnext vs 26.12 flat) and 0 allowInsecure'
+
+MIX_TXT='https://sub1.example.com/a
+vless://b831381d-6324-4d53-ad4f-8cda48b30811@198.51.100.2:443?security=reality#N1
+{
+  "outbounds": [
+    {"tag": "HK-Trojan", "protocol": "trojan", "settings": {"servers": [{"address": "hk.example.com", "port": 443, "password": "sec"}]}},
+    {"tag": "direct", "protocol": "freedom", "settings": {}}
+  ]
+}
+unrecognized_plain_line'
+SPLIT_OUT=$(printf '%s\n' "$MIX_TXT" | mr_split_sources_awk)
+printf '%s\n' "$SPLIT_OUT" | grep -q '^SUB	1	https://sub1.example.com/a$' || fail b4_split_sub
+printf '%s\n' "$SPLIT_OUT" | grep -q '^URI	2	vless://' || fail b4_split_uri
+printf '%s\n' "$SPLIT_OUT" | grep -q '^JSON	3-8	{' || fail b4_split_json
+printf '%s\n' "$SPLIT_OUT" | grep -q '^UNKNOWN	9	unrecognized_plain_line$' || fail b4_split_unknown
+
+JLINE=$(printf '%s\n' "$SPLIT_OUT" | awk -F '\t' '$1 == "JSON" {print $3}')
+JPARSED=$(printf '%s\n' "$JLINE" | mr_parse_json_outbounds_awk)
+printf '%s\n' "$JPARSED" | grep -q '^NODE	trojan	HK-Trojan	hk.example.com	443	{"tag":"proxy"' || fail b4_json_trojan_node
+printf '%s\n' "$JPARSED" | grep -q '^WARN	outbounds\[2\]' || fail b4_json_freedom_warn
+BAD_JPARSED=$(printf '%s\n' '{"tag":"no_proto","settings":{}}' | mr_parse_json_outbounds_awk)
+printf '%s\n' "$BAD_JPARSED" | grep -q '^ERR	' || fail b4_json_missing_proto_err
+echo 'PASS B4 multi-source splitter and pure-awk JSON outbound parser (outbounds array + single + error reporting)'

@@ -35,11 +35,11 @@
 
 ---
 
-# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.14)
+# MerlinV2Ray: Clean Ad-Free V2Ray & Xray Plugin for Asuswrt-Merlin / KoolCenter Routers (v1.0.15)
 
 Why do so many community transparent-proxy plugins for Asuswrt-Merlin and KoolCenter routers inject scrolling promotion banners into your router admin UI, break coexisting Software Center plugins on install or uninstall, or show a green "Running" badge while silently blackholing LAN DNS?
 
-**MerlinV2Ray (`v1.0.14`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.13 ~ 7.26 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
+**MerlinV2Ray (`v1.0.15`)** is engineered from the ground up as a clean, deterministic router package for Asuswrt-Merlin and KoolCenter modified firmware (with `/koolshare` Software Center): **zero remote panel ads or external Gist HTML fetches, strict `/koolshare/merlinray/bin/` binary and owned-PID isolation, socket-verified Xray `7914` + `ChinaDNS-NG` TCP DNS tunnel reconciliation with a 2-minute fail-open watchdog, and compact `6.16 ~ 7.29 MiB` offline archives** covering **7 hardware platforms and 67 router directory entries (63 Asus models + 4 Netgear KoolCenter-ported models)** from legacy Linux `2.6.36` (`RT-AC68U`) up to Wi-Fi 7 (`GT-BE98 PRO`, `TUF-BE6500`), backed by **4 Zenodo DOI-archived systems technical reports**.
 
 ---
 
@@ -116,7 +116,7 @@ All packages use the clean `merlinray` module prefix and never tamper with Softw
 
 <br>
 
-| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.14 Clean Isolation |
+| Engineering Dimension | Legacy Third-Party Router Plugins | MerlinV2Ray v1.0.15 Clean Isolation |
 | :--- | :--- | :--- |
 | **Admin UI Integrity** | Loads remote Gist scripts and unescaped HTML banners inside authenticated router admin pages | `Module_merlinray.asp` makes **0 external HTTP requests, shows 0 ad banners, and sends 0 telemetry** (enforced by CI Gate 5) |
 | **Plugin Coexistence** | Overwrites `/koolshare/bin/xray` and calls `killall`, breaking other installed router tools | Isolates binaries inside `/koolshare/merlinray/bin/` and manages daemons strictly via owned PID files + `/proc/<pid>/cmdline` |
@@ -146,7 +146,7 @@ All core engineering invariants are published as citable technical notes authore
 | **`TR-2026-04`** | VLESS-XTLS-Reality Client Fingerprinting and Automated Five-Gate Verification for Transparent Gateways | [`10.5281/zenodo.25311968`](https://doi.org/10.5281/zenodo.25311968) | [HTML](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/) · [PDF](https://dohwanyeo.github.io/MerlinV2Ray/en/research/reality-tls-transparent-gateway-verification/paper.pdf) |
 
 * **[Systems Research Archive & 20-DOI Master Bibliography](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
-* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.14)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+* **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.15)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
 
 ---
 
@@ -185,7 +185,17 @@ No. All binaries live inside `/koolshare/merlinray/bin/`, zero files in `/koolsh
 </details>
 
 <details>
-<summary><strong>4. Why are IPv6 `AAAA` DNS answers suppressed in `chn` and `global` modes, and how are QUIC and custom DNS handled?</strong></summary>
+<summary><strong>4. What if my router `/jffs` partition only has a few megabytes of free flash left?</strong></summary>
+<br>
+
+<!-- FAQ4_DIST_SIZE_START -->
+MerlinV2Ray offline packages range from `6.16 ~ 7.29 MiB` across all 7 platforms, and the installer performs a dynamic pre-flight JFFS headroom check before modifying files. Because transactional upgrades stage a verified backup snapshot before atomic replacement, keeping at least `15 MiB` of free `/jffs` space is recommended. On older routers with tight flash partitions, uninstall unused large plugins in Software Center before installing.
+<!-- FAQ4_DIST_SIZE_END -->
+
+</details>
+
+<details>
+<summary><strong>5. Why are IPv6 `AAAA` DNS answers suppressed in `chn` and `global` modes, and how are QUIC and custom DNS handled?</strong></summary>
 <br>
 
 MerlinV2Ray implements an IPv4-only transparent data plane (`iptables -t nat` and `filter`). Passing bare `-N` to `ChinaDNS-NG` suppresses all `AAAA` DNS responses in `chn` and `global` modes (and listed domains in `gfw` mode) so dual-stack LAN clients do not bypass the IPv4 proxy tunnel over direct IPv6. On `br0`, inbound LAN `UDP/TCP 53` traffic is redirected to local `dnsmasq`, while non-whitelisted forwarded `853 (DoT)` and proxied `UDP 443 (QUIC)` packets are rejected in `MERLINRAY_FWD` so browsers immediately fall back to proxied IPv4 `TCP 443`. Clients configured with application-level encrypted `DoH` or hardcoded external IPv6 sockets are not intercepted by IPv4 `iptables` and should disable browser-level Secure DNS to follow router split-routing.
@@ -193,7 +203,7 @@ MerlinV2Ray implements an IPv4-only transparent data plane (`iptables -t nat` an
 </details>
 
 <details>
-<summary><strong>5. Why do Android Private DNS strict mode and iOS encrypted DNS profiles lose connectivity, and how can I whitelist my own DoT server?</strong></summary>
+<summary><strong>6. Why do Android Private DNS strict mode and iOS encrypted DNS profiles lose connectivity, and how can I whitelist my own DoT server?</strong></summary>
 <br>
 
 To stop clients from bypassing router split-horizon DNS and `mr_gfwlist` ipset population, `MERLINRAY_FWD` rejects forwarded `TCP/UDP 853 (DoT)` traffic after checking `mr_whitelist` destination `RETURN` rules. Devices in opportunistic/automatic DoT mode immediately fall back to router-managed port `53`, whereas Android "Private DNS" explicit-hostname strict mode and iOS encrypted DoT configuration profiles refuse fallback by design and fail closed (no DNS resolution). To restore connectivity on such devices, either set Android Private DNS to Automatic/Off (or remove the iOS DoT profile), or add your own trusted DoT server IPv4 address to the persistent router whitelist over SSH:

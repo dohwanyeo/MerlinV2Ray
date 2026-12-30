@@ -144,12 +144,12 @@ function testPanel(win, ui, assert, report) {
   post();
   first.success({result:[{...form,mr_node_list_ver:other}]});
   ready('older full GET ignored');
-  ui('mr_sub_url').value = 'manual edit';
+  ui('mr_sources').value = 'manual edit';
   ui('mr_enable').checked = false;
   win.mr_enable_dirty = true;
   win.refresh_status(false);
   post();
-  assert(ui('mr_sub_url').value === 'manual edit' && !ui('mr_enable').checked, 'dirty fields');
+  assert(ui('mr_sources').value === 'manual edit' && !ui('mr_enable').checked, 'dirty fields');
   report('dirty switch and edited URL preserved');
   win.mr_enable_dirty = false;
   win.refresh_status(false);
@@ -193,6 +193,84 @@ function testPanel(win, ui, assert, report) {
   assert(!hidden(ui('mr_empty_guide')), 'first use still shows setup');
   report('first use still shows setup');
   assert(!sent.length, 'unexpected queued requests');
+
+  // B4 Scenario 1: Subscription URLs (multiple http/https lines) classification & sync_subscription sends mr_sources
+  ui('mr_sources').value = 'https://sub1.example.test/a\nhttp://sub2.example.test/b';
+  let cls = win.classify_sources_preview();
+  assert(cls.items.length === 2 && cls.items[0].kind === 'sub' && cls.items[1].kind === 'sub' &&
+    cls.unknownLines.length === 0 && hidden(ui('mr_sources_warn')) &&
+    /订阅地址/.test(ui('mr_sources_preview').innerHTML), 'B4 multi subscription classification');
+  win.sync_subscription();
+  const syncReq = JSON.parse(queue('POST').data);
+  assert(syncReq.method === 'mr_sub.sh' && syncReq.params[0] === 'sync' &&
+    win.decode_sources_val(syncReq.fields.mr_sources) === 'https://sub1.example.test/a\nhttp://sub2.example.test/b' &&
+    !('mr_sub_url' in syncReq.fields) && !('mr_manual_uris' in syncReq.fields), 'B4 sync sends mr_sources');
+  report('B4 subscription URL classification and mr_sources sync payload');
+
+  // B4 Scenario 2: Node links (vless / vmess / ss) classification
+  ui('mr_sources').value = 'vless://u@h:443?security=reality#N1\nvmess://eyJ2IjoiMiJ9\nss://YWVzLTI1Ni1nY206cA==@1.2.3.4:8388#S1';
+  cls = win.classify_sources_preview();
+  assert(cls.items.length === 3 && cls.items.every(x => x.kind === 'uri') &&
+    cls.unknownLines.length === 0 && hidden(ui('mr_sources_warn')) &&
+    /VLESS/.test(ui('mr_sources_preview').innerHTML) && /VMESS/.test(ui('mr_sources_preview').innerHTML) &&
+    /SS/.test(ui('mr_sources_preview').innerHTML), 'B4 node link classification');
+  report('B4 vless/vmess/ss node link classification');
+
+  // B4 Scenario 3: JSON outbound (both single outbound object and {"outbounds":[...]} multi-line block)
+  const jsonInput = [
+    '{"protocol":"trojan","tag":"HK-Trojan","settings":{"address":"t.example.test","port":443,"password":"p"}}',
+    '{',
+    '  "outbounds": [',
+    '    {"protocol": "vless", "tag": "JP-VLESS", "settings": {"address": "jp.example.test", "port": 443, "id": "u", "encryption": "none"}}',
+    '  ]',
+    '}'
+  ].join('\n');
+  ui('mr_sources').value = jsonInput;
+  cls = win.classify_sources_preview();
+  assert(cls.items.length === 2 && cls.items[0].kind === 'json' && cls.items[1].kind === 'json' &&
+    cls.unknownLines.length === 0 && hidden(ui('mr_sources_warn')) &&
+    /JSON 单个出站 \(trojan\)/.test(ui('mr_sources_preview').innerHTML) &&
+    /outbounds 数组/.test(ui('mr_sources_preview').innerHTML), 'B4 single and outbounds-array JSON classification');
+  report('B4 single and outbounds-array JSON classification');
+
+  // B4 Scenario 4: Mixed paste (subscription URL + node URI + multi-line JSON) & save_and_apply sends mr_sources
+  const mixedInput = [
+    'https://jms.example.test/sub',
+    'ss://YWVzLTI1Ni1nY206cA==@1.2.3.4:8388#SS-Node',
+    '{',
+    '  "protocol": "vmess",',
+    '  "tag": "Mixed-VMess",',
+    '  "settings": {"address": "vm.example.test", "port": 443, "id": "u", "security": "auto"}',
+    '}'
+  ].join('\n');
+  ui('mr_sources').value = mixedInput;
+  cls = win.classify_sources_preview();
+  assert(cls.items.length === 3 && cls.items[0].kind === 'sub' && cls.items[1].kind === 'uri' &&
+    cls.items[2].kind === 'json' && cls.unknownLines.length === 0 && hidden(ui('mr_sources_warn')), 'B4 mixed paste classification');
+  win.save_and_apply();
+  const applyReq = JSON.parse(queue('POST').data);
+  assert(applyReq.method === 'mr_config.sh' && applyReq.params[0] === 'apply' &&
+    win.decode_sources_val(applyReq.fields.mr_sources) === mixedInput &&
+    !('mr_sub_url' in applyReq.fields) && !('mr_manual_uris' in applyReq.fields), 'B4 apply sends mr_sources');
+  report('B4 mixed paste classification and mr_sources apply payload');
+
+  // B4 Scenario 5: Unrecognized line explicit prompt (never silently dropped)
+  ui('mr_sources').value = 'https://ok.example.test/sub\nsocks5://unsupported.example.test:1080\nrandom_garbage_line';
+  cls = win.classify_sources_preview();
+  assert(cls.items.length === 3 && cls.unknownLines.join(',') === '2,3' &&
+    !hidden(ui('mr_sources_warn')) && /第 2、3 行/.test(ui('mr_sources_warn').innerHTML) &&
+    /无法识别/.test(ui('mr_sources_preview').innerHTML), 'B4 unrecognized lines warning');
+  report('B4 unrecognized line explicit warning without silent drop');
+
+  // B4 Scenario 6: Legacy DBus keys (mr_sub_url + mr_manual_uris) lossless migration when mr_sources is empty
+  const legUri = 'vless://11111111-1111-1111-1111-111111111111@198.51.100.9:443?security=reality#LegacyNode';
+  win.load_dbus();
+  get({mr_sources: '', mr_sub_url: 'https://legacy.example.test/sub', mr_manual_uris: win.b64enc(legUri)});
+  post();
+  assert(ui('mr_sources').value === 'https://legacy.example.test/sub\n' + legUri &&
+    hidden(ui('mr_sources_warn')), 'B4 legacy keys auto-migrated into mr_sources box');
+  report('B4 legacy mr_sub_url + mr_manual_uris lossless migration');
+  assert(!sent.length, 'unexpected queued requests after B4 tests');
 }
 
 if (require.main === module) {

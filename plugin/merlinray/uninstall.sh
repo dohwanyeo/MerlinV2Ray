@@ -21,7 +21,7 @@ rm -f /var/run/merlinray_xray.live /tmp/merlinray_xray.live \
       /tmp/merlinray_front_wd_tries /tmp/merlinray_front_wd_ts \
       /tmp/merlinray_reload_backoff /tmp/merlinray_active_gen.hw \
       /tmp/merlinray_runtime_status.json \
-      /tmp/merlinray_tx.flock /tmp/.merlinray_table_ver /var/lock/merlinray.lock
+      /tmp/merlinray_tx.flock /tmp/.merlinray_table_ver /tmp/.merlinray_leg_src_mig /tmp/.merlinray_xray_caps /var/lock/merlinray.lock
 rm -f /koolshare/scripts/mr_base.sh \
       /koolshare/scripts/mr_sub.sh \
       /koolshare/scripts/mr_config.sh \

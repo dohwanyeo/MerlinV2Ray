@@ -107,7 +107,7 @@ current_ua_version() {
 		uav=$(sed -n '1p' /koolshare/merlinray/version 2>/dev/null | tr -d '\r\n ')
 	fi
 	[ -n "$uav" ] || uav=$(dbus get mr_version 2>/dev/null | tr -d '\r\n ' || true)
-	[ -n "$uav" ] || uav="1.0.14"
+	[ -n "$uav" ] || uav="1.0.15"
 	printf '%s\n' "$uav"
 }
 
@@ -1667,6 +1667,15 @@ if [ -n "$NODE_URI" ]; then
 fi
 
 if [ -n "$SUB_URL" ] || [ -n "$NODE_URI" ]; then
+	COMBINED_SRC=""
+	if [ -n "$SUB_URL" ] && [ -n "$NODE_URI" ]; then
+		COMBINED_SRC=$(printf '%s\n%s' "$SUB_URL" "$NODE_URI")
+	elif [ -n "$SUB_URL" ]; then
+		COMBINED_SRC="$SUB_URL"
+	else
+		COMBINED_SRC="$NODE_URI"
+	fi
+	dbus set mr_sources="b64:$(printf '%s' "$COMBINED_SRC" | base64 | tr -d '\r\n ')"
 	log "正在导入节点并启动透明代理..."
 	/bin/sh /koolshare/scripts/mr_sub.sh sync
 	/bin/sh /koolshare/scripts/mr_config.sh start

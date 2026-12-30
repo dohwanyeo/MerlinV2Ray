@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gate 4: Strict BusyBox ash syntax + isolated tmpfs-chroot (zero host-root touch, P2-5)
-# + zero-Python router PATH parity (S6) + real v1.0.0/v1.0.1 migration + 32 fault-injection regressions.
+# + zero-Python router PATH parity (S6) + real v1.0.0/v1.0.1/v1.0.13 migration + 33 fault-injection regressions.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,9 +19,49 @@ if [ -f "${ROOT_DIR}/tests/state_matrix.sh" ]; then
 	bash -n "${ROOT_DIR}/tests/state_matrix.sh"
 fi
 
-echo ">>> [Gate 4.2] Running real historical release migration + 32 fault-injection regressions inside isolated tmpfs chroot..."
-SANDBOX="$(mktemp -d)"
-trap 'sudo rm -rf "${SANDBOX}"' EXIT
+echo ">>> [Gate 4.2] Running real historical release migration + 33 fault-injection regressions inside isolated tmpfs chroot..."
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+
+run_root() {
+	if [ "$(id -u)" = "0" ]; then
+		"$@"
+	else
+		sudo -E "$@"
+	fi
+}
+
+mr_root_safe_rm_rf() {
+	if [ "$(id -u)" = "0" ]; then
+		mr_safe_rm_rf "$@"
+	else
+		sudo MERLIN_ENFORCE_LAB_PREFIX="${MERLIN_ENFORCE_LAB_PREFIX:-0}" bash -c "$(declare -f mr_safe_rm_rf); mr_safe_rm_rf "\$@"" _ "$@"
+	fi
+}
+mkdir -p "${TMPDIR:-/tmp}"
+SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/mr-e2e.XXXXXX")"
+trap 'mr_root_safe_rm_rf "${SANDBOX}"' EXIT
 
 # Record host root state before test to verify P2-5 zero host-root mutation
 HOST_HAD_KOOLSHARE=0
@@ -33,10 +73,15 @@ HOST_HAD_SKIPD=0
 HOST_USRBIN_MTIME="$(stat -c '%Y' /usr/bin)"
 
 # Fetch real published v1.0.0 and v1.0.1 release archives (SHA-256 verified) outside mount namespace
-mkdir -p "${SANDBOX}/work/releases/v1.0.0" "${SANDBOX}/work/releases/v1.0.1"
-for rel in v1.0.0 v1.0.1; do
-	curl -4fsSL --retry 3 "https://github.com/dohwanyeo/MerlinV2Ray/releases/download/${rel}/sha256sum.txt" -o "${SANDBOX}/work/releases/${rel}/sha256sum.txt"
-	curl -4fsSL --retry 3 "https://github.com/dohwanyeo/MerlinV2Ray/releases/download/${rel}/merlinray_hnd_v8.tar.gz" -o "${SANDBOX}/work/releases/${rel}/merlinray_hnd_v8.tar.gz"
+mkdir -p "${SANDBOX}/work/releases/v1.0.0" "${SANDBOX}/work/releases/v1.0.1" "${SANDBOX}/work/releases/v1.0.13"
+for rel in v1.0.0 v1.0.1 v1.0.13; do
+	if [ "${rel}" = "v1.0.13" ] && [ -n "${V1013_CACHE_DIR:-}" ] && [ -s "${V1013_CACHE_DIR}/merlinray_hnd_v8.tar.gz" ] && [ -s "${V1013_CACHE_DIR}/sha256sum.txt" ]; then
+		cp -f "${V1013_CACHE_DIR}/sha256sum.txt" "${SANDBOX}/work/releases/${rel}/sha256sum.txt"
+		cp -f "${V1013_CACHE_DIR}/merlinray_hnd_v8.tar.gz" "${SANDBOX}/work/releases/${rel}/merlinray_hnd_v8.tar.gz"
+	else
+		curl -4fsSL --retry 3 "https://github.com/dohwanyeo/MerlinV2Ray/releases/download/${rel}/sha256sum.txt" -o "${SANDBOX}/work/releases/${rel}/sha256sum.txt"
+		curl -4fsSL --retry 3 "https://github.com/dohwanyeo/MerlinV2Ray/releases/download/${rel}/merlinray_hnd_v8.tar.gz" -o "${SANDBOX}/work/releases/${rel}/merlinray_hnd_v8.tar.gz"
+	fi
 	exp_sha="$(awk '$2 == "merlinray_hnd_v8.tar.gz" || $2 == "*merlinray_hnd_v8.tar.gz" {print $1; exit}' "${SANDBOX}/work/releases/${rel}/sha256sum.txt")"
 	act_sha="$(sha256sum "${SANDBOX}/work/releases/${rel}/merlinray_hnd_v8.tar.gz" | awk '{print $1}')"
 	if [ -z "${exp_sha}" ] || [ "${exp_sha}" != "${act_sha}" ]; then
@@ -44,9 +89,9 @@ for rel in v1.0.0 v1.0.1; do
 		exit 1
 	fi
 done
-echo "  -> [PASS] Verified real published v1.0.0 & v1.0.1 merlinray_hnd_v8.tar.gz archives against release sha256sum.txt."
+echo "  -> [PASS] Verified real published v1.0.0, v1.0.1 & v1.0.13 merlinray_hnd_v8.tar.gz archives against release sha256sum.txt."
 
-sudo unshare --mount --propagation private bash -s -- "${ROOT_DIR}" "${SANDBOX}" <<'OUTER_EOS'
+run_root unshare --mount --propagation private bash -s -- "${ROOT_DIR}" "${SANDBOX}" <<'OUTER_EOS'
 set -euo pipefail
 ROOT_DIR="$1"
 SANDBOX="$2"
@@ -64,31 +109,65 @@ mkdir -p \
 	"${ROOTFS}/jffs/scripts" "${ROOTFS}/jffs/configs"
 chmod 1777 "${ROOTFS}/tmp"
 
-mount --bind /proc "${ROOTFS}/proc"
-mount --bind /sys "${ROOTFS}/sys"
-mount --rbind /dev "${ROOTFS}/dev"
-mount --bind /etc "${ROOTFS}/etc"
-mount --bind /usr/lib "${ROOTFS}/usr/lib"
-mount --bind /usr/sbin "${ROOTFS}/usr/sbin"
-mount --bind /usr/share "${ROOTFS}/usr/share"
-mount --bind /usr/bin "${ROOTFS}/host_usr_bin"
-if [ -d /usr/libexec ]; then
-	mkdir -p "${ROOTFS}/usr/libexec"
-	mount --bind /usr/libexec "${ROOTFS}/usr/libexec"
-fi
+bind_ro() {
+	mount --bind "$1" "$2"
+	mount -o remount,ro,bind "$2"
+}
 
-for topd in lib lib64 sbin; do
+setup_ro_dev() {
+	local droot="$1"
+	mount -t tmpfs -o size=1M,mode=0755 tmpfs "${droot}"
+	for _dn in null zero full random urandom; do
+		[ -e "/dev/${_dn}" ] || continue
+		: > "${droot}/${_dn}"
+		mount --bind "/dev/${_dn}" "${droot}/${_dn}"
+	done
+	ln -s /proc/self/fd "${droot}/fd"
+	ln -s /proc/self/fd/0 "${droot}/stdin"
+	ln -s /proc/self/fd/1 "${droot}/stdout"
+	ln -s /proc/self/fd/2 "${droot}/stderr"
+	mount -o remount,ro "${droot}"
+}
+
+assert_ro_mounts() {
+	local rfs="$1"
+	for _mp in "${rfs}/dev" "${rfs}/etc" "${rfs}/usr/lib" "${rfs}/host_usr_bin" "${rfs}/repo"; do
+		if ! awk -v m="${_mp}" '$5 == m && ($6 ~ /(^|,)ro(,|$)/ || $NF ~ /(^|,)ro(,|$)/) {ok=1} END {exit !ok}' /proc/self/mountinfo; then
+			echo "[FAIL] Sandbox mount ${_mp} is NOT read-only in /proc/self/mountinfo!" >&2
+			exit 1
+		fi
+	done
+}
+
+mount --bind /proc "${ROOTFS}/proc"
+bind_ro /sys "${ROOTFS}/sys"
+setup_ro_dev "${ROOTFS}/dev"
+bind_ro /etc "${ROOTFS}/etc"
+bind_ro /usr/lib "${ROOTFS}/usr/lib"
+bind_ro /usr/sbin "${ROOTFS}/usr/sbin"
+bind_ro /usr/share "${ROOTFS}/usr/share"
+bind_ro /usr/bin "${ROOTFS}/host_usr_bin"
+for ulib in lib32 lib64 libx32 libexec; do
+	if [ -L "/usr/${ulib}" ]; then
+		ln -s "$(readlink "/usr/${ulib}")" "${ROOTFS}/usr/${ulib}"
+	elif [ -d "/usr/${ulib}" ]; then
+		mkdir -p "${ROOTFS}/usr/${ulib}"
+		bind_ro "/usr/${ulib}" "${ROOTFS}/usr/${ulib}"
+	fi
+done
+
+for topd in lib lib32 lib64 libx32 sbin; do
 	if [ -L "/${topd}" ]; then
 		ln -s "$(readlink "/${topd}")" "${ROOTFS}/${topd}"
 	elif [ -d "/${topd}" ]; then
 		mkdir -p "${ROOTFS}/${topd}"
-		mount --bind "/${topd}" "${ROOTFS}/${topd}"
+		bind_ro "/${topd}" "${ROOTFS}/${topd}"
 	fi
 done
 
 if [ ! -L /bin ] && [ -d /bin ]; then
 	mkdir -p "${ROOTFS}/host_bin"
-	mount --bind /bin "${ROOTFS}/host_bin"
+	bind_ro /bin "${ROOTFS}/host_bin"
 	for b in /bin/*; do
 		[ -e "$b" ] || continue
 		bn="$(basename "$b")"
@@ -106,8 +185,9 @@ for b in /usr/bin/*; do
 done
 ln -sfn usr/bin "${ROOTFS}/bin"
 
-mount --bind "${ROOT_DIR}" "${ROOTFS}/repo"
+bind_ro "${ROOT_DIR}" "${ROOTFS}/repo"
 mount --bind "${SANDBOX}/work" "${ROOTFS}/sandbox"
+assert_ro_mounts "${ROOTFS}"
 
 cat > "${ROOTFS}/tmp/gate4_inner.sh" <<'EOS'
 set -euo pipefail
@@ -461,6 +541,7 @@ EOF
 }
 
 prepare_v102_pkg() {
+	echo "[chroot rm -rf] /tmp/merlinray"
 	rm -rf /tmp/merlinray
 	tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C /tmp
 	inject_sandbox_shims "/tmp/merlinray/bin" "1"
@@ -468,6 +549,7 @@ prepare_v102_pkg() {
 
 prepare_historical_pkg() {
 	rel="$1"
+	echo "[chroot rm -rf] /tmp/merlinray"
 	rm -rf /tmp/merlinray
 	tar -xzf "${SANDBOX}/releases/${rel}/merlinray_hnd_v8.tar.gz" -C /tmp
 	if [ -d /tmp/merlinray/bin ]; then
@@ -576,10 +658,10 @@ rm -f "${SANDBOX}/state/fail_backup_cp"
 kill -0 "$FOREIGN_PID"
 echo "  -> [PASS] Fault Injection G (P0-2): Backup failure aborted cleanly with zero data loss."
 
-# 5) Live upgrade REAL v1.0.0 -> v1.0.14!
+# 5) Live upgrade REAL v1.0.0 -> v1.0.15!
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.14" ]
+[ "$(dbus get mr_version)" = "1.0.15" ]
 [ "$(dbus get mr_enable)" = "1" ]
 [ -n "$(dbus get mr_active_state)" ]
 kill -0 "$FOREIGN_PID"
@@ -591,7 +673,7 @@ DOC_V102="$(/bin/sh "${ROOT_DIR}/sh/install.sh" --doctor)"
 grep -q "DISK_CFG_HAS_7914=1" <<<"$DOC_V102"
 grep -q "LOADED_CFG_MATCH=1" <<<"$DOC_V102"
 grep -q "HEALTHY=1" <<<"$DOC_V102"
-echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.14 migrated xray.json to 7914 + mr_active_state, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
+echo "  -> [PASS] Live upgrade v1.0.0 -> v1.0.15 migrated xray.json to 7914 + mr_active_state, preserved foreign PID ${FOREIGN_PID}, and passed --doctor."
 
 # 6) Regression P0-1b + S1/I1 Process Conservation:
 # (a) DBus mr_loaded_cfg_hash drift MUST fail --doctor, and identical-sub sync MUST heal DBus cache from .live WITHOUT killing Xray PID (I1)!
@@ -703,7 +785,7 @@ rm -f "${SANDBOX}/state/foreign_ss_chain"
 [ ! -f "${SANDBOX}/state/ssconfig_was_called" ]
 echo "  -> [PASS] Fault Injection J & K (P1-3b / P1-4b): iptables failure rolled back & conflicting proxy refused without calling ssconfig.sh."
 
-# 11) Real v1.0.1 -> broken v1.0.14 rollback + node switch in v1.0.1 + clean v1.0.1 -> v1.0.14 upgrade
+# 11) Real v1.0.1 -> broken v1.0.15 rollback + node switch in v1.0.1 + clean v1.0.1 -> v1.0.15 upgrade
 prepare_historical_pkg "v1.0.1"
 /bin/sh /tmp/merlinray/install.sh >/dev/null
 /bin/sh /koolshare/scripts/mr_config.sh start >/dev/null
@@ -714,7 +796,7 @@ prepare_v102_pkg
 printf '#!/bin/sh\nexit 1\n' > /tmp/merlinray/bin/chinadns-ng
 chmod 0755 /tmp/merlinray/bin/chinadns-ng
 if /bin/sh /tmp/merlinray/install.sh >/dev/null 2>&1; then
-	echo "[FAIL] Broken v1.0.14 upgrade unexpectedly returned 0!" >&2
+	echo "[FAIL] Broken v1.0.15 upgrade unexpectedly returned 0!" >&2
 	exit 1
 fi
 [ "$(dbus get mr_version)" = "1.0.1" ]
@@ -723,11 +805,11 @@ kill -0 "$FOREIGN_PID"
 
 prepare_v102_pkg
 /bin/sh /tmp/merlinray/install.sh >/dev/null
-[ "$(dbus get mr_version)" = "1.0.14" ]
+[ "$(dbus get mr_version)" = "1.0.15" ]
 [ -z "$(dbus get mr_rollback_reason)" ]
 kill -0 "$FOREIGN_PID"
 /bin/sh "${ROOT_DIR}/sh/install.sh" --doctor >/dev/null
-echo "  -> [PASS] Real v1.0.1 -> broken v1.0.14 staged rollback & clean v1.0.14 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
+echo "  -> [PASS] Real v1.0.1 -> broken v1.0.15 staged rollback & clean v1.0.15 upgrade passed while preserving foreign PID ${FOREIGN_PID}."
 
 # 11b) Zero-Python --doctor 4-layer split telemetry! (Mock servers run via explicit /host_usr_bin/python3 outside router PATH)
 ln -sfn "$HOST_PY3" "${SANDBOX}/state/dnsmasq"
@@ -1064,7 +1146,7 @@ grep -qx "HEALTH_STATE=legacy_disabled_dns_ok" <<<"$DOC_LEG"
 [ "$(dbus get mr_rollback_reason)" = "legacy_dns_unhealthy:1.0.0" ]
 mv /koolshare/merlinray/bin/xray.bak /koolshare/merlinray/bin/xray
 mv /koolshare/merlinray/bin/chinadns-ng.bak /koolshare/merlinray/bin/chinadns-ng
-dbus set mr_version="1.0.14"
+dbus set mr_version="1.0.15"
 dbus remove mr_rollback_reason
 
 PREV_XRAY_SHA_TLS="$(sha256sum /koolshare/merlinray/xray.json | awk '{print $1}')"
@@ -1398,12 +1480,12 @@ hash -r
 # (29) P2-6 RSA-2048 OpenSSL update signature verification & tamper rejection on mr_update.sh and sh/install.sh!
 if [ -s "${ROOT_DIR}/dist/version.json.sig" ] && [ -s "${ROOT_DIR}/dist/sha256sum.txt.sig" ]; then
 	DL_MIRROR="${SANDBOX}/state/dl_mirror"
-	mkdir -p "${DL_MIRROR}/v1.0.14" "${DL_MIRROR}/latest" "${DL_MIRROR}/v1.0.1"
+	mkdir -p "${DL_MIRROR}/v1.0.15" "${DL_MIRROR}/latest" "${DL_MIRROR}/v1.0.1"
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/version.json" "${DL_MIRROR}/version.json"
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/version.json.sig" "${DL_MIRROR}/version.json.sig"
-	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt" "${DL_MIRROR}/v1.0.14/sha256sum.txt"
-	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt.sig" "${DL_MIRROR}/v1.0.14/sha256sum.txt.sig"
-	"${REAL_CP}" -f "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" "${DL_MIRROR}/v1.0.14/merlinray_hnd_v8.tar.gz"
+	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt" "${DL_MIRROR}/v1.0.15/sha256sum.txt"
+	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt.sig" "${DL_MIRROR}/v1.0.15/sha256sum.txt.sig"
+	"${REAL_CP}" -f "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" "${DL_MIRROR}/v1.0.15/merlinray_hnd_v8.tar.gz"
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt" "${DL_MIRROR}/latest/sha256sum.txt"
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt.sig" "${DL_MIRROR}/latest/sha256sum.txt.sig"
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" "${DL_MIRROR}/latest/merlinray_hnd_v8.tar.gz"
@@ -1412,7 +1494,7 @@ if [ -s "${ROOT_DIR}/dist/version.json.sig" ] && [ -s "${ROOT_DIR}/dist/sha256su
 
 	# Tampered version.json MUST be rejected by mr_update.sh!
 	dbus set mr_version="1.0.13"
-	sed 's/"1.0.14"/"1.0.99"/' "${ROOT_DIR}/dist/version.json" > "${DL_MIRROR}/version.json"
+	sed 's/"1.0.15"/"1.0.99"/' "${ROOT_DIR}/dist/version.json" > "${DL_MIRROR}/version.json"
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >/dev/null 2>&1; then
 		echo "[FAIL] P2-6: mr_update.sh accepted tampered version.json!" >&2
 		exit 1
@@ -1420,44 +1502,44 @@ if [ -s "${ROOT_DIR}/dist/version.json.sig" ] && [ -s "${ROOT_DIR}/dist/sha256su
 	[ "$(dbus get mr_version)" = "1.0.13" ]
 	"${REAL_CP}" -f "${ROOT_DIR}/dist/version.json" "${DL_MIRROR}/version.json"
 
-	# Missing sha256sum.txt.sig on v1.0.14 MUST be rejected by both mr_update.sh and sh/install.sh!
-	mv "${DL_MIRROR}/v1.0.14/sha256sum.txt.sig" "${DL_MIRROR}/v1.0.14/sha256sum.txt.sig.bak"
+	# Missing sha256sum.txt.sig on v1.0.15 MUST be rejected by both mr_update.sh and sh/install.sh!
+	mv "${DL_MIRROR}/v1.0.15/sha256sum.txt.sig" "${DL_MIRROR}/v1.0.15/sha256sum.txt.sig.bak"
 	mv "${DL_MIRROR}/latest/sha256sum.txt.sig" "${DL_MIRROR}/latest/sha256sum.txt.sig.bak"
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >/dev/null 2>&1; then
-		echo "[FAIL] P2-6: mr_update.sh accepted unsigned v1.0.14 sha256sum.txt!" >&2
+		echo "[FAIL] P2-6: mr_update.sh accepted unsigned v1.0.15 sha256sum.txt!" >&2
 		exit 1
 	fi
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh "${ROOT_DIR}/sh/install.sh" >/dev/null 2>&1; then
 		echo "[FAIL] P2-6: sh/install.sh accepted unsigned latest sha256sum.txt!" >&2
 		exit 1
 	fi
-	mv "${DL_MIRROR}/v1.0.14/sha256sum.txt.sig.bak" "${DL_MIRROR}/v1.0.14/sha256sum.txt.sig"
+	mv "${DL_MIRROR}/v1.0.15/sha256sum.txt.sig.bak" "${DL_MIRROR}/v1.0.15/sha256sum.txt.sig"
 	mv "${DL_MIRROR}/latest/sha256sum.txt.sig.bak" "${DL_MIRROR}/latest/sha256sum.txt.sig"
 
 	# Valid RSA-2048 signed upgrade succeeds cleanly!
 	MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >/dev/null
-	[ "$(dbus get mr_version)" = "1.0.14" ]
+	[ "$(dbus get mr_version)" = "1.0.15" ]
 	inject_sandbox_shims "/koolshare/merlinray/bin" "1"
-	echo "  -> [PASS] P2-6 RSA-2048 Release Signing: Tampered & unsigned manifests rejected; signed v1.0.14 upgrade verified."
+	echo "  -> [PASS] P2-6 RSA-2048 Release Signing: Tampered & unsigned manifests rejected; signed v1.0.15 upgrade verified."
 
-	# (30) A1 Anti-Rollback: Feeding validly signed v1.0.14 manifest when mr_version=1.0.15 MUST be rejected non-zero and preserve mr_version=1.0.15!
-	dbus set mr_version="1.0.15"
+	# (30) A1 Anti-Rollback: Feeding validly signed v1.0.15 manifest when mr_version=1.0.16 MUST be rejected non-zero and preserve mr_version=1.0.16!
+	dbus set mr_version="1.0.16"
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >/dev/null 2>&1; then
-		echo "[FAIL] A1: mr_update.sh allowed downgrade from 1.0.15 to signed 1.0.14!" >&2
+		echo "[FAIL] A1: mr_update.sh allowed downgrade from 1.0.16 to signed 1.0.15!" >&2
 		exit 1
 	fi
-	[ "$(dbus get mr_version)" = "1.0.15" ]
+	[ "$(dbus get mr_version)" = "1.0.16" ]
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh "${ROOT_DIR}/sh/install.sh" >/dev/null 2>&1; then
-		echo "[FAIL] A1: sh/install.sh allowed downgrade from 1.0.15 to signed 1.0.14!" >&2
+		echo "[FAIL] A1: sh/install.sh allowed downgrade from 1.0.16 to signed 1.0.15!" >&2
 		exit 1
 	fi
-	[ "$(dbus get mr_version)" = "1.0.15" ]
+	[ "$(dbus get mr_version)" = "1.0.16" ]
 	# Same-version upgrade returns 0 without re-running installer
-	dbus set mr_version="1.0.14"
+	dbus set mr_version="1.0.15"
 	MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >/dev/null
 	MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh "${ROOT_DIR}/sh/install.sh" >/dev/null
-	[ "$(dbus get mr_version)" = "1.0.14" ]
-	echo "  -> [PASS] A1 Anti-Rollback: Signed 1.0.14 manifest rejected when mr_version=1.0.15 (mr_version preserved), and equal-version returned 0."
+	[ "$(dbus get mr_version)" = "1.0.15" ]
+	echo "  -> [PASS] A1 Anti-Rollback: Signed 1.0.15 manifest rejected when mr_version=1.0.16 (mr_version preserved), and equal-version returned 0."
 
 	# (31) A2 Legacy Pinned Manifest SHA-256: Altering 1 byte in v1.0.1 sha256sum.txt MUST reject rollback 1.0.1!
 	printf '\n' >> "${DL_MIRROR}/v1.0.1/sha256sum.txt"
@@ -1465,12 +1547,12 @@ if [ -s "${ROOT_DIR}/dist/version.json.sig" ] && [ -s "${ROOT_DIR}/dist/sha256su
 		echo "[FAIL] A2: mr_update.sh accepted 1-byte-modified v1.0.1 sha256sum.txt!" >&2
 		exit 1
 	fi
-	[ "$(dbus get mr_version)" = "1.0.14" ]
+	[ "$(dbus get mr_version)" = "1.0.15" ]
 	if MERLINV2RAY_DL_BASE="file://${DL_MIRROR}" /bin/sh "${ROOT_DIR}/sh/install.sh" --rollback 1.0.1 >/dev/null 2>&1; then
 		echo "[FAIL] A2: sh/install.sh accepted 1-byte-modified v1.0.1 sha256sum.txt!" >&2
 		exit 1
 	fi
-	[ "$(dbus get mr_version)" = "1.0.14" ]
+	[ "$(dbus get mr_version)" = "1.0.15" ]
 	"${REAL_CP}" -f "${SANDBOX}/releases/v1.0.1/sha256sum.txt" "${DL_MIRROR}/v1.0.1/sha256sum.txt"
 	echo "  -> [PASS] A2 Legacy Pinned Manifests: 1-byte-tampered v1.0.1 sha256sum.txt rejected by both mr_update.sh and sh/install.sh."
 
@@ -1510,9 +1592,152 @@ EOF_MWGET
 	fi
 	rm -f "${SANDBOX}/mocks/curl" "${SANDBOX}/mocks/wget"
 	hash -r
-	dbus set mr_version="1.0.14"
+	dbus set mr_version="1.0.15"
 	echo "  -> [PASS] A3 Curl-Only Manifest Transport: Failing curl aborted cleanly with 0 wget calls across all manifest & signature files."
 fi
+
+# B4 Backend E2E check: legacy mr_sub_url+mr_manual_uris migration into mr_sources, multi-URL fetch, JSON outbounds (scrub + real xray run -test), and per-line reasons!
+"${REAL_CP}" -f "${SANDBOX}/state/real_xray_arm64" /koolshare/merlinray/bin/xray
+chmod 0755 /koolshare/merlinray/bin/xray
+dbus set mr_enable="0"
+dbus remove mr_sources
+dbus remove mr_reselect_required
+for _ak in mr_active_state mr_active_node mr_active_fp mr_active_name mr_active_host mr_active_rot_fp mr_prior_other_fps; do
+	dbus remove "$_ak" 2>/dev/null || true
+done
+rm -f /koolshare/merlinray/nodes.tsv /koolshare/merlinray/xray.json /koolshare/merlinray/reselect_required /tmp/merlinray_active_gen.hw /tmp/.merlinray_leg_src_mig
+printf '%s\n' "$VLESS_URI" | base64 -w 0 > "${SANDBOX}/state/b4_sub1.b64"
+printf '%s\n' "$SS_URI" | base64 -w 0 > "${SANDBOX}/state/b4_sub2.b64"
+dbus set mr_sub_url="file://${SANDBOX}/state/b4_sub1.b64"
+dbus set mr_manual_uris="$(printf '%s' "$VMESS_URI" | base64 -w 0)"
+/bin/sh /koolshare/scripts/mr_sub.sh sync >/dev/null
+[ -n "$(dbus get mr_sources)" ]
+[ "$(dbus get mr_node_count)" = "2" ]
+
+cat > "${SANDBOX}/state/b4_mixed.txt" <<EOF_B4MIX
+file://${SANDBOX}/state/b4_sub1.b64
+file://${SANDBOX}/state/b4_sub2.b64
+{"tag":"B4-Trojan-Valid","protocol":"trojan","settings":{"servers":[{"address":"198.51.100.77","port":443,"password":"trojan_secret_pass"}]},"streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"t.example.com","fingerprint":"chrome"}}}
+{"outbounds":[{"tag":"B4-SS-Array","protocol":"shadowsocks","settings":{"servers":[{"address":"198.51.100.88","port":8388,"method":"aes-256-gcm","password":"ss_array_pass"}]}},{"tag":"direct","protocol":"freedom","settings":{}}]}
+{"tag":"B4-Insecure-JSON","protocol":"trojan","settings":{"servers":[{"address":"198.51.100.99","port":443,"password":"bad"}]},"streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"bad.example.com","allowInsecure":true}}}
+{"tag":"B4-NoProto","settings":{}}
+{"tag":"B4-BadXrayTest","protocol":"vless","settings":{"vnext":[{"address":"198.51.100.66","port":443,"users":[{"id":"not-a-valid-uuid","encryption":"invalid_enc_mode"}]}]}}
+{broken_json_line}
+unrecognized_garbage_line
+EOF_B4MIX
+dbus set mr_sources="b64:$(base64 -w 0 < "${SANDBOX}/state/b4_mixed.txt")"
+B4_LOG="$(/bin/sh /koolshare/scripts/mr_sub.sh sync 2>&1 || true)"
+[ "$(dbus get mr_node_count)" = "4" ]
+grep -q "B4-Trojan-Valid" /koolshare/merlinray/nodes.tsv
+grep -q "B4-SS-Array" /koolshare/merlinray/nodes.tsv
+! grep -q "B4-Insecure-JSON" /koolshare/merlinray/nodes.tsv
+! grep -q "B4-BadXrayTest" /koolshare/merlinray/nodes.tsv
+printf '%s\n' "$B4_LOG" | grep -q "缺少字符串类型的 protocol 字段"
+printf '%s\n' "$B4_LOG" | grep -q "run -test"
+printf '%s\n' "$B4_LOG" | grep -q "不是合法的 JSON"
+printf '%s\n' "$B4_LOG" | grep -q "内容无法识别"
+inject_sandbox_shims "/koolshare/merlinray/bin" "1"
+echo "  -> [PASS] B4 Unified mr_sources: Legacy migration, multi-URL sequential fetch, JSON single/array scrub + real Xray run -test gate, and per-line log reasons verified."
+
+# (33) B6 Real v1.0.13 self-upgrade via its own /koolshare/scripts/mr_update.sh (inode-safe positive test + e816ee7 in-place cp -f negative control)
+CAND_VER="$(tr -d '\r\n ' < "${ROOT_DIR}/plugin/merlinray/version")"
+B6_MIRROR="${SANDBOX}/state/b6_mirror"
+mkdir -p "${B6_MIRROR}/v${CAND_VER}" "${B6_MIRROR}/latest"
+"${REAL_CP}" -f "${ROOT_DIR}/dist/version.json" "${B6_MIRROR}/version.json"
+"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt" "${B6_MIRROR}/v${CAND_VER}/sha256sum.txt"
+"${REAL_CP}" -f "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" "${B6_MIRROR}/v${CAND_VER}/merlinray_hnd_v8.tar.gz"
+"${REAL_CP}" -f "${ROOT_DIR}/dist/sha256sum.txt" "${B6_MIRROR}/latest/sha256sum.txt"
+"${REAL_CP}" -f "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" "${B6_MIRROR}/latest/merlinray_hnd_v8.tar.gz"
+
+# 33a. Positive: install real published v1.0.13, run its own /koolshare/scripts/mr_update.sh upgrade & RPC upgrade -> rc=0, empty stderr, version==CAND_VER, XU6J03M6 in panel log
+dbus set mr_enable="0"
+prepare_historical_pkg "v1.0.13"
+/bin/sh /tmp/merlinray/install.sh >/dev/null
+[ "$(tr -d '\r\n ' < /koolshare/merlinray/version)" = "1.0.13" ]
+[ "$(wc -c < /koolshare/scripts/mr_update.sh | tr -d ' ')" = "3141" ]
+
+b6_cli_rc=0
+MERLINV2RAY_DL_BASE="file://${B6_MIRROR}" /bin/sh /koolshare/scripts/mr_update.sh upgrade >"${SANDBOX}/state/b6_pos_cli.out" 2>"${SANDBOX}/state/b6_pos_cli.err" || b6_cli_rc=$?
+if [ "$b6_cli_rc" -ne 0 ] || [ -s "${SANDBOX}/state/b6_pos_cli.err" ]; then
+	echo "[FAIL] B6 positive CLI upgrade failed: rc=${b6_cli_rc} stderr=$(cat "${SANDBOX}/state/b6_pos_cli.err")" >&2
+	exit 1
+fi
+[ "$(tr -d '\r\n ' < /koolshare/merlinray/version)" = "${CAND_VER}" ]
+grep -q "XU6J03M6" "${SANDBOX}/state/b6_pos_cli.out"
+
+prepare_historical_pkg "v1.0.13"
+/bin/sh /tmp/merlinray/install.sh >/dev/null
+[ "$(tr -d '\r\n ' < /koolshare/merlinray/version)" = "1.0.13" ]
+: > /tmp/upload/mr_log.txt
+b6_rpc_rc=0
+MERLINV2RAY_DL_BASE="file://${B6_MIRROR}" busybox ash /koolshare/scripts/mr_update.sh 33001 upgrade >"${SANDBOX}/state/b6_pos_rpc.out" 2>"${SANDBOX}/state/b6_pos_rpc.err" || b6_rpc_rc=$?
+if [ "$b6_rpc_rc" -ne 0 ] || [ -s "${SANDBOX}/state/b6_pos_rpc.err" ]; then
+	echo "[FAIL] B6 positive RPC upgrade failed: rc=${b6_rpc_rc} stderr=$(cat "${SANDBOX}/state/b6_pos_rpc.err")" >&2
+	exit 1
+fi
+[ "$(tr -d '\r\n ' < /koolshare/merlinray/version)" = "${CAND_VER}" ]
+grep -q "XU6J03M6" /tmp/upload/mr_log.txt
+
+# 33b. Negative Control: replace install_file in candidate tarball with e816ee7's in-place `cp -f "$src" "$dst"` and prove real v1.0.13 mr_update.sh fails with rc=2 & Unterminated!
+B6_CTRL_STAGE="${SANDBOX}/state/b6_ctrl_stage"
+B6_CTRL_MIRROR="${SANDBOX}/state/b6_ctrl_mirror"
+mkdir -p "${B6_CTRL_STAGE}" "${B6_CTRL_MIRROR}/v${CAND_VER}"
+tar -xzf "${ROOT_DIR}/dist/merlinray_hnd_v8.tar.gz" -C "${B6_CTRL_STAGE}"
+"$HOST_PY3" - "${B6_CTRL_STAGE}/merlinray/install.sh" <<'PY_B6_CTRL'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text("utf-8")
+start = txt.index("install_file() {")
+end = txt.index("\n}\n", start) + 3
+e816_install_file = '''install_file() {
+	src="$1"
+	dst="$2"
+	mode="$3"
+	[ -s "$src" ] || rollback_and_fail "安装包缺失文件 ${src}"
+	src_sha=$(calc_sha256_file "$src") || rollback_and_fail "读取源文件摘要失败 ${src}"
+	cp -f "$src" "$dst" || rollback_and_fail "复制文件失败 ${dst}"
+	chmod "$mode" "$dst" || rollback_and_fail "设置文件权限失败 ${dst}"
+	dst_sha=$(calc_sha256_file "$dst") || rollback_and_fail "读取目标文件摘要失败 ${dst}"
+	[ "$src_sha" = "$dst_sha" ] || rollback_and_fail "写入摘要校验不一致 ${dst}"
+	if [ "$mode" = "0755" ] && [ ! -x "$dst" ]; then
+		rollback_and_fail "可执行权限校验失败 ${dst}"
+	fi
+}
+'''
+p.write_text(txt[:start] + e816_install_file + txt[end:], encoding="utf-8")
+PY_B6_CTRL
+chmod 0755 "${B6_CTRL_STAGE}/merlinray/install.sh"
+tar -czf "${B6_CTRL_MIRROR}/v${CAND_VER}/merlinray_hnd_v8.tar.gz" -C "${B6_CTRL_STAGE}" merlinray
+( cd "${B6_CTRL_MIRROR}/v${CAND_VER}" && sha256sum merlinray_hnd_v8.tar.gz > sha256sum.txt )
+"${REAL_CP}" -f "${ROOT_DIR}/dist/version.json" "${B6_CTRL_MIRROR}/version.json"
+
+for b6_sh in "/bin/sh" "busybox ash"; do
+	prepare_historical_pkg "v1.0.13"
+	/bin/sh /tmp/merlinray/install.sh >/dev/null
+	b6_neg_rc=0
+	MERLINV2RAY_DL_BASE="file://${B6_CTRL_MIRROR}" ${b6_sh} /koolshare/scripts/mr_update.sh upgrade >"${SANDBOX}/state/b6_neg.out" 2>"${SANDBOX}/state/b6_neg.err" || b6_neg_rc=$?
+	if [ "${b6_sh}" = "/bin/sh" ]; then
+		if [ "$b6_neg_rc" -ne 2 ] || ! grep -q "Unterminated" "${SANDBOX}/state/b6_neg.err"; then
+			echo "[FAIL] B6 negative control (${b6_sh}) expected rc=2 + Unterminated, got rc=${b6_neg_rc} stderr=$(cat "${SANDBOX}/state/b6_neg.err")" >&2
+			exit 1
+		fi
+	else
+		if [ "$b6_neg_rc" -ne 2 ] || ! grep -qi "unterminated" "${SANDBOX}/state/b6_neg.err"; then
+			echo "[FAIL] B6 negative control (${b6_sh}) expected rc=2 + unterminated, got rc=${b6_neg_rc} stderr=$(cat "${SANDBOX}/state/b6_neg.err")" >&2
+			exit 1
+		fi
+	fi
+	{
+		echo "=== B6 Negative Control (${b6_sh} /koolshare/scripts/mr_update.sh upgrade with e816ee7 cp -f install_file) ==="
+		echo "exit_code=${b6_neg_rc}"
+		echo "stderr:"
+		cat "${SANDBOX}/state/b6_neg.err"
+	} >> "${SANDBOX}/state/b6_negative_control_report.txt"
+done
+
+prepare_v102_pkg
+/bin/sh /tmp/merlinray/install.sh >/dev/null
+echo "  -> [PASS] Regression #33 (B2/B6 Inode-Safe Upgrade): Real v1.0.13 self-upgrade returned rc=0 with empty stderr & XU6J03M6 sentinel; e816ee7 cp -f control reproduced rc=2 Unterminated quoted string on both dash and busybox ash."
 
 touch "${SANDBOX}/state/sim_probe_stop"
 wait "$SIM_PID" 2>/dev/null || true
@@ -1540,6 +1765,9 @@ echo "  -> [PASS] Clean Uninstall left zero residue while foreign PID ${FOREIGN_
 EOS
 chmod 0755 "${ROOTFS}/tmp/gate4_inner.sh"
 chroot "${ROOTFS}" /bin/bash /tmp/gate4_inner.sh </dev/null
+if [ -n "${B6_CONTROL_LOG_OUT:-}" ] && [ -s "${SANDBOX}/work/state/b6_negative_control_report.txt" ]; then
+	cp -f "${SANDBOX}/work/state/b6_negative_control_report.txt" "${B6_CONTROL_LOG_OUT}"
+fi
 rm -f "${ROOTFS}/tmp/gate4_inner.sh"
 OUTER_EOS
 
@@ -1563,4 +1791,4 @@ fi
 
 sh "${ROOT_DIR}/tests/control_state.sh" >/dev/null
 busybox ash "${ROOT_DIR}/tests/control_state.sh" >/dev/null
-echo "[PASS] Gate 4: BusyBox ash syntax + tmpfs-chroot isolation (P2-5) + zero-Python parity (S6) + all 32 regressions passed."
+echo "[PASS] Gate 4: BusyBox ash syntax + tmpfs-chroot isolation (P2-5) + zero-Python parity (S6) + all 33 regressions passed."

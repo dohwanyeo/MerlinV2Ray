@@ -1622,7 +1622,7 @@ mr_plugin_version() {
 		mpv_v=$(sed -n '1p' "$MR_DIR/version" 2>/dev/null | tr -d '\r\n ')
 	fi
 	[ -n "$mpv_v" ] || mpv_v=$(mr_get mr_version)
-	[ -n "$mpv_v" ] || mpv_v="1.0.14"
+	[ -n "$mpv_v" ] || mpv_v="1.0.15"
 	printf '%s\n' "$mpv_v"
 }
 

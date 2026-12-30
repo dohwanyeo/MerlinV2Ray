@@ -549,7 +549,17 @@ do_start() {
 # When mr_enable=1 and live Xray is already healthy on the confirmed node:
 # - If routing mode is unchanged, update hooks, ipset exemptions, and NAT rules WITHOUT restarting Xray, ChinaDNS-NG, or healthy dnsmasq.
 # - Even if routing mode changed (gfw <-> chn <-> global), keep live Xray PID & TCP connections intact while updating ChinaDNS-NG, dnsmasq, and iptables!
+do_apply_rpc() {
+	rm -f /tmp/.merlinray_leg_src_mig >/dev/null 2>&1 || true
+	[ -n "$(mr_get mr_sub_url)" ] && mr_del mr_sub_url
+	[ -n "$(mr_get mr_manual_uris)" ] && mr_del mr_manual_uris
+	do_apply
+}
+
 do_apply() {
+	if [ -z "$(mr_get mr_sources)" ] && { [ -n "$(mr_get mr_sub_url)" ] || [ -n "$(mr_get mr_manual_uris)" ]; }; then
+		/bin/sh /koolshare/scripts/mr_sub.sh migrate_sources >/dev/null 2>&1 || true
+	fi
 	if [ "$(mr_get mr_enable)" != "1" ]; then
 		do_stop
 		return $?
@@ -871,7 +881,7 @@ case "$1" in
 		;;
 	*)
 		case "$2" in
-			apply) mr_rpc_run "$1" mr_with_tx_lock do_apply ;;
+			apply) mr_rpc_run "$1" mr_with_tx_lock do_apply_rpc ;;
 			restart) mr_rpc_run "$1" mr_with_tx_lock do_reload ;;
 			stop) mr_rpc_run "$1" mr_with_tx_lock do_stop ;;
 		esac

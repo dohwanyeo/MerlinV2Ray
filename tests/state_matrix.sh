@@ -49,14 +49,54 @@ if [ ! -x "${XRAY_RAW}" ] || [ ! -x "${CDNS_RAW}" ]; then
 	exit 1
 fi
 
-WORK_BASE="$(mktemp -d /tmp/mr-state-matrix.XXXXXX)"
+mr_safe_rm_rf() {
+	for _rm_p in "$@"; do
+		if [ -z "${_rm_p}" ] || [ "${_rm_p}" = "/" ]; then
+			echo "[ABORT] Refusing invalid rm -rf target: ${_rm_p}" >&2
+			return 1
+		fi
+		if [ "${MERLIN_ENFORCE_LAB_PREFIX:-0}" = "1" ]; then
+			case "${_rm_p}" in
+				/root/merlin-1015*) ;;
+				*)
+					echo "[ABORT] Lab mount safety forbids rm -rf outside /root/merlin-1015*: ${_rm_p}" >&2
+					return 1
+					;;
+			esac
+		fi
+		if [ -r /proc/self/mountinfo ] && awk -v p="${_rm_p}" '$5 == p || index($5, p "/") == 1 {f=1} END {exit !f}' /proc/self/mountinfo; then
+			echo "[ABORT] Active mountpoint still attached under ${_rm_p}; refusing rm -rf!" >&2
+			return 1
+		fi
+		echo "[rm -rf] ${_rm_p}"
+		rm -rf -- "${_rm_p}"
+	done
+}
+
+run_root() {
+	if [ "$(id -u)" = "0" ]; then
+		"$@"
+	else
+		sudo -E "$@"
+	fi
+}
+
+mr_root_safe_rm_rf() {
+	if [ "$(id -u)" = "0" ]; then
+		mr_safe_rm_rf "$@"
+	else
+		sudo MERLIN_ENFORCE_LAB_PREFIX="${MERLIN_ENFORCE_LAB_PREFIX:-0}" bash -c "$(declare -f mr_safe_rm_rf); mr_safe_rm_rf "\$@"" _ "$@"
+	fi
+}
+mkdir -p "${TMPDIR:-/tmp}"
+WORK_BASE="$(mktemp -d "${TMPDIR:-/tmp}/mr-state-matrix.XXXXXX")"
 CLEAN_OUT=0
 if [ -z "${OUT_DIR}" ]; then
 	OUT_DIR="${WORK_BASE}/results"
 	CLEAN_OUT=1
 fi
 mkdir -p "${OUT_DIR}"
-trap 'sudo rm -rf "${WORK_BASE}"' EXIT
+trap 'mr_root_safe_rm_rf "${WORK_BASE}"' EXIT
 
 CASES_TSV="${WORK_BASE}/all_cases.tsv"
 python3 - "${MODE}" "${CASES_TSV}" <<'PYGEN'
@@ -451,7 +491,7 @@ def main():
         sub_ab_file.write_text(base64.b64encode(f"{uri_a}\n{uri_b}\n".encode("utf-8")).decode("ascii"), encoding="utf-8")
 
         dbus_write_all({
-            "mr_version": "1.0.14",
+            "mr_version": "1.0.15",
             "mr_arch": "hnd_v8",
             "mr_mode": "chn",
             "mr_auto_sync": "1",
@@ -512,7 +552,7 @@ def main():
             else:
                 (mr_dir / "nodes.tsv").unlink(missing_ok=True)
             pathlib.Path("/tmp/.merlinray_table_ver").unlink(missing_ok=True)
-            dbus_write_all({"mr_version": "1.0.14", "mr_mode": "chn", "mr_enable": "0"})
+            dbus_write_all({"mr_version": "1.0.15", "mr_mode": "chn", "mr_enable": "0"})
             run_router_cmd(["/bin/sh", "/koolshare/scripts/mr_sub.sh", "hydrate_meta"])
             d_now = dbus_read_all()
             rows_parsed = json.loads(d_now.get("mr_node_list", "[]") or "[]")
@@ -556,7 +596,7 @@ def main():
                 "row": 2,
             }, separators=(",", ":"))
             dbus_write_all({
-                "mr_version": "1.0.14",
+                "mr_version": "1.0.15",
                 "mr_arch": "hnd_v8",
                 "mr_mode": "chn",
                 "mr_auto_sync": "1",
@@ -630,7 +670,7 @@ def main():
         def build_dbus_seed(dbus_dim: str, lh_dim: str, tsv_dim: str) -> dict:
             tm = tbl_meta[tsv_dim]
             kv = {
-                "mr_version": "1.0.14",
+                "mr_version": "1.0.15",
                 "mr_arch": "hnd_v8",
                 "mr_mode": "chn",
                 "mr_auto_sync": "1",
@@ -1096,7 +1136,7 @@ run_one_worker() {
 	cp -f "${shard}" "${wdir}/work/shard.tsv"
 	cp -f "${WORK_BASE}/worker_driver.py" "${wdir}/work/worker_driver.py"
 
-	sudo unshare --mount --net --pid --fork --propagation private bash -s -- "${ROOT_DIR}" "${wdir}" "${wid}" <<'W_EOS'
+	run_root unshare --mount --net --pid --fork --propagation private bash -s -- "${ROOT_DIR}" "${wdir}" "${wid}" <<'W_EOS'
 set -euo pipefail
 ROOT_DIR="$1"
 WDIR="$2"
@@ -1121,27 +1161,72 @@ mkdir -p \
 	"${ROOTFS}/koolshare/scripts" "${ROOTFS}/jffs/scripts" "${ROOTFS}/jffs/configs"
 chmod 1777 "${ROOTFS}/tmp"
 
-mount -t proc proc "${ROOTFS}/proc"
-mount --bind /sys "${ROOTFS}/sys"
-mount --rbind /dev "${ROOTFS}/dev"
-mount --bind /etc "${ROOTFS}/etc"
-mount --bind /usr/lib "${ROOTFS}/usr/lib"
-mount --bind /usr/sbin "${ROOTFS}/usr/sbin"
-mount --bind /usr/share "${ROOTFS}/usr/share"
-mount --bind /usr/bin "${ROOTFS}/host_usr_bin"
-if [ -d /usr/libexec ]; then
-	mkdir -p "${ROOTFS}/usr/libexec"
-	mount --bind /usr/libexec "${ROOTFS}/usr/libexec"
-fi
+bind_ro() {
+	mount --bind "$1" "$2"
+	mount -o remount,ro,bind "$2"
+}
 
-for topd in lib lib64 sbin; do
+setup_ro_dev() {
+	local droot="$1"
+	mount -t tmpfs -o size=1M,mode=0755 tmpfs "${droot}"
+	for _dn in null zero full random urandom; do
+		[ -e "/dev/${_dn}" ] || continue
+		: > "${droot}/${_dn}"
+		mount --bind "/dev/${_dn}" "${droot}/${_dn}"
+	done
+	ln -s /proc/self/fd "${droot}/fd"
+	ln -s /proc/self/fd/0 "${droot}/stdin"
+	ln -s /proc/self/fd/1 "${droot}/stdout"
+	ln -s /proc/self/fd/2 "${droot}/stderr"
+	mount -o remount,ro "${droot}"
+}
+
+assert_ro_mounts() {
+	local rfs="$1"
+	for _mp in "${rfs}/dev" "${rfs}/etc" "${rfs}/usr/lib" "${rfs}/host_usr_bin" "${rfs}/repo"; do
+		if ! awk -v m="${_mp}" '$5 == m && ($6 ~ /(^|,)ro(,|$)/ || $NF ~ /(^|,)ro(,|$)/) {ok=1} END {exit !ok}' /proc/self/mountinfo; then
+			echo "[FAIL] Sandbox mount ${_mp} is NOT read-only in /proc/self/mountinfo!" >&2
+			exit 1
+		fi
+	done
+}
+
+mount -t proc proc "${ROOTFS}/proc"
+bind_ro /sys "${ROOTFS}/sys"
+setup_ro_dev "${ROOTFS}/dev"
+bind_ro /etc "${ROOTFS}/etc"
+bind_ro /usr/lib "${ROOTFS}/usr/lib"
+bind_ro /usr/sbin "${ROOTFS}/usr/sbin"
+bind_ro /usr/share "${ROOTFS}/usr/share"
+bind_ro /usr/bin "${ROOTFS}/host_usr_bin"
+for ulib in lib32 lib64 libx32 libexec; do
+	if [ -L "/usr/${ulib}" ]; then
+		ln -s "$(readlink "/usr/${ulib}")" "${ROOTFS}/usr/${ulib}"
+	elif [ -d "/usr/${ulib}" ]; then
+		mkdir -p "${ROOTFS}/usr/${ulib}"
+		bind_ro "/usr/${ulib}" "${ROOTFS}/usr/${ulib}"
+	fi
+done
+
+for topd in lib lib32 lib64 libx32 sbin; do
 	if [ -L "/${topd}" ]; then
 		ln -s "$(readlink "/${topd}")" "${ROOTFS}/${topd}"
 	elif [ -d "/${topd}" ]; then
 		mkdir -p "${ROOTFS}/${topd}"
-		mount --bind "/${topd}" "${ROOTFS}/${topd}"
+		bind_ro "/${topd}" "${ROOTFS}/${topd}"
 	fi
 done
+
+if [ ! -L /bin ] && [ -d /bin ]; then
+	mkdir -p "${ROOTFS}/host_bin"
+	bind_ro /bin "${ROOTFS}/host_bin"
+	for b in /bin/*; do
+		[ -e "$b" ] || continue
+		bn="$(basename "$b")"
+		case "$bn" in python|python2*|python3*|skipd) continue ;; esac
+		ln -sfn "/host_bin/${bn}" "${ROOTFS}/usr/bin/${bn}"
+	done
+fi
 
 for b in /usr/bin/*; do
 	[ -e "$b" ] || continue
@@ -1151,8 +1236,9 @@ for b in /usr/bin/*; do
 done
 ln -sfn usr/bin "${ROOTFS}/bin"
 
-mount --bind "${ROOT_DIR}" "${ROOTFS}/repo"
+bind_ro "${ROOT_DIR}" "${ROOTFS}/repo"
 mount --bind "${WDIR}/work" "${ROOTFS}/sandbox"
+assert_ro_mounts "${ROOTFS}"
 
 chroot "${ROOTFS}" /bin/bash -s -- "${WID}" <<'CH_EOS'
 set -euo pipefail

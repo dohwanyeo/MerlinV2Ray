@@ -127,7 +127,7 @@ function update_notice_banner(st) {
 		$("#mr_reselect_notice").hide().html("");
 	}
 
-	var hasSource = $.trim(db_mr["mr_sub_url"] || "") || $.trim(db_mr["mr_manual_uris"] || "");
+	var hasSource = !!$.trim(resolve_effective_sources(db_mr));
 	if (nodes.length || needReselect || hasSource || runtime_node_unconfirmed(refSt)) {
 		$("#mr_empty_guide").hide();
 	} else {
@@ -146,7 +146,8 @@ function esc(s) {
 
 function b64enc(str) {
 	try {
-		return window.btoa(unescape(encodeURIComponent(str)));
+		var fn = (typeof window !== "undefined" && window.btoa) ? window.btoa : btoa;
+		return fn(unescape(encodeURIComponent(str)));
 	} catch (e) {
 		return "";
 	}
@@ -154,7 +155,8 @@ function b64enc(str) {
 
 function b64dec(str) {
 	try {
-		return decodeURIComponent(escape(window.atob(str)));
+		var fn = (typeof window !== "undefined" && window.atob) ? window.atob : atob;
+		return decodeURIComponent(escape(fn(str)));
 	} catch (e) {
 		return str || "";
 	}
@@ -213,16 +215,170 @@ function load_dbus() {
 	});
 }
 
+function decode_sources_val(raw) {
+	var s = String(raw == null ? "" : raw).replace(/\r/g, "");
+	if (!s) return "";
+	if (s.indexOf("b64:") === 0) return b64dec(s.slice(4));
+	if (/^(?:http|https|file|vless|vmess|ss):\/\//i.test(s) || s.charAt(0) === "{" || /[\n\t :]/.test(s)) return s;
+	if (/^[A-Za-z0-9+/=]+$/.test(s) && s.length % 4 === 0) {
+		try {
+			var fnAtob = (typeof window !== "undefined" && window.atob) ? window.atob : atob;
+			var d = decodeURIComponent(escape(fnAtob(s)));
+			if (d) return d;
+		} catch (e) {}
+	}
+	return s;
+}
+
+function encode_sources_val(text) {
+	var clean = $.trim(String(text == null ? "" : text).replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
+	return clean ? ("b64:" + b64enc(clean)) : "";
+}
+
+function resolve_effective_sources(obj) {
+	var src = obj && typeof obj === "object" ? obj : {};
+	var primary = $.trim(decode_sources_val(src["mr_sources"] || ""));
+	if (primary) return primary;
+	var legSub = $.trim(String(src["mr_sub_url"] || ""));
+	var legMan = $.trim(src["mr_manual_uris"] ? decode_sources_val(src["mr_manual_uris"]) : "");
+	if (legSub && legMan) return legSub + "\n" + legMan;
+	return legSub || legMan || "";
+}
+
+function classify_sources_text(rawText) {
+	var text = String(rawText == null ? "" : rawText).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+	var lines = text.split("\n");
+	var items = [];
+	var unknownLines = [];
+	var inJson = false;
+	var jStart = 0;
+	var jDepth = 0;
+	var jStr = false;
+	var jEsc = false;
+	var jBuf = [];
+
+	for (var idx = 0; idx < lines.length; idx++) {
+		var ln = idx + 1;
+		var raw = lines[idx];
+		var scan = raw;
+		if (!inJson) {
+			var t = $.trim(raw);
+			if (!t) continue;
+			if (/^(?:http|https):\/\/\S+$/i.test(t)) {
+				items.push({ kind: "sub", lineLabel: "第 " + ln + " 行", badge: "订阅地址", cls: "mr-src-sub", summary: t });
+				continue;
+			}
+			var uriMatch = /^(vless|vmess|ss):\/\/\S+$/i.exec(t);
+			if (uriMatch) {
+				items.push({ kind: "uri", lineLabel: "第 " + ln + " 行", badge: "节点链接 (" + uriMatch[1].toUpperCase() + ")", cls: "mr-src-uri", summary: t.length > 68 ? (t.slice(0, 68) + "...") : t });
+				continue;
+			}
+			if (t.charAt(0) !== "{") {
+				unknownLines.push(ln);
+				items.push({ kind: "unknown", line: ln, lineLabel: "第 " + ln + " 行", badge: "无法识别", cls: "mr-src-bad", summary: t.length > 68 ? (t.slice(0, 68) + "...") : t });
+				continue;
+			}
+			inJson = true;
+			jStart = ln;
+			jDepth = 0;
+			jStr = false;
+			jEsc = false;
+			jBuf = [];
+			scan = t;
+		}
+		var closedAt = -1;
+		for (var ci = 0; ci < scan.length; ci++) {
+			var ch = scan.charAt(ci);
+			if (jStr) {
+				if (jEsc) jEsc = false;
+				else if (ch === "\\") jEsc = true;
+				else if (ch === '"') jStr = false;
+			} else {
+				if (ch === '"') jStr = true;
+				else if (ch === "{") jDepth++;
+				else if (ch === "}") {
+					jDepth--;
+					if (jDepth === 0) {
+						closedAt = ci;
+						break;
+					}
+				}
+			}
+		}
+		var rangeLabel = (ln === jStart) ? ("第 " + jStart + " 行") : ("第 " + jStart + "~" + ln + " 行");
+		if (closedAt >= 0) {
+			jBuf.push(scan.slice(0, closedAt + 1));
+			var trailing = $.trim(scan.slice(closedAt + 1));
+			var blockStr = jBuf.join("\n");
+			inJson = false;
+			var detail = "JSON 出站配置";
+			if (trailing) {
+				detail = "JSON（右花括号后有多余字符，同步时将报错跳过）";
+			} else {
+				try {
+					var parsedObj = JSON.parse(blockStr);
+					if (parsedObj && Array.isArray(parsedObj.outbounds)) {
+						detail = "JSON (outbounds 数组，共 " + parsedObj.outbounds.length + " 项)";
+					} else if (parsedObj && typeof parsedObj.protocol === "string") {
+						detail = "JSON 单个出站 (" + parsedObj.protocol + ")";
+					} else {
+						detail = "JSON（缺少 protocol 或 outbounds，同步时将在日志说明）";
+					}
+				} catch (e) {
+					detail = "JSON（语法待修正，同步时将在日志说明原因）";
+				}
+			}
+			var oneLine = blockStr.replace(/\s+/g, " ");
+			items.push({ kind: "json", lineLabel: rangeLabel, badge: detail, cls: "mr-src-json", summary: oneLine.length > 68 ? (oneLine.slice(0, 68) + "...") : oneLine });
+		} else {
+			jBuf.push(scan);
+		}
+	}
+	if (inJson) {
+		var openRange = (lines.length <= jStart) ? ("第 " + jStart + " 行") : ("第 " + jStart + "~" + lines.length + " 行");
+		var openPreview = jBuf.join(" ").replace(/\s+/g, " ");
+		items.push({ kind: "json", lineLabel: openRange, badge: "JSON（花括号未闭合，同步时将在日志说明原因）", cls: "mr-src-json", summary: openPreview.length > 68 ? (openPreview.slice(0, 68) + "...") : openPreview });
+	}
+	return { items: items, unknownLines: unknownLines };
+}
+
+function classify_sources_preview() {
+	var val = $("#mr_sources").val() || "";
+	var res = classify_sources_text(val);
+	if (!res.items.length) {
+		$("#mr_sources_preview").hide().html("");
+		$("#mr_sources_warn").hide().html("");
+		return res;
+	}
+	var html = "";
+	for (var i = 0; i < res.items.length; i++) {
+		var it = res.items[i];
+		html += '<div class="mr-src-item"><span class="mr-src-tag ' + it.cls + '">' + esc(it.lineLabel + " · " + it.badge) + '</span><span>' + esc(it.summary) + '</span></div>';
+	}
+	$("#mr_sources_preview").html(html).show();
+	if (res.unknownLines.length > 0) {
+		$("#mr_sources_warn").html(
+			"<strong>检测到不认识的输入行（第 " + esc(res.unknownLines.join("、")) + " 行）：</strong>该行前缀不在支持范围内，系统不会静默丢弃。请改成以下三种格式之一粘贴：" +
+			"① 以 <code>http</code> 或 <code>https</code> 开头的订阅地址（每行一条）；" +
+			"② 以 <code>vless</code>、<code>vmess</code> 或 <code>ss</code> 开头的节点链接（每行一条）；" +
+			"③ 以左花括号 <code>{</code> 开头的完整 Xray 出站 JSON（支持单个出站对象或 <code>{\"outbounds\":[...]}</code>，协议限 vmess / vless / shadowsocks / trojan）。"
+		).show();
+	} else {
+		$("#mr_sources_warn").hide().html("");
+	}
+	return res;
+}
+
 function render_form_inputs() {
 	$("#mr_enable").prop("checked", db_mr["mr_enable"] === "1");
 	$("#mr_mode").val(db_mr["mr_mode"] || "gfw");
 	$("#mr_auto_sync").prop("checked", db_mr["mr_auto_sync"] !== "0");
-	$("#mr_sub_url").val(db_mr["mr_sub_url"] || "");
-	$("#mr_manual_uris").val(db_mr["mr_manual_uris"] ? b64dec(db_mr["mr_manual_uris"]) : "");
+	$("#mr_sources").val(resolve_effective_sources(db_mr));
+	classify_sources_preview();
 }
 
 function render_node_section(st) {
-	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.14") + " (" + (db_mr["mr_arch"] || "router") + ")");
+	$("#mr_ver_badge").text("v" + (db_mr["mr_version"] || "1.0.15") + " (" + (db_mr["mr_arch"] || "router") + ")");
 	$("#mr_last_sync").text(db_mr["mr_last_sync"] || "尚未同步");
 
 	var parsed = parse_nodes_and_ver();
@@ -500,8 +656,7 @@ function save_and_apply() {
 		"mr_enable": $("#mr_enable").is(":checked") ? "1" : "0",
 		"mr_mode": $("#mr_mode").val(),
 		"mr_auto_sync": $("#mr_auto_sync").is(":checked") ? "1" : "0",
-		"mr_sub_url": $.trim($("#mr_sub_url").val()),
-		"mr_manual_uris": b64enc($.trim($("#mr_manual_uris").val()))
+		"mr_sources": encode_sources_val($("#mr_sources").val())
 	};
 	run_rpc("mr_config.sh", "apply", fields);
 }
@@ -509,8 +664,7 @@ function save_and_apply() {
 function sync_subscription() {
 	if (!mr_form_ready) return;
 	var fields = {
-		"mr_sub_url": $.trim($("#mr_sub_url").val()),
-		"mr_manual_uris": b64enc($.trim($("#mr_manual_uris").val())),
+		"mr_sources": encode_sources_val($("#mr_sources").val()),
 		"mr_auto_sync": $("#mr_auto_sync").is(":checked") ? "1" : "0"
 	};
 	run_rpc("mr_sub.sh", "sync", fields);
@@ -565,7 +719,7 @@ function rollback_ver() {
 		<div class="mr-wrap">
 			<div class="mr-header">
 				<div>
-					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.14</span></div>
+					<div class="mr-title">MerlinV2Ray <span id="mr_ver_badge" class="mr-badge">v1.0.15</span></div>
 					<div class="mr-sub">纯净零广告 V2Ray / Xray 路由器透明代理（原生支持 VLESS Reality、VMess、Shadowsocks）</div>
 				</div>
 				<button type="button" class="mr-btn-ghost" onclick="location.href='Main_Soft_center.asp'">返回软件中心</button>
@@ -607,16 +761,12 @@ function rollback_ver() {
 					<a href="https://justmysocks.store" target="_blank" rel="sponsored noopener noreferrer">Just My Socks (CN2 GIA / CMI 精品线)</a>，IP 被封免费自动更换，购买后复制后台订阅链接粘贴到下方即可一键导入全部 VLESS/Reality 节点；若有自有海外 VPS 也可直接部署标准 VLESS Reality 或 VMess 节点并导入链接。
 				</div>
 				<div class="mr-row">
-					<span class="mr-label">Base64 订阅地址</span>
+					<span class="mr-label">节点来源（混贴）</span>
 					<div class="mr-val">
-						<input type="text" id="mr_sub_url" class="mr-input" placeholder="粘贴标准 Base64 订阅链接（含 Just My Socks 订阅）" />
+						<textarea id="mr_sources" class="mr-textarea" rows="5" oninput="classify_sources_preview()" onchange="classify_sources_preview()" placeholder="可混贴订阅地址、节点链接与 JSON：支持多条 http/https 订阅地址、vless/vmess/ss 节点链接及以 { 开头的 Xray 出站 JSON（单个出站对象或 outbounds 数组）"></textarea>
+						<div id="mr_sources_preview" class="mr-sources-preview" style="display:none;"></div>
+						<div id="mr_sources_warn" class="mr-reselect-guide" style="display:none;margin-top:8px;margin-bottom:0;"></div>
 						<div class="mr-hint"><input type="checkbox" id="mr_auto_sync" checked="checked" /> <label for="mr_auto_sync">每 6 小时自动静默同步订阅（上游换 IP 自动热切不断网）</label></div>
-					</div>
-				</div>
-				<div class="mr-row">
-					<span class="mr-label">手动导入单条链接</span>
-					<div class="mr-val">
-						<textarea id="mr_manual_uris" class="mr-textarea" rows="3" placeholder="可选：每行一条 vless:// 、vmess:// 或 ss:// 节点链接"></textarea>
 					</div>
 				</div>
 				<div class="mr-actions">

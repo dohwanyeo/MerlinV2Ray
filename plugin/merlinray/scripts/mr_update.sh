@@ -19,7 +19,7 @@ QwIDAQAB
 EOF_PUB
 }
 
-# A2: Immutable SHA-256 digests of official GitHub Release sha256sum.txt for unsigned pre-v1.0.14 releases (v1.0.0 .. v1.0.13)
+# A2: Immutable SHA-256 digests of official GitHub Release sha256sum.txt for unsigned legacy releases (v1.0.0 .. v1.0.13)
 pinned_legacy_manifest_sha() {
 	case "$1" in
 		1.0.0)  printf '%s\n' "ade4e65deff822e19031e346c7630ae4e0125a5d68e4571f076986deafd9214c" ;;
@@ -149,6 +149,7 @@ install_release_version() {
 		if [ "$ver_cmp" = "0" ]; then
 			echo_date "当前已是最新版本 v${cur_ver}，无需升级。"
 			rm -rf "$work"
+			MR_UPD_NOOP="1"
 			return 0
 		elif [ "$ver_cmp" = "-1" ]; then
 			echo_date "远端清单版本 v${online_ver} 低于当前已安装版本 v${cur_ver}，已拒绝降级重放（如需回退历史版本请改用 rollback 命令）。"
@@ -215,16 +216,78 @@ install_release_version() {
 		return 1
 	}
 	rm -rf "$work"
-	/bin/sh /tmp/merlinray/install.sh
+	MR_UPD_READY="1"
+	return 0
+}
+
+MR_UPD_NOOP="0"
+MR_UPD_READY="0"
+MR_UPD_RPC="0"
+MR_UPD_FLK="0"
+MR_UPD_RC=0
+
+mr_upd_enter_rpc() {
+	up_req="$1"
+	MR_UPD_RPC="1"
+	mkdir -p /tmp/upload /var/lock
+	if type flock >/dev/null 2>&1; then
+		up_cap="/tmp/.mr_rpc_cap.$$"
+		if ( exec 8>"$up_cap" && flock -n 8 ) >/dev/null 2>&1; then
+			MR_UPD_FLK="1"
+		fi
+		rm -f "$up_cap" >/dev/null 2>&1 || true
+	fi
+	if [ "$MR_UPD_FLK" = "1" ]; then
+		exec 8>"$MR_LOCK"
+		if ! flock -n 8; then
+			exec 8>&- 2>/dev/null || true
+			http_response "busy"
+			exit 1
+		fi
+	fi
+	: >"$MR_LOG"
+	http_response "$up_req"
+	exec >>"$MR_LOG" 2>&1
+}
+
+mr_upd_finish_early() {
+	up_code="$1"
+	if [ "$MR_UPD_RPC" = "1" ]; then
+		echo "XU6J03M6"
+		if [ "$MR_UPD_FLK" = "1" ]; then
+			flock -u 8 2>/dev/null || true
+			exec 8>&- 2>/dev/null || true
+		fi
+	fi
+	exit "$up_code"
 }
 
 case "$1" in
-	upgrade) install_release_version "latest" "0" ;;
-	rollback) install_release_version "$2" "1" ;;
+	upgrade)
+		install_release_version "latest" "0" || MR_UPD_RC=$?
+		;;
+	rollback)
+		install_release_version "$2" "1" || MR_UPD_RC=$?
+		;;
 	*)
 		case "$2" in
-			upgrade) mr_rpc_run "$1" install_release_version "latest" "0" ;;
-			rollback) mr_rpc_run "$1" install_release_version "$(mr_get mr_target_ver)" "1" ;;
+			upgrade)
+				mr_upd_enter_rpc "$1"
+				install_release_version "latest" "0" || MR_UPD_RC=$?
+				;;
+			rollback)
+				mr_upd_enter_rpc "$1"
+				install_release_version "$(mr_get mr_target_ver)" "1" || MR_UPD_RC=$?
+				;;
+			*)
+				exit 0
+				;;
 		esac
 		;;
 esac
+
+if [ "$MR_UPD_RC" -ne 0 ] || [ "$MR_UPD_NOOP" = "1" ] || [ "$MR_UPD_READY" != "1" ]; then
+	mr_upd_finish_early "$MR_UPD_RC"
+fi
+
+exec /bin/sh /tmp/merlinray/install.sh
