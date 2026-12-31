@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "MerlinV2Ray 67 款机型对照与排查文档 / Router Compatibility & Docs"
+    url: https://merlinv2ray.com/
+    about: "提交工单前可先查阅 7 平台离线包对照表与常见 DNS/853 排查说明 / Check supported router platforms and runbooks first."

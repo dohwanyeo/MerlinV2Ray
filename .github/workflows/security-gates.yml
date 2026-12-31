@@ -1,0 +1,58 @@
+name: Security & Hygiene Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-gates:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Run actionlint on GitHub Actions workflows
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/actionlint-bin
+          curl -fsSL -o /tmp/actionlint-bin/actionlint.tar.gz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint-bin/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint-bin/actionlint.tar.gz -C /tmp/actionlint-bin
+          /tmp/actionlint-bin/actionlint -color
+
+      - name: Run zizmor static security audit on workflows
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/zizmor-venv
+          /tmp/zizmor-venv/bin/pip install --disable-pip-version-check --quiet zizmor==1.34.0
+          /tmp/zizmor-venv/bin/zizmor --offline .github/workflows
+
+      - name: Run masked vendor-word allowlist gate
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          VENDOR_WORD_1: ${{ secrets.VENDOR_WORD_1 }}
+          VENDOR_WORD_2: ${{ secrets.VENDOR_WORD_2 }}
+          VENDOR_WORD_3: ${{ secrets.VENDOR_WORD_3 }}
+          VENDOR_WORD_4: ${{ secrets.VENDOR_WORD_4 }}
+          VENDOR_WORD_5: ${{ secrets.VENDOR_WORD_5 }}
+          VENDOR_WORD_6: ${{ secrets.VENDOR_WORD_6 }}
+          VENDOR_WORD_7: ${{ secrets.VENDOR_WORD_7 }}
+          VENDOR_WORD_8: ${{ secrets.VENDOR_WORD_8 }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/vendor_word_gate.py
