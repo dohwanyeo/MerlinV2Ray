@@ -25,9 +25,10 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go 1.23.6 (for Linux 2.6.36 arm target; modern targets select Go toolchain from go.mod)
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.23.6"
+          cache: false
 
       - name: Install BusyBox, QEMU user-static, binutils & UPX
         run: |
@@ -117,9 +118,10 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
 
       - name: Build Astro technical specification site for GitHub Pages (/MerlinV2Ray/)
         working-directory: site
