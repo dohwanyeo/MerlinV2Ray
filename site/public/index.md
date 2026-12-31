@@ -43,4 +43,4 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ## 排障手册与开源归档
 - 路由器 SSH 排障手册: https://merlinv2ray.com/research/
 - AI 自动代装说明: https://merlinv2ray.com/ai/
-- 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25465479)
+- 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25817912)

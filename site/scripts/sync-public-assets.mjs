@@ -126,6 +126,7 @@ writeLf(".nojekyll", "");
 // 3. Agent-Ready 100 discovery artifacts exclusively on merlinv2ray.com (never publish cards on static Pages where endpoints do not run)
 const mainOnlyPaths = [
   "openapi.json",
+  "9c7e3a51d4b84f20a6e18305b9c4d7e2.txt",
   "ai/index.ilang",
   ".well-known/api-catalog",
   ".well-known/mcp",
@@ -201,16 +202,24 @@ if (isPages) {
     ".well-known/mcp/server-card.json",
     JSON.stringify(
       {
-        version: "1.0",
+        $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+        name: "com.merlinv2ray/router-lookup",
+        version: releaseManifest.version,
         protocolVersion: "2025-06-18",
+        description:
+          "Read-only MCP lookup for 67 Asuswrt-Merlin router models, v1.0.15 SHA-256 tarballs, and SSH guides.",
+        documentationUrl: "https://merlinv2ray.com/ai/",
+        remotes: [
+          {
+            type: "streamable-http",
+            url: "https://merlinv2ray.com/mcp",
+          },
+        ],
         serverInfo: {
           name: "merlinv2ray-lookup",
           version: releaseManifest.version,
           title: "MerlinV2Ray Router & Package Lookup",
         },
-        description:
-          "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.15 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
-        documentationUrl: "https://merlinv2ray.com/ai/",
         transport: {
           type: "streamable-http",
           endpoint: "https://merlinv2ray.com/mcp",
@@ -226,6 +235,8 @@ if (isPages) {
       2
     ) + "\n"
   );
+
+  writeLf("9c7e3a51d4b84f20a6e18305b9c4d7e2.txt", "9c7e3a51d4b84f20a6e18305b9c4d7e2\n");
 
   writeLf(
     ".well-known/api-catalog",
@@ -486,7 +497,7 @@ if (isPages) {
     `::ILANG::v5.0
 [TYPE:service_index][PROJECT:merlinv2ray][VERSION:${releaseManifest.version}][DATE:${today}][LANG:en]
 
-::STATE{@SITE, origin:https://merlinv2ray.com, archive:https://dohwanyeo.github.io/MerlinV2Ray/, license:GPL-3.0, software_doi:10.5281/zenodo.25465479}
+::STATE{@SITE, origin:https://merlinv2ray.com, archive:https://dohwanyeo.github.io/MerlinV2Ray/, license:GPL-3.0, software_doi:10.5281/zenodo.25817912}
 ::STATE{@ENDPOINTS, mcp:https://merlinv2ray.com/mcp, openapi:https://merlinv2ray.com/openapi.json, api_catalog:https://merlinv2ray.com/.well-known/api-catalog, ai_catalog:https://merlinv2ray.com/.well-known/ai-catalog.json, search:https://merlinv2ray.com/.well-known/search?q={query}, skill:https://merlinv2ray.com/skills/merlinv2ray/SKILL.md, book:https://merlinv2ray.com/books/BOOK.md, installer:https://merlinv2ray.com/sh}
 ::STATE{@AUTH, required:false, note:All web pages, offline tarballs, REST lookup endpoints, and MCP tools are public and read-only}
 
@@ -529,7 +540,11 @@ let robots = `User-agent: *\n${signalLine}\nAllow: /\n\n`;
 for (const bot of aiBots) {
   robots += `User-agent: ${bot}\n${signalLine}\nAllow: /\n\n`;
 }
-if (!isPages) {
+if (isPages) {
+  for (const sbot of ["Googlebot", "Bingbot"]) {
+    robots += `User-agent: ${sbot}\nDisallow: /MerlinV2Ray/index.md\nDisallow: /MerlinV2Ray/*/index.md\nAllow: /MerlinV2Ray/\n\n`;
+  }
+} else {
   robots += `Agentmap: https://merlinv2ray.com/.well-known/ai-catalog.json\n`;
 }
 robots += `Sitemap: ${origin}/sitemap.xml\n`;
@@ -847,7 +862,7 @@ ${pkgBulletsZh}
 ## 排障手册与开源归档
 - 路由器 SSH 排障手册: https://merlinv2ray.com/research/
 - AI 自动代装说明: https://merlinv2ray.com/ai/
-- 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25465479)
+- 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25817912)
 `;
 
 const productMdEn = `# MerlinV2Ray v${releaseManifest.version}: A Clean, Ad-Free V2Ray & Xray Plugin for Asus and Merlin Routers
@@ -889,7 +904,7 @@ ${pkgBulletsEn}
 ## Troubleshooting & Open-Source Archive
 - Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
 - AI Setup Guide: https://merlinv2ray.com/en/ai/
-- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25465479)
+- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25817912)
 `;
 
 const mainAiMdZh = `# MerlinV2Ray v${releaseManifest.version} AI 自动部署工程书与只读 MCP 接口
@@ -939,7 +954,7 @@ bash tests/sandbox_ash_e2e.sh
 \`\`\`
 
 ## 2. Zenodo 永久归档记录核对
-- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25465479 (Concept DOI 10.5281/zenodo.25312426)
+- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25817912 (Concept DOI 10.5281/zenodo.25312426)
 ${reports.map((r) => `- ${r.reportNumber}: https://doi.org/${r.doi} (md5:${r.pdfMd5}, ${r.pdfBytes} B)`).join("\n")}
 
 ## 3. 形式化协议源码 (books/BOOK.md)
@@ -962,7 +977,7 @@ bash tests/sandbox_ash_e2e.sh
 \`\`\`
 
 ## 2. Minted Zenodo DOIs & Checksums
-- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25465479 (Concept DOI 10.5281/zenodo.25312426)
+- Software v${releaseManifest.version}: https://doi.org/10.5281/zenodo.25817912 (Concept DOI 10.5281/zenodo.25312426)
 ${reports.map((r) => `- ${r.reportNumber}: https://doi.org/${r.doi} (md5:${r.pdfMd5}, ${r.pdfBytes} B)`).join("\n")}
 
 ## 3. Formal Protocol Specification (books/BOOK.md)

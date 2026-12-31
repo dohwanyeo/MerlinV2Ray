@@ -43,4 +43,4 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 ## Troubleshooting & Open-Source Archive
 - Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
 - AI Setup Guide: https://merlinv2ray.com/en/ai/
-- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25465479)
+- License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25817912)

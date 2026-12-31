@@ -10,7 +10,7 @@
 
 [![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/)
 [![Research Archive](https://img.shields.io/badge/RESEARCH%20%26%20DOIS-ZENODO%20ARCHIVE-3546DF?style=for-the-badge&logo=zenodo&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/)
-[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25465479-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25465479)
+[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25817912-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25817912)
 [![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
 [![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205%20GATES&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
 [![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-七大平台离线包直链)
@@ -155,6 +155,7 @@ MerlinV2Ray 是运行在路由器本地的纯净透明代理客户端，需配�
 
 * **[学术研究门户与 20 篇核验参考文献总表](https://dohwanyeo.github.io/MerlinV2Ray/)**
 * **[`::ILANG::v5.0::ENGINEERING_BOOK` 路由器局域网 SSH 脱敏自动化交付协议 (`BOOK.md` v1.0.15)](https://dohwanyeo.github.io/MerlinV2Ray/ai/)**
+* **[公开只读 Streamable HTTP MCP 查包服务 (`merlinv2ray.com/mcp`)](https://merlinv2ray.com/ai/)**：支持 AI 编程助手免认证调用 `merlinv2ray_match_router`、`merlinv2ray_package_manifest` 与 `merlinv2ray_search_docs` 核验 67 款机型与 `v1.0.15` 安装包 `SHA-256` 摘要（软件版本 DOI：[`10.5281/zenodo.25817912`](https://doi.org/10.5281/zenodo.25817912)，概念总 DOI：[`10.5281/zenodo.25312426`](https://doi.org/10.5281/zenodo.25312426)）。
 
 ---
 

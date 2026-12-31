@@ -5,6 +5,7 @@ import Text from "@/components/fundations/elements/Text.astro";
 import SectionTitle from "@/components/global/SectionTitle.astro";
 import { COPY, PLATFORMS, ROUTER_MODELS } from "@/data/copy";
 import releaseManifest from "../../../data/release_manifest.json";
+import fieldGuidesData from "../../../data/field_guides.json";
 
 interface Props {
   lang: "zh" | "en";
@@ -17,6 +18,7 @@ const siteOrigin = isPages ? "https://dohwanyeo.github.io/MerlinV2Ray" : "https:
 const basePath = isPages ? "/MerlinV2Ray" : "";
 const aiHref = lang === "zh" ? `${basePath}/ai/` : `${basePath}/en/ai/`;
 const pkgMap = releaseManifest.packages as Record<string, { mib: number; bytes: number; sha256: string }>;
+const runbookEntries = Object.entries(fieldGuidesData.guides) as [string, { code: string; h1Zh: string; h1En: string; summaryZh: string; summaryEn: string }][];
 
 const jsonLd = [
   {
@@ -26,9 +28,9 @@ const jsonLd = [
     applicationCategory: "UtilitiesApplication",
     operatingSystem: "Asuswrt-Merlin, KoolCenter Linux (ARMv7, AArch64)",
     softwareVersion: releaseManifest.version,
-    identifier: "https://doi.org/10.5281/zenodo.25465479",
+    identifier: "https://doi.org/10.5281/zenodo.25817912",
     sameAs: [
-      "https://doi.org/10.5281/zenodo.25465479",
+      "https://doi.org/10.5281/zenodo.25817912",
       "https://github.com/dohwanyeo/MerlinV2Ray",
       "https://dohwanyeo.github.io/MerlinV2Ray/",
     ],
@@ -339,7 +341,7 @@ const jsonLd = [
   </section>
 
   <!-- 05 / FAQ -->
-  <section class="py-20">
+  <section class="border-b border-muted py-20">
     <Wrapper>
       <SectionTitle eyebrow={t.faqEyebrow} title={t.faqTitle} />
       <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -348,6 +350,39 @@ const jsonLd = [
             <h3 class="text-base font-semibold text-foreground">{f.q}</h3>
             <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
           </div>
+        ))}
+      </div>
+    </Wrapper>
+  </section>
+
+  <!-- 06 / Crawl-Depth-1 Router SSH Field Runbooks & Zenodo DOI Reports -->
+  <section id="runbooks" class="py-20">
+    <Wrapper>
+      <SectionTitle
+        eyebrow={lang === "zh" ? "06 / 路由器 SSH 排障实操手册" : "06 / ROUTER SSH TROUBLESHOOTING RUNBOOKS"}
+        title={lang === "zh" ? "四篇一线路由器 SSH 诊断与防断网实操指南。" : "Four router SSH diagnostics and anti-blackhole field guides."}
+      />
+      <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {runbookEntries.map(([slug, fg]) => (
+          <a
+            href={`${basePath}/${lang === "zh" ? "" : "en/"}research/${slug}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group flex flex-col justify-between rounded-xl border border-muted bg-surface p-6 transition-colors hover:border-foreground"
+          >
+            <div>
+              <span class="font-mono text-xs font-semibold text-accent">{fg.code}</span>
+              <h3 class="mt-2 text-base font-semibold text-foreground group-hover:underline underline-offset-4">
+                {lang === "zh" ? fg.h1Zh : fg.h1En}
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {lang === "zh" ? fg.summaryZh : fg.summaryEn}
+              </p>
+            </div>
+            <span class="mt-4 font-mono text-xs font-semibold text-foreground">
+              {lang === "zh" ? "阅读完整排障步骤 ->" : "Read SSH Runbook ->"}
+            </span>
+          </a>
         ))}
       </div>
     </Wrapper>

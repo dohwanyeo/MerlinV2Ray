@@ -43,7 +43,7 @@ const WELL_KNOWN_CONTENT_TYPES = {
   "/.well-known/agent-skills/index.json": "application/json; charset=utf-8",
   "/.well-known/api-catalog": 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
   "/.well-known/mcp/server-card.json": "application/mcp-server-card+json; charset=utf-8",
-  "/.well-known/ai-catalog.json": "application/json; charset=utf-8",
+  "/.well-known/ai-catalog.json": "application/ai-catalog+json; charset=utf-8",
   "/.well-known/poppy.json": "application/json; charset=utf-8",
   "/.well-known/http-message-signatures-directory": "application/http-message-signatures-directory+json; charset=utf-8",
 };
@@ -774,9 +774,19 @@ export default {
 
     const pathname = url.pathname;
 
-    // 2. Streamable HTTP MCP Server (/mcp)
+    // 2. Streamable HTTP MCP Server (/mcp) & SEP-2127 Server Card alias (/mcp/server-card)
     if (pathname === "/mcp") {
       return handleMcp(request);
+    }
+    if (pathname === "/mcp/server-card") {
+      const cardRes = await env.ASSETS.fetch(new Request(new URL("/.well-known/mcp/server-card.json", url.origin).toString(), { method: "GET" }));
+      const h = new Headers(cardRes.headers);
+      h.set("Content-Type", "application/mcp-server-card+json; charset=utf-8");
+      h.set("Access-Control-Allow-Origin", "*");
+      h.set("Cache-Control", "public, max-age=3600");
+      h.set("X-Content-Type-Options", "nosniff");
+      h.set("X-Robots-Tag", "noindex");
+      return new Response(request.method === "HEAD" ? null : cardRes.body, { status: cardRes.status, headers: h });
     }
 
     // 3. Public Read-Only Agent Lookup REST API (/api/*)

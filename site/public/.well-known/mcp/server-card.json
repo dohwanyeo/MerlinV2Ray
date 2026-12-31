@@ -1,13 +1,21 @@
 {
-  "version": "1.0",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "com.merlinv2ray/router-lookup",
+  "version": "1.0.15",
   "protocolVersion": "2025-06-18",
+  "description": "Read-only MCP lookup for 67 Asuswrt-Merlin router models, v1.0.15 SHA-256 tarballs, and SSH guides.",
+  "documentationUrl": "https://merlinv2ray.com/ai/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://merlinv2ray.com/mcp"
+    }
+  ],
   "serverInfo": {
     "name": "merlinv2ray-lookup",
     "version": "1.0.15",
     "title": "MerlinV2Ray Router & Package Lookup"
   },
-  "description": "Public read-only MCP service for matching 67 Asuswrt-Merlin and KoolCenter router models, verifying 7-platform v1.0.15 SHA-256 package manifests, and retrieving LAN SSH runbooks.",
-  "documentationUrl": "https://merlinv2ray.com/ai/",
   "transport": {
     "type": "streamable-http",
     "endpoint": "https://merlinv2ray.com/mcp"

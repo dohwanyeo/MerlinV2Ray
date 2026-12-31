@@ -208,10 +208,12 @@ const navAiLabel = isPages
     {!isPages && (
       <script is:inline>
         (function() {
+          var hasTm = false;
+          try { hasTm = Boolean(window.toolManager && typeof window.toolManager.registerTool === "function"); } catch (e) {}
           var hosts = [];
           try { if (document.modelContext) hosts.push(document.modelContext); } catch (e) {}
           try { if (navigator.modelContext && hosts.indexOf(navigator.modelContext) < 0) hosts.push(navigator.modelContext); } catch (e) {}
-          if (!hosts.length) return;
+          if (!hasTm && !hosts.length) return;
           var ac = new AbortController();
           var RO = { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false };
           function parseArg(a) {
@@ -277,7 +279,24 @@ const navAiLabel = isPages
               }
             }
           ];
-          hosts.forEach(function(mc) {
+          if (hasTm) {
+            tools.forEach(function(t) {
+              try {
+                window.toolManager.registerTool({
+                  name: t.name,
+                  naturalLanguageProperties: {
+                    title: t.name,
+                    description: t.description,
+                    inputSchema: t.inputSchema,
+                    outputSchema: { type: "object" },
+                    annotations: t.annotations
+                  },
+                  execute: t.execute
+                }, { signal: ac.signal });
+              } catch (e) {}
+            });
+          } else {
+            hosts.forEach(function(mc) {
             if (typeof mc.registerTool === "function") {
               tools.forEach(function(t) {
                 try { mc.registerTool(Object.assign({}, t, { signal: ac.signal }), { signal: ac.signal }); } catch (e) {}
@@ -285,7 +304,8 @@ const navAiLabel = isPages
             } else if (typeof mc.provideContext === "function") {
               try { mc.provideContext({ tools: tools }); } catch (e) {}
             }
-          });
+            });
+          }
           window.addEventListener("pagehide", function() { try { ac.abort(); } catch (e) {} });
         })();
       </script>

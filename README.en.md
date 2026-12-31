@@ -10,7 +10,7 @@
 
 [![Official Website](https://img.shields.io/badge/WEBSITE-MERLINV2RAY.COM-111827?style=for-the-badge&logo=cloudflare&logoColor=white)](https://merlinv2ray.com/en/)
 [![Research Archive](https://img.shields.io/badge/RESEARCH%20%26%20DOIS-ZENODO%20ARCHIVE-3546DF?style=for-the-badge&logo=zenodo&logoColor=white)](https://dohwanyeo.github.io/MerlinV2Ray/en/)
-[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25465479-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25465479)
+[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25817912-0284C7?style=for-the-badge)](https://doi.org/10.5281/zenodo.25817912)
 [![Release](https://img.shields.io/github/v/release/dohwanyeo/MerlinV2Ray?style=for-the-badge&label=RELEASE&color=1D4ED8&logo=github&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/releases/latest)
 [![CI Gate](https://img.shields.io/github/actions/workflow/status/dohwanyeo/MerlinV2Ray/ci-release.yml?branch=main&style=for-the-badge&label=CI%205%20GATES&logo=githubactions&logoColor=white)](https://github.com/dohwanyeo/MerlinV2Ray/actions/workflows/ci-release.yml)
 [![Xray Core](https://img.shields.io/badge/XRAY%20CORE-V26.11%20%2F%20GO%201.23-0369A1?style=for-the-badge&logo=linux&logoColor=white)](#01-7-platform-direct-offline-packages)
@@ -147,6 +147,7 @@ All core engineering invariants are published as citable technical notes authore
 
 * **[Systems Research Archive & 20-DOI Master Bibliography](https://dohwanyeo.github.io/MerlinV2Ray/en/)**
 * **[English Agent Delivery Guide & Canonical `::ILANG::v5.0::ENGINEERING_BOOK` (`BOOK.md` v1.0.15)](https://dohwanyeo.github.io/MerlinV2Ray/en/ai/)**
+* **[Public Read-Only Streamable HTTP MCP Server (`merlinv2ray.com/mcp`)](https://merlinv2ray.com/en/ai/)**: Exposes `merlinv2ray_match_router`, `merlinv2ray_package_manifest`, and `merlinv2ray_search_docs` for AI coding agents to verify 67 router models and `v1.0.15` `SHA-256` package manifests (Software DOI: [`10.5281/zenodo.25817912`](https://doi.org/10.5281/zenodo.25817912), Concept DOI: [`10.5281/zenodo.25312426`](https://doi.org/10.5281/zenodo.25312426)).
 
 ---
 

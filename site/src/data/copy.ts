@@ -193,7 +193,7 @@ export const COPY = {
       },
     ],
     footerBrandTitle: "MerlinV2Ray · 华硕官改与梅林路由器纯净透明代理插件",
-    footerNote: "MerlinV2Ray v1.0.15 基于 GPL-3.0 协议免费开源，路由器后台零遥测、零远程广告请求。项目代码与系统架构报告已永久归档于 Zenodo（DOI: 10.5281/zenodo.25465479）。",
+    footerNote: "MerlinV2Ray v1.0.15 基于 GPL-3.0 协议免费开源，路由器后台零遥测、零远程广告请求。项目代码与系统架构报告已永久归档于 Zenodo（DOI: 10.5281/zenodo.25817912）。",
   },
   en: {
     htmlLang: "en",
@@ -302,6 +302,6 @@ export const COPY = {
       },
     ],
     footerBrandTitle: "MerlinV2Ray · Clean V2Ray & Xray Plugin for Asuswrt-Merlin Routers",
-    footerNote: "MerlinV2Ray v1.0.15 is free GPL-3.0 open-source software with zero router-panel ads or telemetry. Code and systems architecture reports are archived on Zenodo (DOI: 10.5281/zenodo.25465479).",
+    footerNote: "MerlinV2Ray v1.0.15 is free GPL-3.0 open-source software with zero router-panel ads or telemetry. Code and systems architecture reports are archived on Zenodo (DOI: 10.5281/zenodo.25817912).",
   },
 } as const;
