@@ -268,6 +268,12 @@ dbus set mr_custom_whitelist="你的DoT服务器IP/32"
 
 ---
 
+## 隐私与零默认遥测说明
+
+插件默认零后台遥测；仅交互式 SSH 终端安装中止时提供可选的 8 字段脱敏错误码上报（默认 `N` 关闭，支持 `--no-report` 或 `MV2R_NO_REPORT=1` 永久关闭），详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
+
+---
+
 ## 开源许可
 
 本项目基于 [GNU General Public License v3.0](LICENSE) 开源发布，全部打包脚本、路由器事务控制源码与五道自动化门禁均公开透明可审计。

@@ -20,8 +20,89 @@ log() {
 	printf '[MerlinV2Ray] %s\n' "$*"
 }
 
+MR_OPT_REPORT="0"
+MR_OPT_NO_REPORT="0"
+MR_FAIL_STEP_CODE="INSTALL_ABORT"
+MR_FAIL_REASON_RAW=""
+
+mr_step_self_help() {
+	case "$1" in
+		JFFS_SPACE_LOW) printf '%s\n' "请清理 /jffs 分区冗余日志或旧残留包，确保剩余空间不少于 15 MiB 后重试。" ;;
+		PLATFORM_ABI_MISMATCH) printf '%s\n' "请对照路由器 CPU 架构与内核版本选择匹配的七平台离线安装包。" ;;
+		NO_KOOLSHARE_ENV) printf '%s\n' "请确认路由器已刷入带 /koolshare 软件中心与 skipd 的改版固件。" ;;
+		SIGNATURE_OR_SHA_FAIL) printf '%s\n' "请核对下载源连通性与离线包 SHA-256 摘要完整性后重试。" ;;
+		*) printf '%s\n' "可在路由器 SSH 运行 --doctor 查看脱敏自检状态。" ;;
+	esac
+}
+
+mr_sanitize_err_norm() {
+	printf '%s' "$1" | tr '\r\n\t"\\' '     ' | sed -E \
+		-e 's#(vmess|vless|ss|trojan|hysteria2?)://[^ ]+#<URI>#gi' \
+		-e 's#Bearer[[:space:]]+[A-Za-z0-9._~+/=-]+#<TOKEN>#gi' \
+		-e 's#[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}#<UUID>#g' \
+		-e 's#https?://[^ ]+#<URL>#gi' \
+		-e 's#([0-9]{1,3}\.){3}[0-9]{1,3}#<IPV4>#g' \
+		-e 's#([0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F:]+#<IPV6>#g' \
+		-e 's#[A-Za-z0-9._-]+\.(com|net|org|io|ai|now|dev|top|xyz|cn|uk|jp|de|us|info|biz|me|sh|app|store|cloud|edu|gov)#<DOMAIN>#gi' \
+		| cut -c1-150
+}
+
+mr_maybe_report_failure() {
+	mr_sc="$1"
+	mr_ec="$2"
+	mr_raw="$3"
+	mr_ver="$4"
+	mr_plat="$5"
+	[ "${MR_OPT_NO_REPORT:-0}" = "1" ] && return 0
+	if [ "${MV2R_NO_REPORT:-0}" = "1" ] && [ "${MR_OPT_REPORT:-0}" != "1" ]; then
+		return 0
+	fi
+
+	if [ -n "${MR_TEST_TTY_IN:-}" ] && [ -n "${MR_TEST_TTY_OUT:-}" ]; then
+		[ "${MR_TEST_ISATTY:-1}" = "1" ] || return 0
+		mr_tty_in="${MR_TEST_TTY_IN}"
+		mr_tty_out="${MR_TEST_TTY_OUT}"
+	else
+		[ -t 0 ] && [ -t 1 ] || return 0
+		( : </dev/tty ) 2>/dev/null && ( : >/dev/tty ) 2>/dev/null || return 0
+		mr_tty_in="/dev/tty"
+		mr_tty_out="/dev/tty"
+	fi
+
+	mr_arch_now=$(uname -m 2>/dev/null || echo unknown)
+	[ -n "$mr_plat" ] || mr_plat="router"
+	[ -n "$mr_ver" ] || mr_ver="1.0.15"
+	mr_norm=$(mr_sanitize_err_norm "$mr_raw")
+	[ -n "$mr_norm" ] || mr_norm="ERR_INSTALL_ABORT"
+
+	mr_payload=$(printf '{"schema_version":"1.0","project":"merlinv2ray","version":"%s","platform_or_distro":"%s","arch":"%s","step_code":"%s","error_class":"%s","error_line_normalized":"%s"}' \
+		"$mr_ver" "$mr_plat" "$mr_arch_now" "$mr_sc" "$mr_ec" "$mr_norm")
+
+	{
+		printf '\n[本地自救提示] %s\n' "$(mr_step_self_help "$mr_sc")"
+		printf '[待上报 8 字段脱敏 JSON 原文]\n%s\n' "$mr_payload"
+		printf '是否匿名上报上述 8 字段错误码以协助改进兼容性？(默认 N) [y/N]: '
+	} >>"$mr_tty_out" 2>/dev/null || return 0
+
+	mr_ans=""
+	IFS= read -r mr_ans <"$mr_tty_in" 2>/dev/null || mr_ans=""
+	case "$mr_ans" in
+		y|Y)
+			mr_ep="${MERLINV2RAY_REPORT_URL:-https://merlinv2ray.com/api/report}"
+			if command -v curl >/dev/null 2>&1; then
+				curl -4fsSL --connect-timeout 4 --max-time 5 -X POST \
+					-H "Content-Type: application/json" \
+					--data-binary "$mr_payload" \
+					"$mr_ep" >/dev/null 2>&1 || true
+			fi
+			;;
+	esac
+	return 0
+}
+
 die() {
 	printf '[MerlinV2Ray][ERROR] %s\n' "$*" >&2
+	mr_maybe_report_failure "${MR_FAIL_STEP_CODE:-SSH_INSTALL_ABORT}" "SSH_INSTALL_ERROR" "$*" "$(current_ua_version 2>/dev/null || echo 1.0.15)" "${PLAT:-router}"
 	exit 1
 }
 
@@ -57,6 +138,8 @@ while [ "$#" -gt 0 ]; do
 			PROXY_MODE="$2"
 			shift 2
 			;;
+		--report) MR_OPT_REPORT="1"; shift ;;
+		--no-report) MR_OPT_NO_REPORT="1"; shift ;;
 		--doctor|--status) ACTION="doctor"; shift ;;
 		--uninstall) ACTION="uninstall"; shift ;;
 		*) die "未知参数：$1" ;;

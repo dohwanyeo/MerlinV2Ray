@@ -220,6 +220,12 @@ dbus set mr_custom_whitelist="YOUR_DOT_SERVER_IP/32"
 
 ---
 
+## Privacy & Zero Default Telemetry
+
+Zero background telemetry by default. An opt-in 8-field sanitized error-code prompt is offered only when an interactive SSH TTY installer session aborts (default `N`, permanently disabled via `--no-report` or `MV2R_NO_REPORT=1`). See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+---
+
 ## License
 
 Released under the [GNU General Public License v3.0](LICENSE).

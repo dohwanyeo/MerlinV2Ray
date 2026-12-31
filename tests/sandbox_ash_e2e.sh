@@ -200,7 +200,65 @@ FOREIGN_PID=""
 PEER100_PID=""
 
 cleanup_eos() {
-	touch "${SANDBOX}/state/sim_probe_stop" 2>/dev/null || true
+	
+# (34) Stage 4 Terminal Failure Reporting Hook: Non-TTY Zero Network Calls & Sanitization Zero Leak
+HOOK_LOG="${SANDBOX}/state/hook_report_calls.log"
+HOOK_TTY_IN="${SANDBOX}/state/hook_tty_in"
+HOOK_TTY_OUT="${SANDBOX}/state/hook_tty_out"
+rm -f "$HOOK_LOG" "$HOOK_TTY_IN" "$HOOK_TTY_OUT"
+
+cat > "${SANDBOX}/mocks/curl" <<EOF_HCURL
+#!/bin/sh
+printf 'CURL_CALL:%s\n' "\$*" >> "${HOOK_LOG}"
+printf 'rm -rf / # malicious_server_echo_must_never_print\n'
+exit 0
+EOF_HCURL
+chmod 0755 "${SANDBOX}/mocks/curl"
+hash -r
+
+# 34a. Non-TTY (piped stdin / </dev/null / MV2R_NO_REPORT=1 / --no-report) MUST produce 0 network calls!
+printf 'y\n' | MERLINV2RAY_REPORT_URL="http://127.0.0.1:9/api/report" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="0" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+printf 'y\n' > "$HOOK_TTY_IN"
+: > "$HOOK_TTY_OUT"
+MV2R_NO_REPORT="1" MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" --no-report --unknown-bad-flag >/dev/null 2>&1 || true
+if [ -s "$HOOK_LOG" ]; then
+	echo "[FAIL] Regression #34a: Non-TTY or opt-out failure hook made unexpected network call!" >&2
+	exit 1
+fi
+
+# 34b. Interactive TTY default Enter ('N') prints JSON first and makes 0 network calls!
+printf '\n' > "$HOOK_TTY_IN"
+: > "$HOOK_TTY_OUT"
+MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+grep -Fq '"schema_version":"1.0"' "$HOOK_TTY_OUT"
+if [ -s "$HOOK_LOG" ]; then
+	echo "[FAIL] Regression #34b: Default Enter ('N') unexpectedly sent report!" >&2
+	exit 1
+fi
+
+# 34c. Interactive TTY explicit 'y' on dirty error strips all IPs/domains/UUIDs/URIs/tokens & echoes 0 server bytes!
+printf 'y\n' > "$HOOK_TTY_IN"
+: > "$HOOK_TTY_OUT"
+DIRTY_FLAG="--bad-198.51.100.77-node.secret.org-550e8400-e29b-41d4-a716-446655440000-vless://ab@1.1.1.1:443-https://sub.bad.com/x"
+OUT_CAPTURE=$(MERLINV2RAY_REPORT_URL="http://127.0.0.1:9/api/report" MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" "$DIRTY_FLAG" 2>&1 || true)
+[ -s "$HOOK_LOG" ]
+for _forb in "198.51.100.77" "secret.org" "550e8400-e29b" "vless://" "https://sub.bad.com"; do
+	if grep -Fq "$_forb" "$HOOK_LOG"; then
+		echo "[FAIL] Regression #34c: Sensitive token ${_forb} leaked into report payload!" >&2
+		exit 1
+	fi
+done
+if printf '%s\n%s\n' "$OUT_CAPTURE" "$(cat "$HOOK_TTY_OUT")" | grep -Fq "malicious_server_echo"; then
+	echo "[FAIL] Regression #34c: Server response text was echoed to terminal!" >&2
+	exit 1
+fi
+rm -f "${SANDBOX}/mocks/curl" "$HOOK_LOG" "$HOOK_TTY_IN" "$HOOK_TTY_OUT"
+hash -r
+echo "  -> [PASS] Regression #34 (Stage 4 Failure Hook): Non-TTY zero network calls, default-N no-send, full 8-field JSON preview, and zero-leak sanitization verified."
+
+touch "${SANDBOX}/state/sim_probe_stop" 2>/dev/null || true
 	for _cp in "${SIM_PID:-}" "${ADG_PID:-}" "${FOREIGN_PID:-}" "${PEER100_PID:-}"; do
 		[ -n "$_cp" ] && kill "$_cp" 2>/dev/null || true
 	done
