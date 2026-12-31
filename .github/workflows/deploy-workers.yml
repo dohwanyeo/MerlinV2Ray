@@ -6,7 +6,17 @@ on:
     paths:
       - "site/**"
       - "!site/api-worker/**"
+      - "sh/install.sh"
       - "data/models.json"
+      - "data/release_manifest.json"
+      - "data/research_reports.json"
+      - "data/academic_references.json"
+      - "data/field_guides.json"
+      - "data/version.json.sig"
+      - "data/sha256sum.txt.sig"
+      - "plugin/merlinray/res/release-pubkey.pem"
+      - "books/BOOK.md"
+      - "skills/merlinv2ray/SKILL.md"
   workflow_dispatch:
 
 permissions:
