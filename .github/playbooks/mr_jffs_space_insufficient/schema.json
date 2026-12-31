@@ -1,0 +1,20 @@
+{
+  "free_mib": {
+    "type": "int",
+    "min": 0,
+    "max": 14
+  },
+  "platform": {
+    "type": "enum",
+    "values": [
+      "arm",
+      "hnd",
+      "hnd_v8",
+      "qca",
+      "mtk",
+      "ipq32",
+      "ipq64",
+      "unknown"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "arch": {
+    "type": "enum",
+    "values": [
+      "aarch64",
+      "armv7l",
+      "unknown"
+    ]
+  },
+  "kernel_major": {
+    "type": "enum",
+    "values": [
+      "2.6",
+      "4.1",
+      "4.4",
+      "4.19",
+      "5.4",
+      "unknown"
+    ]
+  }
+}

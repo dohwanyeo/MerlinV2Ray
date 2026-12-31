@@ -1,0 +1,12 @@
+{
+  "router_series": {
+    "type": "enum",
+    "values": [
+      "ax",
+      "be",
+      "ac",
+      "netgear_ported",
+      "generic"
+    ]
+  }
+}

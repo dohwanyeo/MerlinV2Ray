@@ -1,0 +1,52 @@
+name: Structured Diagnostic & Bug Report / 结构化故障与适配申报
+description: Submit sanitized `--doctor` output for installation issues, code bugs, or unlisted hardware models.
+title: "[Report] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy Notice / 隐私提示**: Do **NOT** paste real node share URIs (`vmess://`, `vless://`, `ss://`, `trojan://`), UUIDs, subscription URLs, or server IPs. Paste only sanitized `sh /koolshare/merlinray/install.sh --doctor` output.
+
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Report Category / 问题类型
+      options:
+        - Installation or Connectivity Diagnosis / 安装与连通性排查
+        - Code Defect / 代码缺陷申报
+        - Unlisted Hardware Model / 新机型适配申报
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS Distro or Router Model / 系统版本或路由器型号
+      placeholder: "e.g. Ubuntu 24.04 arm64 or RT-BE88U (3006.102.4)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Project Version / 当前版本号
+      placeholder: "e.g. v1.5.1 or v1.0.15"
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor_output
+    attributes:
+      label: Sanitized Doctor Diagnostic Block / 脱敏 Doctor 诊断输出
+      description: Paste the output of `sh /koolshare/merlinray/install.sh --doctor`.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Context / 补充说明
+      placeholder: "Describe exact reproduction steps without pasting real node credentials."
+    validations:
+      required: false

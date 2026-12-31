@@ -1,0 +1,24 @@
+{
+  "expected_platform": {
+    "type": "enum",
+    "values": [
+      "arm",
+      "hnd",
+      "hnd_v8",
+      "qca",
+      "mtk",
+      "ipq32",
+      "ipq64"
+    ]
+  },
+  "kernel_family": {
+    "type": "enum",
+    "values": [
+      "2.6.36",
+      "4.1",
+      "4.4",
+      "4.19",
+      "5.4"
+    ]
+  }
+}
