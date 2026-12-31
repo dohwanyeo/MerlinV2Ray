@@ -54,6 +54,8 @@ mr_maybe_report_failure() {
 	mr_ver="$4"
 	mr_plat="$5"
 	[ "${MR_OPT_NO_REPORT:-0}" = "1" ] && return 0
+	[ -n "${V2RAY_DOMAIN:-}" ] && return 0
+	[ "${MR_NONINTERACTIVE:-0}" = "1" ] && return 0
 	if [ "${MV2R_NO_REPORT:-0}" = "1" ] && [ "${MR_OPT_REPORT:-0}" != "1" ]; then
 		return 0
 	fi
@@ -84,8 +86,15 @@ mr_maybe_report_failure() {
 		printf '是否匿名上报上述 8 字段错误码以协助改进兼容性？(默认 N) [y/N]: '
 	} >>"$mr_tty_out" 2>/dev/null || return 0
 
-	mr_ans=""
-	IFS= read -r mr_ans <"$mr_tty_in" 2>/dev/null || mr_ans=""
+	mr_tmo="${MR_REPORT_TIMEOUT_SEC:-20}"
+	mr_ans="N"
+	if ( printf '\n' | read -r -t 1 _mr_p ) 2>/dev/null; then
+		IFS= read -r -t "$mr_tmo" mr_ans <"$mr_tty_in" 2>/dev/null || mr_ans="N"
+	elif command -v timeout >/dev/null 2>&1; then
+		mr_ans=$(timeout "$mr_tmo" sh -c 'IFS= read -r a && printf "%s" "$a"' <"$mr_tty_in" 2>/dev/null || printf 'N')
+	else
+		IFS= read -r mr_ans <"$mr_tty_in" 2>/dev/null || mr_ans="N"
+	fi
 	case "$mr_ans" in
 		y|Y)
 			mr_ep="${MERLINV2RAY_REPORT_URL:-https://merlinv2ray.com/api/report}"

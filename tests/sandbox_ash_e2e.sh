@@ -254,9 +254,38 @@ if printf '%s\n%s\n' "$OUT_CAPTURE" "$(cat "$HOOK_TTY_OUT")" | grep -Fq "malicio
 	echo "[FAIL] Regression #34c: Server response text was echoed to terminal!" >&2
 	exit 1
 fi
-rm -f "${SANDBOX}/mocks/curl" "$HOOK_LOG" "$HOOK_TTY_IN" "$HOOK_TTY_OUT"
+# 34d. R1 P1-c: Read timeout defaults to 'N' (zero network calls, never hangs) & V2RAY_DOMAIN non-interactive agent skip
+rm -f "$HOOK_LOG"
+printf 'y\n' > "$HOOK_TTY_IN"
+: > "$HOOK_TTY_OUT"
+V2RAY_DOMAIN="agent.example" MR_TEST_TTY_IN="$HOOK_TTY_IN" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+if [ -s "$HOOK_LOG" ] || [ -s "$HOOK_TTY_OUT" ]; then
+	echo "[FAIL] Regression #34d: V2RAY_DOMAIN non-interactive mode must skip /dev/tty prompt and make 0 network calls!" >&2
+	exit 1
+fi
+
+HOOK_FIFO="${SANDBOX}/state/hook_tty_fifo"
+rm -f "$HOOK_FIFO" "$HOOK_LOG"
+mkfifo "$HOOK_FIFO"
+: > "$HOOK_TTY_OUT"
+( sleep 5 > "$HOOK_FIFO" ) 2>/dev/null &
+FIFO_WRITER_PID=$!
+TMO_START=$(date +%s)
+MR_REPORT_TIMEOUT_SEC="1" MR_TEST_TTY_IN="$HOOK_FIFO" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" /bin/sh "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+if command -v busybox >/dev/null 2>&1; then
+	MR_REPORT_TIMEOUT_SEC="1" MR_TEST_TTY_IN="$HOOK_FIFO" MR_TEST_TTY_OUT="$HOOK_TTY_OUT" MR_TEST_ISATTY="1" busybox ash "${ROOT_DIR}/sh/install.sh" --unknown-bad-flag >/dev/null 2>&1 || true
+fi
+TMO_ELAPSED=$(( $(date +%s) - TMO_START ))
+kill "$FIFO_WRITER_PID" 2>/dev/null || true
+wait "$FIFO_WRITER_PID" 2>/dev/null || true
+if [ -s "$HOOK_LOG" ] || [ "$TMO_ELAPSED" -ge 5 ]; then
+	echo "[FAIL] Regression #34d: Timed-out TTY read either made a network call or hung (elapsed=${TMO_ELAPSED}s)!" >&2
+	exit 1
+fi
+
+rm -f "${SANDBOX}/mocks/curl" "$HOOK_LOG" "$HOOK_TTY_IN" "$HOOK_TTY_OUT" "$HOOK_FIFO"
 hash -r
-echo "  -> [PASS] Regression #34 (Stage 4 Failure Hook): Non-TTY zero network calls, default-N no-send, full 8-field JSON preview, and zero-leak sanitization verified."
+echo "  -> [PASS] Regression #34 (Stage 4 + R1 P1-c Failure Hook): Non-TTY zero network, 20s timeout-as-N zero network, V2RAY_DOMAIN skip, and zero-leak sanitization verified."
 
 touch "${SANDBOX}/state/sim_probe_stop" 2>/dev/null || true
 	for _cp in "${SIM_PID:-}" "${ADG_PID:-}" "${FOREIGN_PID:-}" "${PEER100_PID:-}"; do

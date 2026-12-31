@@ -149,12 +149,15 @@ function parseMajorMinor(ver) {
   return m ? `${m[1]}.${m[2]}` : "0.0";
 }
 
+const ALLOWED_AUTOFIX_PREFIXES = ["scripts/", "plugin/", "sh/", "site/", "docs/", "data/", "i18n/"];
+
 export function isAllowedAutofixPath(relPath) {
   const p = String(relPath || "").trim().replace(/^\/+/, "");
   if (!p || p.includes("..") || p.includes("\\") || p.startsWith(".github/") || p === ".github") return false;
   if (p === "dist" || p.startsWith("dist/")) return false;
   if (p === "plugin/merlinray/res/release-pubkey.pem") return false;
-  return true;
+  if (p === "install.sh") return true;
+  return ALLOWED_AUTOFIX_PREFIXES.some((pref) => p.startsWith(pref));
 }
 
 export function parseUnifiedDiff(diffText) {
@@ -462,11 +465,11 @@ async function inspectCommitCiState(env, repo, headSha) {
     const { token: botTok, ghBase } = await getInstallationToken(env, repo, "bot");
     const crRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${repo}/commits/${headSha}/check-runs`);
     if (!crRes.ok || !Array.isArray(crRes.data?.check_runs)) {
-      return { ci_state: "green", failed_checks: [], pending_checks: [] };
+      return { ci_state: "unknown", failed_checks: [], pending_checks: [] };
     }
     const runs = crRes.data.check_runs.filter((r) => r.name !== "cto-audit");
     if (!runs.length) {
-      return { ci_state: "green", failed_checks: [], pending_checks: [] };
+      return { ci_state: "running", failed_checks: [], pending_checks: ["awaiting_check_runs"] };
     }
     const pending = runs.filter((r) => r.status !== "completed").map((r) => r.name);
     const failed = runs
@@ -554,6 +557,11 @@ async function applyHermesFixToBranch(env, row, diffText) {
   }
   const newHeadSha = createCommitRes.data.sha;
 
+  // S-4: Record last_bot_fix_sha BEFORE updating branch ref so concurrent pull_request.synchronize webhook recognizes bot's own fix commit
+  await env.AUDIT_DB.prepare(`UPDATE review_queue SET last_bot_fix_sha = ?1 WHERE review_id = ?2`)
+    .bind(newHeadSha, row.review_id)
+    .run();
+
   const refRes = await ghApiCall(ghBase, botTok, "PATCH", `/repos/${row.repo}/git/refs/heads/${row.branch}`, {
     sha: newHeadSha,
     force: false,
@@ -597,18 +605,21 @@ function renderAutoReportBody(payload, fp, count, platformCount) {
   ].join("\n");
 }
 
-async function executePassPipeline(env, row) {
+async function executePassPipeline(env, row, opts = {}) {
+  const skipStatusWrite = Boolean(opts.skipStatusWrite);
   const { token: ctoTok, ghBase } = await getInstallationToken(env, row.repo, "cto");
   const { token: botTok } = await getInstallationToken(env, row.repo, "bot");
 
-  // 1. Write cto-audit: success using cto-audit App token
-  const stRes = await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${row.head_sha}`, {
-    state: "success",
-    context: "cto-audit",
-    description: "Approved by second-tier automated patch review",
-  });
-  if (!stRes.ok) {
-    return { ok: false, stage: "write_status", detail: stRes.status };
+  // 1. Write cto-audit: success once on initial approval (never rewrite repeatedly on retry_merge per P0-d!)
+  if (!skipStatusWrite) {
+    const stRes = await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${row.head_sha}`, {
+      state: "success",
+      context: "cto-audit",
+      description: "Approved by second-tier automated patch review",
+    });
+    if (!stRes.ok) {
+      return { ok: false, stage: "write_status", detail: stRes.status };
+    }
   }
 
   // 2. Fetch PR node_id and current draft / head state
@@ -695,13 +706,24 @@ export class IssueStateDO extends DurableObject {
     `);
   }
 
-  async checkRateBucket(subnet, nowMs) {
+  async checkRateBucket(subnetHmacKey, nowMs) {
     const iso = new Date(nowMs).toISOString();
     const hourKey = iso.slice(0, 13);
     const dayKey = iso.slice(0, 10);
 
+    // S-6: Purge buckets older than 2 days and any legacy plaintext v4:/v6: keys
+    const twoDaysAgoIso = new Date(nowMs - 2 * 86400_000).toISOString();
+    this.sql.exec(
+      `DELETE FROM rate_buckets
+       WHERE subnet LIKE 'v4:%' OR subnet LIKE 'v6:%'
+          OR (window_type = 'hour' AND window_key < ?1)
+          OR (window_type = 'day' AND window_key < ?2)`,
+      twoDaysAgoIso.slice(0, 13),
+      twoDaysAgoIso.slice(0, 10),
+    );
+
     const hRows = this.sql
-      .exec(`SELECT hits FROM rate_buckets WHERE subnet = ?1 AND window_type = 'hour' AND window_key = ?2`, subnet, hourKey)
+      .exec(`SELECT hits FROM rate_buckets WHERE subnet = ?1 AND window_type = 'hour' AND window_key = ?2`, subnetHmacKey, hourKey)
       .toArray();
     const hHits = hRows.length ? Number(hRows[0].hits) : 0;
     if (hHits >= 20) {
@@ -709,7 +731,7 @@ export class IssueStateDO extends DurableObject {
     }
 
     const dRows = this.sql
-      .exec(`SELECT hits FROM rate_buckets WHERE subnet = ?1 AND window_type = 'day' AND window_key = ?2`, subnet, dayKey)
+      .exec(`SELECT hits FROM rate_buckets WHERE subnet = ?1 AND window_type = 'day' AND window_key = ?2`, subnetHmacKey, dayKey)
       .toArray();
     const dHits = dRows.length ? Number(dRows[0].hits) : 0;
     if (dHits >= 100) {
@@ -719,13 +741,13 @@ export class IssueStateDO extends DurableObject {
     this.sql.exec(
       `INSERT INTO rate_buckets (subnet, window_type, window_key, hits) VALUES (?1, 'hour', ?2, 1)
        ON CONFLICT(subnet, window_type, window_key) DO UPDATE SET hits = hits + 1`,
-      subnet,
+      subnetHmacKey,
       hourKey,
     );
     this.sql.exec(
       `INSERT INTO rate_buckets (subnet, window_type, window_key, hits) VALUES (?1, 'day', ?2, 1)
        ON CONFLICT(subnet, window_type, window_key) DO UPDATE SET hits = hits + 1`,
-      subnet,
+      subnetHmacKey,
       dayKey,
     );
     return { allowed: true, hour_hits: hHits + 1, day_hits: dHits + 1 };
@@ -919,7 +941,12 @@ export default {
           ? Number(request.headers.get("X-Test-Now-Ms"))
           : Date.now();
 
-      const rateRes = await doStub.checkRateBucket(subnet, nowMs);
+      // S-6: Compute daily-salted HMAC subnet prefix upfront so zero plaintext /24 or /48 subnet ever enters DO SQLite
+      const utcDate = new Date(nowMs).toISOString().slice(0, 10);
+      const daySalt = await hmacSha256Hex(env.REPORT_HMAC_MASTER_SALT || "fallback-salt", utcDate);
+      const subHash = (await hmacSha256Hex(daySalt, subnet)).slice(0, 16);
+
+      const rateRes = await doStub.checkRateBucket(subHash, nowMs);
       if (!rateRes.allowed) {
         return jsonResp({ error: "rate_limited", window: rateRes.window }, 429);
       }
@@ -964,10 +991,6 @@ export default {
         await sha256Hex(`${clean.platform_or_distro}|${clean.step_code}|${clean.error_class}|${clean.error_line_normalized}`)
       ).slice(0, 16);
       const fp = `${clean.project}:${majorMinor}:${fpHash}`;
-
-      const utcDate = new Date(nowMs).toISOString().slice(0, 10);
-      const daySalt = await hmacSha256Hex(env.REPORT_HMAC_MASTER_SALT || "fallback-salt", utcDate);
-      const subHash = (await hmacSha256Hex(daySalt, subnet)).slice(0, 16);
 
       const rec = await doStub.recordReportFingerprint({
         fp,
@@ -1421,20 +1444,93 @@ export default {
           return jsonResp({ ok: true, final_status: "ci_red_escalated" }, 200);
         }
 
-        if (body.action === "retry_merge" && row.status === "approved_waiting_ci") {
-          const res = await executePassPipeline(env, row);
-          return jsonResp(res, 200);
+        if (body.action === "retry_merge") {
+          if (row.status !== "approved_waiting_ci") {
+            return jsonResp({ error: "retry_merge_not_allowed", current_status: row.status }, 409);
+          }
+          const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
+          const prRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${row.repo}/pulls/${row.pr_number}`);
+          const mState = prRes.ok ? String(prRes.data?.mergeable_state || "").toLowerCase() : "unknown";
+          const curRetries = Number(row.merge_retry_count || 0);
+
+          const escalateBlockedMerge = async (retryCnt, stateLabel) => {
+            await tagIssueNeedsHuman(ghBase, botTok, row.repo, row.issue_number || row.pr_number);
+            const escId = await enqueueEscalation(env, {
+              repo: row.repo,
+              issue_or_pr: row.pr_number,
+              kind: "merge_blocked_or_retry_cap",
+              summary: `PR #${row.pr_number} 无法自动合并 (mergeable_state=${stateLabel}, retries=${retryCnt})`,
+              url: row.pr_html_url,
+            });
+            await env.AUDIT_DB.prepare(
+              `UPDATE review_queue SET status = 'merge_blocked_escalated', merge_retry_count = ?1, updated_at = ?2 WHERE review_id = ?3`,
+            )
+              .bind(retryCnt, new Date().toISOString(), reviewId)
+              .run();
+            await writeAuditLog(env, {
+              audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
+              endpoint: "/api/review",
+              mode: "retry_merge_escalated",
+              repo: row.repo,
+              issue_or_pr: row.pr_number,
+              status: "merge_blocked_escalated",
+              request_json: JSON.stringify({ review_id: reviewId, mergeable_state: stateLabel, retries: retryCnt }),
+              response_json: JSON.stringify({ escalation_id: escId }),
+            });
+            return jsonResp(
+              {
+                ok: true,
+                final_status: "merge_blocked_escalated",
+                mergeable_state: stateLabel,
+                merge_retry_count: retryCnt,
+                escalation_id: escId,
+              },
+              200,
+            );
+          };
+
+          // P0-d: Do NOT retry on dirty or blocked mergeable_state, and cap retries at 5 without rewriting cto-audit
+          if (mState === "dirty" || mState === "blocked" || curRetries >= 5) {
+            return escalateBlockedMerge(curRetries, mState || "unknown");
+          }
+
+          const nextRetries = curRetries + 1;
+          await env.AUDIT_DB.prepare(`UPDATE review_queue SET merge_retry_count = ?1, updated_at = ?2 WHERE review_id = ?3`)
+            .bind(nextRetries, new Date().toISOString(), reviewId)
+            .run();
+
+          const res = await executePassPipeline(env, { ...row, merge_retry_count: nextRetries }, { skipStatusWrite: true });
+          if (res.final_status === "approved_waiting_ci" && nextRetries >= 5) {
+            return escalateBlockedMerge(nextRetries, mState || "retry_cap_5");
+          }
+          return jsonResp({ ...res, merge_retry_count: nextRetries }, 200);
         }
 
-        // @OWNER Tier-3 decision from Feishu ("过" or "不过")
+        // @OWNER Tier-3 decision from Feishu ("过" or "不过") — P0-c: ONLY status === 'awaiting_owner' and single-use!
         if (body.owner_decision) {
           const dec = String(body.owner_decision).trim();
           if (dec !== "过" && dec !== "不过") {
             return jsonResp({ error: "invalid_owner_decision" }, 400);
           }
-          await env.AUDIT_DB.prepare(`UPDATE review_queue SET owner_decision = ?1, updated_at = ?2 WHERE review_id = ?3`)
+          if (row.status !== "awaiting_owner" || (row.owner_decision && String(row.owner_decision).trim() !== "")) {
+            return jsonResp(
+              {
+                error: "owner_decision_not_allowed",
+                current_status: row.status,
+                already_decided: Boolean(row.owner_decision && String(row.owner_decision).trim() !== ""),
+              },
+              409,
+            );
+          }
+          const claimRes = await env.AUDIT_DB.prepare(
+            `UPDATE review_queue SET owner_decision = ?1, updated_at = ?2
+             WHERE review_id = ?3 AND status = 'awaiting_owner' AND (owner_decision IS NULL OR owner_decision = '')`,
+          )
             .bind(dec, new Date().toISOString(), reviewId)
             .run();
+          if (!claimRes?.meta?.changes) {
+            return jsonResp({ error: "owner_decision_conflict" }, 409);
+          }
 
           if (dec === "过") {
             const res = await executePassPipeline(env, row);
@@ -1484,8 +1580,20 @@ export default {
           return jsonResp({ error: "invalid_verdict" }, 400);
         }
 
-        // 1) PASS
+        // 1) PASS — P1-b: Worker independently verifies CI is green on head_sha before accepting pass!
         if (verdict === "pass") {
+          const ciCheck = await inspectCommitCiState(env, row.repo, row.head_sha);
+          if (ciCheck.ci_state !== "green") {
+            return jsonResp(
+              {
+                error: "ci_not_green",
+                ci_state: ciCheck.ci_state,
+                pending_checks: ciCheck.pending_checks,
+                failed_checks: ciCheck.failed_checks,
+              },
+              409,
+            );
+          }
           await env.AUDIT_DB.prepare(
             `UPDATE review_queue SET hermes_verdict = 'pass', hermes_reason = ?1, updated_at = ?2 WHERE review_id = ?3`,
           )
@@ -1651,27 +1759,37 @@ export default {
         const mIss = headRef.match(/^autofix\/issue-(\d+)/);
         const issNum = mIss ? Number(mIss[1]) : null;
         const nowIso = new Date().toISOString();
-        await env.AUDIT_DB.prepare(
-          `INSERT INTO review_queue (review_id, repo, pr_number, issue_number, head_sha, branch, pr_html_url, diff_url, status, fix_rounds, ci_fail_count, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending_hermes', 0, 0, ?9, ?9)
-           ON CONFLICT(repo, pr_number) DO UPDATE SET
-             head_sha = excluded.head_sha,
-             branch = excluded.branch,
-             status = CASE WHEN review_queue.status IN ('merged', 'voided') THEN 'pending_hermes' ELSE review_queue.status END,
-             updated_at = excluded.updated_at`,
-        )
-          .bind(
-            reviewId,
-            repo,
-            Number(pr.number),
-            issNum,
-            headSha,
-            headRef,
-            String(pr.html_url || `https://github.com/${repo}/pull/${pr.number}`),
-            String(pr.diff_url || `https://github.com/${repo}/pull/${pr.number}.diff`),
-            nowIso,
+        const prHtmlUrl = String(pr.html_url || `https://github.com/${repo}/pull/${pr.number}`);
+        const diffUrl = String(pr.diff_url || `https://github.com/${repo}/pull/${pr.number}.diff`);
+
+        const existingRow = await env.AUDIT_DB.prepare(`SELECT * FROM review_queue WHERE repo = ?1 AND pr_number = ?2`)
+          .bind(repo, Number(pr.number))
+          .first();
+
+        if (!existingRow) {
+          await env.AUDIT_DB.prepare(
+            `INSERT INTO review_queue (review_id, repo, pr_number, issue_number, head_sha, branch, pr_html_url, diff_url, status, fix_rounds, ci_fail_count, merge_retry_count, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending_hermes', 0, 0, 0, ?9, ?9)`,
           )
-          .run();
+            .bind(reviewId, repo, Number(pr.number), issNum, headSha, headRef, prHtmlUrl, diffUrl, nowIso)
+            .run();
+        } else if (action === "synchronize" && existingRow.last_bot_fix_sha && existingRow.last_bot_fix_sha === headSha) {
+          // S-4 exception: Bot's own automated fix commit preserves pending_hermes & fix_rounds
+          await env.AUDIT_DB.prepare(
+            `UPDATE review_queue SET head_sha = ?1, branch = ?2, updated_at = ?3 WHERE review_id = ?4`,
+          )
+            .bind(headSha, headRef, nowIso, existingRow.review_id)
+            .run();
+        } else if (!["merged", "voided"].includes(existingRow.status) || action === "reopened") {
+          // S-4: External synchronize resets non-merged/voided rows back to pending_hermes, preserving fix_rounds & clearing prior decision
+          await env.AUDIT_DB.prepare(
+            `UPDATE review_queue
+             SET head_sha = ?1, branch = ?2, status = 'pending_hermes', hermes_verdict = NULL, owner_decision = NULL, merge_retry_count = 0, updated_at = ?3
+             WHERE review_id = ?4`,
+          )
+            .bind(headSha, headRef, nowIso, existingRow.review_id)
+            .run();
+        }
       }
 
       await writeAuditLog(env, {

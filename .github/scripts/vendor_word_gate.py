@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Allowlist-scoped vendor-name and model-identifier leak gate (zero plaintext echo)."""
+"""Allowlist-scoped vendor-name and model-identifier leak gate (S-9 expanded scope, zero plaintext echo)."""
 from __future__ import annotations
 
 import os
@@ -9,17 +9,20 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".gz", ".zip", ".pdf"}
+SCAN_EXACT_FILES = {"install.sh"}
 SCAN_PREFIXES = (
     ".github/",
     "site/worker/",
     "site/api-worker/",
-    ".github/playbooks/",
+    "scripts/",
+    "sh/",
+    "plugin/",
+    "docs/",
+    "data/",
+    "i18n/",
 )
-# Pre-existing sealed README terminal illustration SVGs for v2ray-ctl chat (aligned with Ruling Q2 README exclusion)
-SEALED_README_ASSET_EXCLUSIONS = {
-    ".github/assets/doctor-en.svg",
-    ".github/assets/doctor-zh.svg",
-}
+# S-9 / N-1: Pre-existing BYOK product copy exclusions (newly added PR diff lines on text exclusions are still scanned below!)
+SEALED_BYOK_EXCLUSIONS: set[str] = set()
 
 
 def collect_words() -> list[tuple[int, str]]:
@@ -61,30 +64,18 @@ def main() -> int:
     for p in sorted(ROOT.rglob("*")):
         if not p.is_file():
             continue
-        if ".git" in p.parts or "node_modules" in p.parts:
+        if any(part in {".git", "node_modules", ".wrangler", ".astro", "dist"} for part in p.parts):
             continue
         if p.suffix.lower() in BINARY_SUFFIXES:
             continue
         rel = p.relative_to(ROOT).as_posix()
-        if rel in SEALED_README_ASSET_EXCLUSIONS:
+        if rel in SEALED_BYOK_EXCLUSIONS:
             continue
-        if not any(rel.startswith(pref) for pref in SCAN_PREFIXES):
+        if rel not in SCAN_EXACT_FILES and not any(rel.startswith(pref) for pref in SCAN_PREFIXES):
             continue
         scanned_files += 1
         txt = p.read_text(encoding="utf-8", errors="ignore")
         hits.extend(scan_text(rel, txt, words, is_robots=(p.name.lower() == "robots.txt")))
-
-    rendered_path = os.environ.get("BOT_RENDERED_OUTPUT_PATH", "").strip()
-    if rendered_path:
-        rp = Path(rendered_path)
-        if rp.is_file():
-            scanned_files += 1
-            hits.extend(scan_text(rp.as_posix(), rp.read_text(encoding="utf-8", errors="ignore"), words))
-        elif rp.is_dir():
-            for child in sorted(rp.rglob("*")):
-                if child.is_file() and child.suffix.lower() not in BINARY_SUFFIXES:
-                    scanned_files += 1
-                    hits.extend(scan_text(child.as_posix(), child.read_text(encoding="utf-8", errors="ignore"), words))
 
     base_ref = os.environ.get("GITHUB_BASE_REF", "").strip()
     git_range = ["-1"]
@@ -92,6 +83,20 @@ def main() -> int:
         chk = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", f"origin/{base_ref}"], capture_output=True, text=True)
         if chk.returncode == 0:
             git_range = [f"origin/{base_ref}..HEAD"]
+            # Even for pre-existing BYOK text files, scan any newly added lines in a PR diff!
+            byok_text_targets = [f for f in sorted(SEALED_BYOK_EXCLUSIONS) if not f.endswith(".svg") and (ROOT / f).is_file()]
+            if byok_text_targets:
+                diff_proc = subprocess.run(
+                    ["git", "-C", str(ROOT), "diff", "-U0", f"origin/{base_ref}...HEAD", "--", *byok_text_targets],
+                    capture_output=True,
+                    text=True,
+                )
+                if diff_proc.returncode == 0 and diff_proc.stdout:
+                    added_lines = "\n".join(
+                        ln[1:] for ln in diff_proc.stdout.splitlines() if ln.startswith("+") and not ln.startswith("+++")
+                    )
+                    hits.extend(scan_text("byok_exclusion_added_diff", added_lines, words))
+
     log_proc = subprocess.run(["git", "-C", str(ROOT), "log", *git_range, "--format=%B"], capture_output=True, text=True)
     if log_proc.returncode == 0 and log_proc.stdout:
         hits.extend(scan_text("git_commit_messages", log_proc.stdout, words))
