@@ -2,98 +2,224 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://merlinv2ray.com/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/" />
   </url>
   <url>
+    <loc>https://merlinv2ray.com/guides/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/tx-ax6000-tianxuan/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/tx-ax6000-tianxuan/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/tx-ax6000-tianxuan/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/tx-ax6000-tianxuan/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/tx-ax6000-tianxuan/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/merlin-vless-reality-xray/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/merlin-vless-reality-xray/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/merlin-vless-reality-xray/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/merlin-vless-reality-xray/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/merlin-vless-reality-xray/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/subscription-fail-dns-fix/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/subscription-fail-dns-fix/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/subscription-fail-dns-fix/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/subscription-fail-dns-fix/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/subscription-fail-dns-fix/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/guides/just-my-socks-merlin-router/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/just-my-socks-merlin-router/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/just-my-socks-merlin-router/" />
+  </url>
+  <url>
+    <loc>https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/guides/just-my-socks-merlin-router/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/guides/just-my-socks-merlin-router/" />
+  </url>
+  <url>
     <loc>https://merlinv2ray.com/research/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/research/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/research/split-horizon-dns-tcp-tunnel/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/split-horizon-dns-tcp-tunnel/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/split-horizon-dns-tcp-tunnel/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/split-horizon-dns-tcp-tunnel/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/split-horizon-dns-tcp-tunnel/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/split-horizon-dns-tcp-tunnel/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/research/kernel-abi-hardware-compatibility-matrix/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/kernel-abi-hardware-compatibility-matrix/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/kernel-abi-hardware-compatibility-matrix/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/kernel-abi-hardware-compatibility-matrix/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/kernel-abi-hardware-compatibility-matrix/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/transactional-jffs-upgrade-isolation/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/research/reality-tls-transparent-gateway-verification/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/reality-tls-transparent-gateway-verification/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/reality-tls-transparent-gateway-verification/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/research/reality-tls-transparent-gateway-verification/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/research/reality-tls-transparent-gateway-verification/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/ai/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/ai/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/ai/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/ai/" />
   </url>
   <url>
     <loc>https://merlinv2ray.com/en/ai/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://merlinv2ray.com/ai/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://merlinv2ray.com/en/ai/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://merlinv2ray.com/ai/" />

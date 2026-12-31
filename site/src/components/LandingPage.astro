@@ -4,6 +4,7 @@ import Wrapper from "@/components/fundations/containers/Wrapper.astro";
 import Text from "@/components/fundations/elements/Text.astro";
 import SectionTitle from "@/components/global/SectionTitle.astro";
 import { COPY, PLATFORMS, ROUTER_MODELS } from "@/data/copy";
+import { ROUTER_GUIDES } from "@/data/guides";
 import releaseManifest from "../../../data/release_manifest.json";
 import fieldGuidesData from "../../../data/field_guides.json";
 
@@ -355,11 +356,63 @@ const jsonLd = [
     </Wrapper>
   </section>
 
-  <!-- 06 / Crawl-Depth-1 Router SSH Field Runbooks & Zenodo DOI Reports -->
+  {!isPages && (
+    <section id="guides" class="border-b border-muted py-20">
+      <Wrapper>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <SectionTitle
+            eyebrow={lang === "zh" ? "06 / 热门机型与协议实战教程" : "06 / ROUTER MODEL & PROTOCOL SETUP GUIDES"}
+            title={lang === "zh" ? "分清芯片架构与固件代际，八篇实战教程对号入座。" : "Eight model-specific setup guides across Wi-Fi 7, Filogic, HND, and Legacy ARM."}
+          />
+          <a
+            href={`${basePath}/${lang === "zh" ? "" : "en/"}guides/`}
+            class="font-mono text-xs font-semibold text-accent underline underline-offset-4 hover:text-foreground"
+          >
+            {lang === "zh" ? "查看全部 8 篇机型与协议教程 ->" : "View all 8 router setup guides ->"}
+          </a>
+        </div>
+        <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+          {ROUTER_GUIDES.map((rg) => (
+            <a
+              href={`${basePath}/${lang === "zh" ? "" : "en/"}guides/${rg.slug}/`}
+              class="group flex flex-col justify-between rounded-xl border border-muted bg-surface p-6 transition-colors hover:border-foreground"
+            >
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                  <span class="font-semibold text-accent">{rg.code}</span>
+                  <span class="text-muted-foreground">{lang === "zh" ? rg.categoryZh : rg.categoryEn}</span>
+                </div>
+                <h3 class="mt-2 text-base font-semibold text-foreground group-hover:underline underline-offset-4">
+                  {lang === "zh" ? rg.h1Zh : rg.h1En}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {lang === "zh" ? rg.leadZh : rg.leadEn}
+                </p>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-muted pt-3 font-mono text-xs">
+                <span class="text-muted-foreground">
+                  {rg.primaryPackages.map((pid) => `merlinray_${pid}.tar.gz`).join(" / ")}
+                </span>
+                <span class="font-semibold text-foreground">
+                  {lang === "zh" ? "查看选包与教程 ->" : "Open Guide ->"}
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </Wrapper>
+    </section>
+  )}
+
+  <!-- Crawl-Depth-1 Router SSH Field Runbooks & Zenodo DOI Reports -->
   <section id="runbooks" class="py-20">
     <Wrapper>
       <SectionTitle
-        eyebrow={lang === "zh" ? "06 / 路由器 SSH 排障实操手册" : "06 / ROUTER SSH TROUBLESHOOTING RUNBOOKS"}
+        eyebrow={
+          isPages
+            ? lang === "zh" ? "06 / 路由器 SSH 排障实操手册" : "06 / ROUTER SSH TROUBLESHOOTING RUNBOOKS"
+            : lang === "zh" ? "07 / 路由器 SSH 排障实操手册" : "07 / ROUTER SSH TROUBLESHOOTING RUNBOOKS"
+        }
         title={lang === "zh" ? "四篇一线路由器 SSH 诊断与防断网实操指南。" : "Four router SSH diagnostics and anti-blackhole field guides."}
       />
       <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">

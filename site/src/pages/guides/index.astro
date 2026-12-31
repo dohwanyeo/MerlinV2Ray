@@ -1,0 +1,11 @@
+---
+import RouterGuidesPortal from "@/components/RouterGuidesPortal.astro";
+
+const isPages = import.meta.env.PUBLIC_SITE_TARGET === "pages";
+---
+<RouterGuidesPortal
+  lang="zh"
+  pathSuffix="guides/"
+  canonicalOrigin={isPages ? "https://merlinv2ray.com" : undefined}
+  noindex={isPages}
+/>

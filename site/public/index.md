@@ -41,6 +41,15 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 4. **万一节点失效或者不想用了卸载，会不会导致家里上不了网？** 不会。节点意外挂掉时每 2 分钟巡检会自动恢复宽带默认 DNS，停用或卸载也会干干净净还原网络设置。
 
 ## 排障手册与开源归档
+- 分机型与协议实战教程总览 (8 篇): https://merlinv2ray.com/guides/
+  - [RG-2026-01: 华硕小旋风 / 小旋风 Pro 科学上网教程与三代芯片离线安装包对照](https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/)
+  - [RG-2026-02: 华硕天选路由器 TX-AX6000 官改科学上网设置与 mtk 离线包安装教程](https://merlinv2ray.com/guides/tx-ax6000-tianxuan/)
+  - [RG-2026-03: 华硕 RT-BE88U / RT-BE86U / GT-BE98 等 Wi-Fi 7 机型 3006.102 梅林与官改科学上网指南](https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/)
+  - [RG-2026-04: 华硕 RT-AX86U / Pro、RT-AX88U / Pro 与 GT-AX6000 梅林科学上网完整教程](https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/)
+  - [RG-2026-05: 经典神机 RT-AC86U 与 RT-AC68U / AC88U / R7000 梅林 384/386 科学上网指南](https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/)
+  - [RG-2026-06: 华硕梅林与官改软件中心配置 VLESS Reality / Xray 无广告科学上网完整教程](https://merlinv2ray.com/guides/merlin-vless-reality-xray/)
+  - [RG-2026-07: 梅林科学上网插件订阅更新失败、DNS 污染与手机连 Wi-Fi 不走代理修复指南](https://merlinv2ray.com/guides/subscription-fail-dns-fix/)
+  - [RG-2026-08: 搬瓦工官方 Just My Socks 导入华硕梅林与官改路由器完整设置教程](https://merlinv2ray.com/guides/just-my-socks-merlin-router/)
 - 路由器 SSH 排障手册: https://merlinv2ray.com/research/
 - AI 自动代装说明: https://merlinv2ray.com/ai/
 - 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25817912)

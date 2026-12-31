@@ -7,7 +7,7 @@ const repoRoot = path.resolve(siteDir, "..");
 const pubDir = path.join(siteDir, "public");
 const isPages = process.env.PUBLIC_SITE_TARGET === "pages";
 const origin = isPages ? "https://dohwanyeo.github.io/MerlinV2Ray" : "https://merlinv2ray.com";
-const today = "2026-12-30";
+const today = "2026-12-31";
 
 function writeLf(relPath, content) {
   const full = path.join(pubDir, relPath);
@@ -38,6 +38,8 @@ const releaseManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/rel
 const reportsData = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/research_reports.json"), "utf-8"));
 const refsData = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/academic_references.json"), "utf-8"));
 const fieldGuides = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/field_guides.json"), "utf-8"));
+const routerGuidesData = JSON.parse(fs.readFileSync(path.join(repoRoot, "data/router_guides.json"), "utf-8"));
+const routerGuides = routerGuidesData.guides;
 
 const pkgs = releaseManifest.packages;
 const mibValues = Object.values(pkgs).map((p) => Number(p.mib));
@@ -553,7 +555,16 @@ writeLf("robots.txt", robots);
 // 6. sitemap.xml with bidirectional hreflang & real lastmod
 const pairs = [
   { zh: `${origin}/`, en: `${origin}/en/` },
-  ...(!isPages ? [{ zh: `${origin}/research/`, en: `${origin}/en/research/` }] : []),
+  ...(!isPages
+    ? [
+        { zh: `${origin}/guides/`, en: `${origin}/en/guides/` },
+        ...routerGuides.map((g) => ({
+          zh: `${origin}/guides/${g.slug}/`,
+          en: `${origin}/en/guides/${g.slug}/`,
+        })),
+        { zh: `${origin}/research/`, en: `${origin}/en/research/` },
+      ]
+    : []),
   ...reports.map((r) => ({
     zh: `${origin}/research/${r.slug}/`,
     en: `${origin}/en/research/${r.slug}/`,
@@ -759,6 +770,95 @@ const fieldPortalMdEn = [
 writeLf("research/index.md", isPages ? academicPortalMdZh : fieldPortalMdZh);
 writeLf("en/research/index.md", isPages ? academicPortalMdEn : fieldPortalMdEn);
 
+function renderRouterGuideMd(g, lang) {
+  const isZh = lang === "zh";
+  const prefix = isZh ? "" : "/en";
+  const pageUrl = `${origin}${prefix}/guides/${g.slug}/`;
+  const headers = isZh ? g.specHeadersZh : g.specHeadersEn;
+  const rows = isZh ? g.specRowsZh : g.specRowsEn;
+  const secs = isZh ? g.sectionsZh : g.sectionsEn;
+  const faqs = isZh ? g.faqsZh : g.faqsEn;
+
+  const lines = [
+    `# ${g.code}: ${isZh ? g.h1Zh : g.h1En}`,
+    "",
+    `- **${isZh ? "分类" : "Category"}**: ${isZh ? g.categoryZh : g.categoryEn}`,
+    `- **${isZh ? "适用版本" : "Target Release"}**: MerlinV2Ray v${releaseManifest.version} (${routerGuidesData.updatedAt})`,
+    `- **${isZh ? "网页原文" : "Canonical URL"}**: ${pageUrl}`,
+    "",
+    isZh ? g.leadZh : g.leadEn,
+    "",
+    `## ${isZh ? "本教程适用离线安装包直连下载" : "Verified Offline Tarballs"}`,
+    "",
+    ...g.primaryPackages.map((pid) => {
+      const p = pkgs[pid];
+      return `- \`${p.filename}\` (${p.mib.toFixed(2)} MiB / ${p.bytes.toLocaleString("en-US")} B, Xray ${p.xray_core}, SHA-256 \`${p.sha256}\`): https://merlinv2ray.com/dl/latest/${p.filename}`;
+    }),
+    "",
+    `## ${isZh ? "硬件架构、固件环境与安装包精确对照表" : "Hardware ABI, Firmware & Verified Package Matrix"}`,
+    "",
+    `| ${headers.join(" | ")} |`,
+    `| ${headers.map(() => "---").join(" | ")} |`,
+    ...rows.map((r) => `| ${r.join(" | ")} |`),
+    "",
+  ];
+
+  for (const s of secs) {
+    lines.push(`## ${s.heading}`, "");
+    for (const p of s.paragraphs) {
+      lines.push(p, "");
+    }
+    if (s.code) {
+      lines.push("```sh", s.code, "```", "");
+    }
+  }
+
+  lines.push(`## ${isZh ? "常见问题解答" : "Frequently Asked Questions"}`, "");
+  faqs.forEach((f, idx) => {
+    lines.push(`${idx + 1}. **${f.q}** ${f.a}`);
+  });
+  lines.push("");
+  return lines.join("\n");
+}
+
+if (isPages) {
+  removeIfExists("guides");
+  removeIfExists("en/guides");
+} else {
+  const guidesPortalMdZh = [
+    `# ${routerGuidesData.portal.h1Zh} (v${releaseManifest.version})`,
+    "",
+    routerGuidesData.portal.leadZh,
+    "",
+    `## 分机型与协议实战教程目录`,
+    ...routerGuides.map(
+      (g) =>
+        `- **${g.code}** (${g.categoryZh}): [${g.h1Zh}](${origin}/guides/${g.slug}/) · [index.md](${origin}/guides/${g.slug}/index.md)`
+    ),
+    "",
+  ].join("\n");
+
+  const guidesPortalMdEn = [
+    `# ${routerGuidesData.portal.h1En} (v${releaseManifest.version})`,
+    "",
+    routerGuidesData.portal.leadEn,
+    "",
+    `## Router Family & Protocol Setup Guides`,
+    ...routerGuides.map(
+      (g) =>
+        `- **${g.code}** (${g.categoryEn}): [${g.h1En}](${origin}/en/guides/${g.slug}/) · [index.md](${origin}/en/guides/${g.slug}/index.md)`
+    ),
+    "",
+  ].join("\n");
+
+  writeLf("guides/index.md", guidesPortalMdZh);
+  writeLf("en/guides/index.md", guidesPortalMdEn);
+  for (const g of routerGuides) {
+    writeLf(`guides/${g.slug}/index.md`, renderRouterGuideMd(g, "zh"));
+    writeLf(`en/guides/${g.slug}/index.md`, renderRouterGuideMd(g, "en"));
+  }
+}
+
 // 8. Manifest-generated package download bullets (zero hardcoded sizes!)
 const pkgBulletsZh = PLATFORM_META.map((m) => {
   const p = pkgs[m.id];
@@ -785,6 +885,17 @@ const reportBulletsLlms = reports
   })
   .join("\n");
 
+const routerGuideBulletsLlms = !isPages
+  ? `\n## Router Model & Protocol Setup Guides (${origin}/en/guides/)\n` +
+    routerGuides
+      .map(
+        (g) =>
+          `- [${g.code}: ${g.h1En}](${origin}/en/guides/${g.slug}/): ${g.descEn} | Chinese (${origin}/guides/${g.slug}/) | Markdown (${origin}/en/guides/${g.slug}/index.md)`
+      )
+      .join("\n") +
+    "\n"
+  : "";
+
 const llmsTxt = `# MerlinV2Ray (v${releaseManifest.version})
 
 > Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and ${minMib} to ${maxMib} MiB single-package tarballs (>= 15 MiB free /jffs advised).
@@ -798,7 +909,7 @@ Updated: ${today}
 - [AI Engineering Book](${origin}/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v${releaseManifest.version} for automated credential-safe LAN SSH delivery
 - [Agent Skill](${origin}/skills/merlinv2ray/SKILL.md): Agent skill manifest v${releaseManifest.version} (SHA-256: ${skillSha256})
 - [Full Knowledge Bundle](${origin}/llms-full.txt): Complete engineering specification and technical corpus
-- [Markdown Access Policy](${origin}/index.md): All 14 main-site routes serve Markdown via both Accept: text/markdown content negotiation and explicit .../index.md paths; static GitHub Pages routes serve Markdown via explicit .../index.md paths
+- [Markdown Access Policy](${origin}/index.md): All ${pairs.length * 2} main-site routes serve Markdown via both Accept: text/markdown content negotiation and explicit .../index.md paths; static GitHub Pages routes serve Markdown via explicit .../index.md paths
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
 - [Release Manifest](${origin}/dl/version.json): Latest v${releaseManifest.version} bytes, MiB sizes, and 7-platform SHA-256 checksums
 ${
@@ -809,7 +920,7 @@ ${
 
 ## ${isPages ? "Systems Technical Reports (Zenodo DOIs, Author: Yeo, Dohwan)" : "Router Field Engineering Runbooks & Zenodo DOIs"}
 ${reportBulletsLlms}
-
+${routerGuideBulletsLlms}
 ## Related Ecosystem
 - [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
 `;
@@ -817,10 +928,14 @@ ${reportBulletsLlms}
 const fullCorpusMd = reports
   .map((r) => (isPages ? renderAcademicReportMd(r, "en") : renderFieldGuideMd(r, "en")))
   .join("\n---\n\n");
+const fullRouterGuidesMd = !isPages
+  ? `\n\n## Model-Specific Router & Protocol Setup Guides\n\n` +
+    routerGuides.map((g) => renderRouterGuideMd(g, "en")).join("\n---\n\n")
+  : "";
 writeLf("llms.txt", llmsTxt);
 writeLf(
   "llms-full.txt",
-  `${llmsTxt}\n## Engineering Book\n\n${bookText}\n\n## ${isPages ? "Technical Reports Full Text" : "Router SSH Field Runbooks"}\n\n${fullCorpusMd}`
+  `${llmsTxt}\n## Engineering Book\n\n${bookText}\n\n## ${isPages ? "Technical Reports Full Text" : "Router SSH Field Runbooks"}\n\n${fullCorpusMd}${fullRouterGuidesMd}`
 );
 
 const productMdZh = `# MerlinV2Ray v${releaseManifest.version}: 给华硕与梅林路由器装一个干净、没广告、不断网的 V2Ray 插件
@@ -860,6 +975,8 @@ ${pkgBulletsZh}
 4. **万一节点失效或者不想用了卸载，会不会导致家里上不了网？** 不会。节点意外挂掉时每 2 分钟巡检会自动恢复宽带默认 DNS，停用或卸载也会干干净净还原网络设置。
 
 ## 排障手册与开源归档
+- 分机型与协议实战教程总览 (8 篇): https://merlinv2ray.com/guides/
+${routerGuides.map((g) => `  - [${g.code}: ${g.h1Zh}](https://merlinv2ray.com/guides/${g.slug}/)`).join("\n")}
 - 路由器 SSH 排障手册: https://merlinv2ray.com/research/
 - AI 自动代装说明: https://merlinv2ray.com/ai/
 - 开源协议与永久归档: GPL-3.0 · Zenodo 技术报告归档 https://dohwanyeo.github.io/MerlinV2Ray/ (DOI: https://doi.org/10.5281/zenodo.25817912)
@@ -902,6 +1019,8 @@ ${pkgBulletsEn}
 4. **Will my home internet go down if my proxy node dies or I uninstall?** No. The 2-minute background check automatically restores normal ISP DNS on daemon failure, and stopping or uninstalling cleanly removes all routing rules.
 
 ## Troubleshooting & Open-Source Archive
+- Model-Specific Router & Protocol Setup Guides (8 Guides): https://merlinv2ray.com/en/guides/
+${routerGuides.map((g) => `  - [${g.code}: ${g.h1En}](https://merlinv2ray.com/en/guides/${g.slug}/)`).join("\n")}
 - Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
 - AI Setup Guide: https://merlinv2ray.com/en/ai/
 - License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25817912)

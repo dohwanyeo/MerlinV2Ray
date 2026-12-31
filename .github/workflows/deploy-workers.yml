@@ -12,6 +12,7 @@ on:
       - "data/research_reports.json"
       - "data/academic_references.json"
       - "data/field_guides.json"
+      - "data/router_guides.json"
       - "data/version.json.sig"
       - "data/sha256sum.txt.sig"
       - "plugin/merlinray/res/release-pubkey.pem"

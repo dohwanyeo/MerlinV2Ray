@@ -1,0 +1,322 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Wrapper from "@/components/fundations/containers/Wrapper.astro";
+import {
+  type RouterGuideEntry,
+  ROUTER_GUIDES_UPDATED_AT,
+  getRouterGuideBySlug,
+} from "@/data/guides";
+import releaseManifest from "../../../data/release_manifest.json";
+import fieldGuidesData from "../../../data/field_guides.json";
+
+interface Props {
+  guide: RouterGuideEntry;
+  lang: "zh" | "en";
+}
+
+const { guide, lang } = Astro.props;
+const langPrefix = lang === "zh" ? "" : "/en";
+const pathSuffix = `guides/${guide.slug}/`;
+const canonicalUrl = `https://merlinv2ray.com${langPrefix}/${pathSuffix}`;
+const portalUrl = `https://merlinv2ray.com${langPrefix}/guides/`;
+
+const pageTitle = lang === "zh" ? guide.titleZh : guide.titleEn;
+const pageDesc = lang === "zh" ? guide.descZh : guide.descEn;
+const h1Text = lang === "zh" ? guide.h1Zh : guide.h1En;
+const leadText = lang === "zh" ? guide.leadZh : guide.leadEn;
+const specHeaders = lang === "zh" ? guide.specHeadersZh : guide.specHeadersEn;
+const specRows = lang === "zh" ? guide.specRowsZh : guide.specRowsEn;
+const sections = lang === "zh" ? guide.sectionsZh : guide.sectionsEn;
+const faqs = lang === "zh" ? guide.faqsZh : guide.faqsEn;
+
+const pkgMap = releaseManifest.packages as Record<
+  string,
+  { filename: string; mib: number; bytes: number; xray_core: string; sha256: string }
+>;
+const relatedEntries = guide.relatedGuides
+  .map((s) => getRouterGuideBySlug(s))
+  .filter((x): x is RouterGuideEntry => Boolean(x));
+const runbooksMap = fieldGuidesData.guides as Record<
+  string,
+  { code: string; h1Zh: string; h1En: string; summaryZh: string; summaryEn: string }
+>;
+const linkedRunbook = runbooksMap[guide.relatedRunbook];
+
+const jsonLdBlocks = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "MerlinV2Ray",
+        item: `https://merlinv2ray.com${langPrefix}/`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: lang === "zh" ? "机型与协议教程" : "Router Setup Guides",
+        item: portalUrl,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: h1Text,
+        item: canonicalUrl,
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "@id": `${canonicalUrl}#guide`,
+    headline: h1Text,
+    description: pageDesc,
+    url: canonicalUrl,
+    image: "https://merlinv2ray.com/og.png",
+    datePublished: ROUTER_GUIDES_UPDATED_AT,
+    dateModified: ROUTER_GUIDES_UPDATED_AT,
+    inLanguage: lang === "zh" ? "zh-CN" : "en",
+    proficiencyLevel: "Beginner",
+    dependencies: `MerlinV2Ray v${releaseManifest.version}, Asuswrt-Merlin / KoolCenter Software Center`,
+    author: {
+      "@type": "Person",
+      name: "Yeo, Dohwan",
+      url: "https://github.com/dohwanyeo",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "MerlinV2Ray Project",
+      url: "https://merlinv2ray.com/",
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "@id": `${canonicalUrl}#faq`,
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.a,
+      },
+    })),
+  },
+];
+---
+<BaseLayout
+  lang={lang}
+  title={pageTitle}
+  description={pageDesc}
+  pathSuffix={pathSuffix}
+  jsonLdBlocks={jsonLdBlocks}
+>
+  <article class="py-12 lg:py-20">
+    <Wrapper class="max-w-4xl">
+      <!-- Breadcrumb -->
+      <nav aria-label="Breadcrumb" class="font-mono text-xs text-muted-foreground">
+        <a href={`${langPrefix}/`} class="underline underline-offset-4 hover:text-foreground">
+          {lang === "zh" ? "首页" : "Home"}
+        </a>
+        <span class="mx-2">/</span>
+        <a href={`${langPrefix}/guides/`} class="underline underline-offset-4 hover:text-foreground">
+          {lang === "zh" ? "机型与协议教程" : "Router Setup Guides"}
+        </a>
+        <span class="mx-2">/</span>
+        <span class="text-foreground">{guide.code}</span>
+      </nav>
+
+      <!-- Header -->
+      <header class="mt-6 border-b-2 border-foreground pb-8">
+        <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+          <span class="rounded-md bg-foreground px-2.5 py-1 font-bold text-background">
+            {guide.code}
+          </span>
+          <span class="rounded-md border border-muted bg-surface px-2.5 py-1 font-semibold text-accent">
+            {lang === "zh" ? guide.categoryZh : guide.categoryEn}
+          </span>
+          <span class="rounded-md border border-muted bg-surface px-2.5 py-1 text-muted-foreground">
+            MerlinV2Ray v{releaseManifest.version} · {ROUTER_GUIDES_UPDATED_AT}
+          </span>
+        </div>
+
+        <h1 class="mt-4 text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+          {h1Text}
+        </h1>
+
+        <p class="mt-5 rounded-xl border border-muted bg-surface p-5 text-sm leading-relaxed text-foreground sm:text-base">
+          {leadText}
+        </p>
+
+        <!-- Verified Direct Offline Tarball Box -->
+        <div class="mt-6 rounded-xl border-2 border-foreground bg-surface p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold uppercase tracking-wider text-accent">
+              {lang === "zh"
+                ? `本教程适用离线安装包直连下载 (v${releaseManifest.version} · 免改软件中心直接上传)`
+                : `VERIFIED v${releaseManifest.version} OFFLINE PACKAGES FOR THIS GUIDE`}
+            </span>
+            <a
+              href="https://merlinv2ray.com/dl/latest/sha256sum.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              sha256sum.txt
+            </a>
+          </div>
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {guide.primaryPackages.map((pid) => {
+              const p = pkgMap[pid];
+              if (!p) return null;
+              return (
+                <div class="flex flex-col justify-between rounded-lg border border-muted bg-background p-3.5">
+                  <div class="flex items-center justify-between gap-2 font-mono text-xs">
+                    <span class="rounded bg-foreground px-2 py-0.5 font-bold text-background">{pid}</span>
+                    <span class="text-muted-foreground">
+                      {p.mib.toFixed(2)} MiB ({p.bytes.toLocaleString("en-US")} B) · Xray {p.xray_core}
+                    </span>
+                  </div>
+                  <div class="mt-2 font-mono text-[11px] text-muted-foreground" style="overflow-wrap:anywhere">
+                    SHA-256: {p.sha256.slice(0, 24)}...
+                  </div>
+                  <div class="mt-3">
+                    <a
+                      href={`https://merlinv2ray.com/dl/latest/${p.filename}`}
+                      class="inline-flex items-center rounded-md bg-foreground px-3 py-1.5 font-mono text-xs font-semibold text-background transition-opacity hover:opacity-90"
+                    >
+                      {lang === "zh" ? `下载 ${p.filename}` : `Download ${p.filename}`}
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      <!-- Hardware / Configuration Matrix Table -->
+      <section id="spec-matrix" class="mt-10">
+        <h2 class="text-xl font-bold tracking-tight text-foreground">
+          {lang === "zh" ? "硬件架构、固件环境与安装包精确对照表" : "Hardware ABI, Firmware & Verified Package Matrix"}
+        </h2>
+        <div class="mt-4 max-w-full overflow-x-auto rounded-xl border border-muted bg-surface">
+          <table class="w-full min-w-[520px] border-collapse text-left text-xs sm:text-sm">
+            <thead class="border-b border-muted bg-background font-mono text-xs text-muted-foreground">
+              <tr>
+                {specHeaders.map((h) => (
+                  <th class="px-4 py-3 font-semibold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-muted">
+              {specRows.map((row) => (
+                <tr>
+                  {row.map((cell, cIdx) => (
+                    <td class={`px-4 py-3 ${cIdx === 0 ? "font-mono font-semibold text-foreground" : cIdx === 3 ? "font-mono text-xs text-foreground" : "text-muted-foreground"}`}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Deep Technical Sections -->
+      <div class="mt-10 space-y-8">
+        {sections.map((sec, idx) => (
+          <section class="rounded-xl border border-muted bg-surface p-6 space-y-3.5">
+            <h2 class="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              {sec.heading}
+            </h2>
+            {sec.paragraphs.map((para) => (
+              <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">{para}</p>
+            ))}
+            {sec.code && (
+              <div class="mt-3">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="font-mono text-xs font-semibold text-muted-foreground">
+                    {lang === "zh" ? "路由器 SSH 终端执行命令" : "Router LAN SSH Commands"}
+                  </span>
+                  <button
+                    type="button"
+                    data-copy-code={`guide-code-${idx}`}
+                    class="cursor-pointer rounded-md border border-foreground px-2.5 py-1 font-mono text-xs font-semibold text-foreground hover:bg-foreground hover:text-background"
+                  >
+                    {lang === "zh" ? "复制命令" : "Copy"}
+                  </button>
+                </div>
+                <pre id={`guide-code-${idx}`} class="overflow-x-auto rounded-lg bg-foreground p-4 font-mono text-xs leading-relaxed text-background"><code>{sec.code}</code></pre>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <!-- FAQ Section -->
+      <section id="faq" class="mt-12 border-t border-muted pt-10">
+        <h2 class="text-xl font-bold tracking-tight text-foreground">
+          {lang === "zh" ? "本机型与场景常见问题解答" : "Frequently Asked Questions"}
+        </h2>
+        <div class="mt-5 space-y-4">
+          {faqs.map((f) => (
+            <div class="rounded-xl border border-muted bg-surface p-5">
+              <h3 class="text-base font-semibold text-foreground">{f.q}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <!-- Related Guides & Underlying SSH Runbook -->
+      <section id="related" class="mt-12 border-t border-muted pt-10">
+        <h2 class="text-xl font-bold tracking-tight text-foreground">
+          {lang === "zh" ? "关联机型教程与现场 SSH 诊断手册" : "Related Router Guides & SSH Diagnostics"}
+        </h2>
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {relatedEntries.map((rel) => (
+            <a
+              href={`${langPrefix}/guides/${rel.slug}/`}
+              class="group rounded-xl border border-muted bg-surface p-5 transition-colors hover:border-foreground"
+            >
+              <span class="font-mono text-xs font-semibold text-accent">{rel.code}</span>
+              <h3 class="mt-1.5 text-sm font-semibold text-foreground group-hover:underline underline-offset-4">
+                {lang === "zh" ? rel.h1Zh : rel.h1En}
+              </h3>
+            </a>
+          ))}
+          {linkedRunbook && (
+            <a
+              href={`${langPrefix}/research/${guide.relatedRunbook}/`}
+              class="group rounded-xl border-2 border-foreground bg-surface p-5 transition-colors hover:border-accent"
+            >
+              <span class="font-mono text-xs font-semibold text-accent">{linkedRunbook.code} · SSH RUNBOOK</span>
+              <h3 class="mt-1.5 text-sm font-semibold text-foreground group-hover:underline underline-offset-4">
+                {lang === "zh" ? linkedRunbook.h1Zh : linkedRunbook.h1En}
+              </h3>
+            </a>
+          )}
+        </div>
+      </section>
+    </Wrapper>
+  </article>
+
+  <script is:inline>
+    document.querySelectorAll("[data-copy-code]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var id = btn.getAttribute("data-copy-code");
+        var el = id ? document.getElementById(id) : null;
+        if (!el || !navigator.clipboard) return;
+        var orig = btn.textContent;
+        navigator.clipboard.writeText((el.textContent || "").trim()).then(function() {
+          btn.textContent = "OK";
+          setTimeout(function() { btn.textContent = orig; }, 1500);
+        });
+      });
+    });
+  </script>
+</BaseLayout>

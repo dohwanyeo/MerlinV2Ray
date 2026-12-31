@@ -2,18 +2,25 @@ import modelsData from "../../data/models.json";
 import releaseManifest from "../../data/release_manifest.json";
 import reportsData from "../../data/research_reports.json";
 import fieldGuidesData from "../../data/field_guides.json";
+import routerGuidesData from "../../data/router_guides.json";
 
 const REPO_RELEASE_BASE = "https://github.com/dohwanyeo/MerlinV2Ray/releases";
 const CANONICAL_HOST = "merlinv2ray.com";
 const ORIGIN = `https://${CANONICAL_HOST}`;
 const REPORTS = reportsData.reports;
 const REPORT_SLUGS = REPORTS.map((r) => r.slug);
+const ROUTER_GUIDES = routerGuidesData.guides;
+const GUIDE_SLUGS = ROUTER_GUIDES.map((g) => g.slug);
 
 const HTML_ROUTES = new Set([
   "/",
   "/en/",
   "/ai/",
   "/en/ai/",
+  "/guides/",
+  "/en/guides/",
+  ...GUIDE_SLUGS.map((s) => `/guides/${s}/`),
+  ...GUIDE_SLUGS.map((s) => `/en/guides/${s}/`),
   "/research/",
   "/en/research/",
   ...REPORT_SLUGS.map((s) => `/research/${s}/`),
@@ -24,6 +31,10 @@ const SLASHLESS_HTML_DIRS = new Set([
   "/en",
   "/ai",
   "/en/ai",
+  "/guides",
+  "/en/guides",
+  ...GUIDE_SLUGS.map((s) => `/guides/${s}`),
+  ...GUIDE_SLUGS.map((s) => `/en/guides/${s}`),
   "/research",
   "/en/research",
   ...REPORT_SLUGS.map((s) => `/research/${s}`),
@@ -267,6 +278,19 @@ function searchAll(rawQ) {
     }
   }
 
+  for (const g of ROUTER_GUIDES) {
+    const hay = `${g.code} ${g.slug} ${g.categoryZh} ${g.categoryEn} ${g.titleZh} ${g.titleEn} ${g.h1Zh} ${g.h1En} ${g.descZh} ${g.descEn} ${g.matchedModels.join(" ")} ${g.primaryPackages.join(" ")}`.toLowerCase();
+    if (!tokens.length || tokens.some((t) => hay.includes(t))) {
+      matches.push({
+        type: "router_setup_guide",
+        title: `${g.code}: ${g.h1En}`,
+        summary: g.descEn,
+        source_url: `${ORIGIN}/en/guides/${g.slug}/`,
+        zh_url: `${ORIGIN}/guides/${g.slug}/`,
+      });
+    }
+  }
+
   for (const r of REPORTS) {
     const fg = fieldGuidesData.guides[r.slug];
     const hay = `${r.reportNumber} ${r.slug} ${r.titleEn} ${r.titleZh} ${r.keywords.join(" ")} ${fg.code} ${fg.h1En} ${fg.h1Zh} ${fg.summaryEn} ${fg.summaryZh}`.toLowerCase();
@@ -383,6 +407,7 @@ function handleRestApi(request, url) {
       version: releaseManifest.version,
       models_count: modelsData.length,
       packages_count: Object.keys(releaseManifest.packages).length,
+      guides_count: ROUTER_GUIDES.length,
       reports_count: REPORTS.length,
     });
   }

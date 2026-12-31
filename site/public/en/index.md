@@ -41,6 +41,15 @@ curl -4fsSL https://merlinv2ray.com/sh | sh
 4. **Will my home internet go down if my proxy node dies or I uninstall?** No. The 2-minute background check automatically restores normal ISP DNS on daemon failure, and stopping or uninstalling cleanly removes all routing rules.
 
 ## Troubleshooting & Open-Source Archive
+- Model-Specific Router & Protocol Setup Guides (8 Guides): https://merlinv2ray.com/en/guides/
+  - [RG-2026-01: Asus TUF Gaming Router Setup Guide: TUF-AX4200Q (mtk) vs TUF-AX3000 / V2 (hnd) vs TUF-BE6500 (ipq64)](https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/)
+  - [RG-2026-02: Asus TX-AX6000 & MediaTek Filogic (mtk) Router V2Ray / Xray Offline Setup Guide](https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/)
+  - [RG-2026-03: Asus Wi-Fi 7 (3006.102) Merlin & KoolCenter V2Ray / Xray Setup Guide: RT-BE88U, RT-BE86U & GT-BE98](https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/)
+  - [RG-2026-04: Asus RT-AX86U / Pro, RT-AX88U / Pro & GT-AX6000 Asuswrt-Merlin V2Ray / Xray Setup Guide](https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/)
+  - [RG-2026-05: Classic Router Guide: RT-AC86U (64-bit hnd_v8) vs RT-AC68U, AC88U & R7000 (Linux 2.6.36 Go 1.23 arm)](https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/)
+  - [RG-2026-06: Configuring VLESS Reality & Xray Transparent Proxy on Asuswrt-Merlin & KoolCenter](https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/)
+  - [RG-2026-07: Troubleshooting Merlin Router Subscription Sync Failures, DNS Poisoning & Mobile Bypass](https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/)
+  - [RG-2026-08: Running Just My Socks on Asuswrt-Merlin & KoolCenter Routers with Automatic IP Sync](https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/)
 - Router SSH Troubleshooting Guides: https://merlinv2ray.com/en/research/
 - AI Setup Guide: https://merlinv2ray.com/en/ai/
 - License & Permanent Archive: GPL-3.0 · Systems Architecture Archive https://dohwanyeo.github.io/MerlinV2Ray/en/ (DOI: https://doi.org/10.5281/zenodo.25817912)
