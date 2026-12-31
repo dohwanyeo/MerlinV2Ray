@@ -1,0 +1,84 @@
+name: "路由器诊断与新机型适配 / Router Diagnostics & Model Intake"
+description: "提交梅林与软件中心插件故障诊断、新机型收录申请或文档反馈（附脱敏 --doctor 输出）"
+title: "[Router] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 安全提示 / Security Warning
+        **严禁在本表单中粘贴真实密码、节点分享链接（`vmess://` / `vless://` / `ss://` / `trojan://`）、真实 UUID、订阅地址或私钥内容！**
+        **NEVER paste live passwords, node share URIs, real UUIDs, subscription URLs, or private keys into a public GitHub Issue.**
+
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: "问题类型 / Issue Type"
+      description: "请选择最符合当前反馈的分类 / Select the primary issue category"
+      options:
+        - "安装失败"
+        - "新机型适配"
+        - "文档错误"
+        - "其它"
+    validations:
+      required: true
+
+  - type: input
+    id: router_model
+    attributes:
+      label: "路由器型号 / Router Model"
+      placeholder: "RT-AX86U Pro / RT-BE88U / GT-AX6000"
+    validations:
+      required: true
+
+  - type: input
+    id: firmware_version
+    attributes:
+      label: "固件类型与版本号 / Firmware Build"
+      placeholder: "KoolCenter 3004.388.8_2 / Asuswrt-Merlin 改版"
+    validations:
+      required: true
+
+  - type: input
+    id: plugin_version
+    attributes:
+      label: "插件版本号 / Plugin Version"
+      placeholder: "v1.0.15"
+    validations:
+      required: true
+
+  - type: input
+    id: vendor
+    attributes:
+      label: "设备品牌 / Device Vendor (新机型适配选填 / Optional)"
+      placeholder: "ASUS / Netgear"
+    validations:
+      required: false
+
+  - type: input
+    id: soc
+    attributes:
+      label: "芯片平台或 SoC / SoC Model (新机型适配选填 / Optional)"
+      placeholder: "BCM4912 / BCM6764 / MT7986A / IPQ8072A"
+    validations:
+      required: false
+
+  - type: textarea
+    id: doctor_output
+    attributes:
+      label: "脱敏 --doctor 诊断输出 / Sanitized --doctor Output"
+      description: "请通过局域网 SSH 执行 sh /koolshare/scripts/mr_status.sh probe（或安装脚本 --doctor），粘贴脱敏诊断输出"
+      placeholder: |
+        ARCH=aarch64
+        KERNEL=4.19.294
+        PLATFORM_DETECTED=hnd_v8
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: "补充现象说明 / Additional Context"
+      description: "简述分流模式（GFW / 大陆白名单 / 全局）及具体现象（请勿粘贴任何节点地址或订阅链接）"
+    validations:
+      required: false

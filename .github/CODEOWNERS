@@ -1,0 +1,13 @@
+/.github/ @dohwanyeo
+/.github/playbooks/ @dohwanyeo
+/tests/ @dohwanyeo
+/ci/ @dohwanyeo
+/plugin/ @dohwanyeo
+/plugin/merlinray/install.sh @dohwanyeo
+/plugin/merlinray/res/release-pubkey.pem @dohwanyeo
+/sh/ @dohwanyeo
+/sh/install.sh @dohwanyeo
+/install.sh @dohwanyeo
+/scripts/ @dohwanyeo
+/site/ @dohwanyeo
+/data/release_manifest.json @dohwanyeo
