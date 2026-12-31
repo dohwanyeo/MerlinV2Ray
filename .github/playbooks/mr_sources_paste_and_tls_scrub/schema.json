@@ -1,0 +1,11 @@
+{
+  "input_kind": {
+    "type": "enum",
+    "values": [
+      "sub_url",
+      "share_uri",
+      "outbound_json",
+      "insecure_tls_rejected"
+    ]
+  }
+}

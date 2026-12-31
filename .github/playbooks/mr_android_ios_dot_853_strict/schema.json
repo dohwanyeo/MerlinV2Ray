@@ -1,0 +1,10 @@
+{
+  "device_os": {
+    "type": "enum",
+    "values": [
+      "android_private_dns",
+      "ios_dot_profile",
+      "both"
+    ]
+  }
+}

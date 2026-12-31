@@ -1,0 +1,18 @@
+{
+  "mode": {
+    "type": "enum",
+    "values": [
+      "gfw",
+      "chn",
+      "global"
+    ]
+  },
+  "topic": {
+    "type": "enum",
+    "values": [
+      "no_aaaa_by_design",
+      "browser_doh_bypass",
+      "udp_443_quic"
+    ]
+  }
+}

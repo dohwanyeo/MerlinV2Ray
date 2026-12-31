@@ -1,0 +1,10 @@
+{
+  "missing_field": {
+    "type": "enum",
+    "values": [
+      "doctor_output",
+      "router_model",
+      "firmware_build"
+    ]
+  }
+}

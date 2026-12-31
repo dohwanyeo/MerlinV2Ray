@@ -1,0 +1,18 @@
+{
+  "routing_mode": {
+    "type": "enum",
+    "values": [
+      "gfw",
+      "chn",
+      "global"
+    ]
+  },
+  "symptom": {
+    "type": "enum",
+    "values": [
+      "dns_timeout",
+      "watchdog_backoff",
+      "port_7914_closed"
+    ]
+  }
+}
