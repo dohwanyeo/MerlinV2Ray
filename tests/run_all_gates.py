@@ -74,6 +74,23 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
             exp_faq_rec = f"`{rec_mib} MiB`"
             if exp_faq_range not in faq_blk or exp_faq_rec not in faq_blk:
                 fail(f"B5: {rname} FAQ4 numbers do not match dist computed values ({exp_faq_range}, {exp_faq_rec}):\n{faq_blk.strip()}")
+        zh_full = (ROOT / "README.md").read_text(encoding="utf-8")
+        en_full = (ROOT / "README.en.md").read_text(encoding="utf-8")
+        copy_full = (ROOT / "site/src/data/copy.ts").read_text(encoding="utf-8")
+        exp_zh_pre = f"不少于 **`{rec_mib} MiB`**（单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`，余量用于升级前完整快照校验）"
+        exp_en_pre = f"at least **`{rec_mib} MiB`** free `/jffs` space (`{min_mib:.2f} ~ {max_mib:.2f} MiB` tarball plus backup snapshot headroom)"
+        if exp_zh_pre not in zh_full or f"单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB` 轻量落地" not in zh_full:
+            fail(f"B5/C1: README.md prerequisite or intro MiB range does not match dist ({min_mib:.2f} ~ {max_mib:.2f} MiB, {rec_mib} MiB)")
+        if exp_en_pre not in en_full or f"compact `{min_mib:.2f} ~ {max_mib:.2f} MiB` offline archives" not in en_full:
+            fail(f"B5/C1: README.en.md prerequisite or intro MiB range does not match dist ({min_mib:.2f} ~ {max_mib:.2f} MiB, {rec_mib} MiB)")
+        for copy_tok, exp_cnt in (
+            (f"{min_mib:.2f} 至 {max_mib:.2f} MiB", 3),
+            (f"{min_mib:.2f}~{max_mib:.2f} MiB", 2),
+            (f"Upload {min_mib:.2f}-{max_mib:.2f} MiB offline packages", 1),
+            (f"{min_mib:.2f} to {max_mib:.2f} MiB", 2),
+        ):
+            if copy_full.count(copy_tok) != exp_cnt:
+                fail(f"B5/C1: site/src/data/copy.ts expected {exp_cnt}x {copy_tok!r}, found {copy_full.count(copy_tok)}")
         for plat in PLATFORMS:
             tar_path = dist / f"merlinray_{plat}.tar.gz"
             if not tar_path.exists():
@@ -109,6 +126,11 @@ def gate1_softcenter_contract(check_dist: bool) -> None:
                 expected_valid = ROGSOFT_ENDPOINT_MAP[plat]
                 if expected_valid not in norm_tags:
                     fail(f"{tar_path.name} .valid {valid_tags} fails package_supports({expected_valid})")
+    stale_re = re.compile(r"6\.[1]3\s*(?:~|-|至|to)\s*7\.[2]6")
+    for srel in ("README.md", "README.en.md", "site/src/data/copy.ts", "RELEASE_NOTES.md", "books/BOOK.md"):
+        sp = ROOT / srel
+        if sp.is_file() and stale_re.search(sp.read_text(encoding="utf-8")):
+            fail(f"C1: outdated MiB range still present in {srel}")
     print("[PASS] Gate 1: SoftCenter offline installer contract & dual anti-block rules verified.")
 
 

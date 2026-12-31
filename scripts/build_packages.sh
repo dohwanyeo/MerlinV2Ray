@@ -328,6 +328,13 @@ if rm_zh_path.is_file():
     if n_zh != 1:
         sys.exit("README.md missing FAQ4_DIST_SIZE_START/END markers")
     zh_txt = re.sub(r"单包 `[0-9.]+ ~ [0-9.]+ MiB` 轻量落地", f"单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB` 轻量落地", zh_txt)
+    zh_txt, n_zh_pre = re.subn(
+        r"不少于 \*\*`[0-9]+ MiB`\*\*（单包 `[0-9.]+ ~ [0-9.]+ MiB`，余量用于升级前完整快照校验）",
+        f"不少于 **`{rec_mib} MiB`**（单包 `{min_mib:.2f} ~ {max_mib:.2f} MiB`，余量用于升级前完整快照校验）",
+        zh_txt,
+    )
+    if n_zh_pre != 1:
+        sys.exit("README.md missing prerequisite MiB range line")
     rm_zh_path.write_text(zh_txt.replace("\r\n", "\n"), encoding="utf-8")
 
 rm_en_path = repo_root / "README.en.md"
@@ -349,7 +356,25 @@ if rm_en_path.is_file():
     if n_en != 1:
         sys.exit("README.en.md missing FAQ4_DIST_SIZE_START/END markers")
     en_txt = re.sub(r"compact `[0-9.]+ ~ [0-9.]+ MiB` offline archives", f"compact `{min_mib:.2f} ~ {max_mib:.2f} MiB` offline archives", en_txt)
+    en_txt, n_en_pre = re.subn(
+        r"at least \*\*`[0-9]+ MiB`\*\* free `/jffs` space \(`[0-9.]+ ~ [0-9.]+ MiB` tarball plus backup snapshot headroom\)",
+        f"at least **`{rec_mib} MiB`** free `/jffs` space (`{min_mib:.2f} ~ {max_mib:.2f} MiB` tarball plus backup snapshot headroom)",
+        en_txt,
+    )
+    if n_en_pre != 1:
+        sys.exit("README.en.md missing prerequisite MiB range line")
     rm_en_path.write_text(en_txt.replace("\r\n", "\n"), encoding="utf-8")
+
+copy_ts_path = repo_root / "site/src/data/copy.ts"
+if copy_ts_path.is_file():
+    cp_txt = copy_ts_path.read_text(encoding="utf-8")
+    cp_txt, nc1 = re.subn(r"[0-9]+\.[0-9]+ 至 [0-9]+\.[0-9]+ MiB", f"{min_mib:.2f} 至 {max_mib:.2f} MiB", cp_txt)
+    cp_txt, nc2 = re.subn(r"[0-9]+\.[0-9]+~[0-9]+\.[0-9]+ MiB", f"{min_mib:.2f}~{max_mib:.2f} MiB", cp_txt)
+    cp_txt, nc3 = re.subn(r"Upload [0-9]+\.[0-9]+-[0-9]+\.[0-9]+ MiB offline packages", f"Upload {min_mib:.2f}-{max_mib:.2f} MiB offline packages", cp_txt)
+    cp_txt, nc4 = re.subn(r"[0-9]+\.[0-9]+ to [0-9]+\.[0-9]+ MiB", f"{min_mib:.2f} to {max_mib:.2f} MiB", cp_txt)
+    if (nc1, nc2, nc3, nc4) != (3, 2, 1, 2):
+        sys.exit(f"site/src/data/copy.ts MiB range replacement count mismatch: {(nc1, nc2, nc3, nc4)}")
+    copy_ts_path.write_text(cp_txt.replace("\r\n", "\n"), encoding="utf-8")
 PY
 
 SIGN_KEY_TMP=""

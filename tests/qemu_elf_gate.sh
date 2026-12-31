@@ -379,7 +379,7 @@ verify_packaged_tarball() {
 		printf '#!/bin/sh\nexec "%s" "$@"\n' "${xray_exec}" > "${xwrap}"
 	fi
 	chmod 0755 "${xwrap}"
-	generate_and_test_uri_configs "${plat}" "${unpack}/merlinray/scripts" "${xwrap}" "0" "${unpack}/uri_cfgs" 
+	generate_and_test_uri_configs "${plat}" "${unpack}/merlinray/scripts" "${xwrap}" "0" "${unpack}/uri_cfgs"
 
 	# 3. Live socket binding (/proc/net/{tcp,udp}) + end-to-end DNS UDP->TCP tunnel query check!
 	python3 "${TMP_DIR}/loopback_dns_e2e.py" "${qemu_bin}" "${xray_exec}" "${cdns}" "${TMP_DIR}/gfw_mini.txt" "${TMP_DIR}" "${base_port}"
@@ -394,20 +394,29 @@ verify_packaged_tarball "mtk"    "qemu-aarch64-static" "AArch64" "Xray 26.11.9" 
 verify_packaged_tarball "ipq32"  "qemu-arm-static"     "ARM"     "Xray 26.11.9" "18200"
 verify_packaged_tarball "ipq64"  "qemu-aarch64-static" "AArch64" "Xray 26.11.9" "18220"
 
-# 4. B3 Future-Core Proofing: Download official Xray v26.12.22 (linux-arm64 & linux-amd64) and run `run -test` on flat branch
+# 4. B3/C2 Future-Core Proofing: Download official Xray v26.12.22 (linux-arm64 & linux-amd64), verify pinned SHA-256, and run `run -test` on flat branch
 XRAY_FUTURE_TAG="${XRAY_FUTURE_TAG:-v26.12.22}"
 XRAY_CACHE_DIR="${XRAY_2612_CACHE_DIR:-}"
+XRAY_2612_ARM64_ZIP_SHA256="${XRAY_2612_ARM64_ZIP_SHA256:-8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6}"
+XRAY_2612_AMD64_ZIP_SHA256="${XRAY_2612_AMD64_ZIP_SHA256:-70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e}"
 
 verify_xray_2612_flat() {
-	local arch_label="$1" zip_asset="$2" req_qemu="$3" elf_mach="$4"
+	local arch_label="$1" zip_asset="$2" req_qemu="$3" elf_mach="$4" expected_zip_sha="$5"
 	local dest_dir="${TMP_DIR}/xray2612_${arch_label}"
 	mkdir -p "${dest_dir}"
-	if [ -n "${XRAY_CACHE_DIR}" ] && [ -x "${XRAY_CACHE_DIR}/${arch_label}/xray" ]; then
-		cp -f "${XRAY_CACHE_DIR}/${arch_label}/xray" "${dest_dir}/xray"
+	if [ -n "${XRAY_CACHE_DIR}" ] && [ -f "${XRAY_CACHE_DIR}/${arch_label}/${zip_asset}" ]; then
+		cp -f "${XRAY_CACHE_DIR}/${arch_label}/${zip_asset}" "${dest_dir}/xray.zip"
 	else
 		curl -4fsSL --retry 3 "https://github.com/XTLS/Xray-core/releases/download/${XRAY_FUTURE_TAG}/${zip_asset}" -o "${dest_dir}/xray.zip"
-		python3 -m zipfile -e "${dest_dir}/xray.zip" "${dest_dir}"
 	fi
+	local actual_zip_sha
+	actual_zip_sha="$(sha256sum "${dest_dir}/xray.zip" | awk '{print $1}')"
+	if [ "${actual_zip_sha}" != "${expected_zip_sha}" ]; then
+		echo "[FAIL] C2 SHA-256 mismatch for ${zip_asset}: expected ${expected_zip_sha}, got ${actual_zip_sha}" >&2
+		exit 1
+	fi
+	echo "  -> [C2] Verified ${zip_asset} SHA-256 == ${actual_zip_sha}"
+	python3 -m zipfile -e "${dest_dir}/xray.zip" "${dest_dir}"
 	chmod 0755 "${dest_dir}/xray"
 	local elf_hdr
 	elf_hdr="$(readelf -h "${dest_dir}/xray")"
@@ -438,7 +447,7 @@ verify_xray_2612_flat() {
 	echo "  -> [PASS] Xray 26.12.22 (${arch_label}): vmess/vless/ss flat branch passed run -test (0 allowInsecure), and legacy VLESS vnext rejection confirmed."
 }
 
-verify_xray_2612_flat "arm64" "Xray-linux-arm64-v8a.zip" "qemu-aarch64-static" "AArch64"
-verify_xray_2612_flat "amd64" "Xray-linux-64.zip"        "qemu-x86_64-static"  "X86-64"
+verify_xray_2612_flat "arm64" "Xray-linux-arm64-v8a.zip" "qemu-aarch64-static" "AArch64" "${XRAY_2612_ARM64_ZIP_SHA256}"
+verify_xray_2612_flat "amd64" "Xray-linux-64.zip"        "qemu-x86_64-static"  "X86-64"  "${XRAY_2612_AMD64_ZIP_SHA256}"
 
 echo "[PASS] Gate 3: All 7 final .tar.gz packages + Xray 26.12.22 (arm64 & amd64) flat branch passed parse_single_uri run -test, ELF ABI, Go 1.23/1.27 target check, CLI matrix, and live QEMU DNS tunnel loopback."

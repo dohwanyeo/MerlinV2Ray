@@ -69,7 +69,7 @@ curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
 
 > [!IMPORTANT]
 > **Two Router Prerequisites Before Installing**:
-> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.13 ~ 7.26 MiB` tarball plus backup snapshot headroom).
+> 1. Your router runs Asuswrt-Merlin or KoolCenter modified firmware with **Software Center (`/koolshare`)** and at least **`15 MiB`** free `/jffs` space (`6.16 ~ 7.29 MiB` tarball plus backup snapshot headroom).
 > 2. For 1-line SSH or desktop AI installation, set **Administration -> System -> Enable SSH** to **`LAN Only`**. Prefer WebUI upload? Download your matching `.tar.gz` below and upload it directly in **Software Center -> Offline Install**.
 
 ---
