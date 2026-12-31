@@ -1,4 +1,4 @@
-# FG-2026-02: 67 款华硕与网件改版固件路由器选包核对与内核 ABI 现场自检指南
+# FG-2026-02: 67 款华硕梅林与网件官改路由器科学上网离线包选型与内核位宽自检指南
 
 - **适用版本**: MerlinV2Ray v1.0.2
 - **底层学术档案**: [TR-2026-02 (10.5281/zenodo.25311963)](https://dohwanyeo.github.io/MerlinV2Ray/research/kernel-abi-hardware-compatibility-matrix/)
@@ -26,6 +26,6 @@
 
 ## 第二步：最易踩坑的三大机型速记（TUF-AX3000 / AC68U / 双平台 Wi-Fi 7）
 
-1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.16 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.27 MiB）。
+1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.18 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.29 MiB）。
 
-2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.14 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。
+2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.16 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。

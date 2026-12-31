@@ -1,0 +1,1445 @@
+{
+  "updatedAt": "2026-12-31",
+  "version": "1.0.15",
+  "portal": {
+    "titleZh": "华硕梅林与官改路由器分机型科学上网安装教程总览 (AX86U / BE88U / 天选 / 小旋风 / AC68U) | MerlinV2Ray",
+    "titleEn": "Asuswrt-Merlin & KoolCenter Router Model Setup Guides (Wi-Fi 7, Filogic, HND & Legacy ARM) | MerlinV2Ray",
+    "descZh": "覆盖华硕小旋风 TUF 系列、天选 TX-AX6000、Wi-Fi 7 旗舰 RT-BE88U / GT-BE98、主力 RT-AX86U Pro / GT-AX6000 与老机型 RT-AC86U / AC68U 的 8 篇梅林与官改科学上网离线安装包选型与 VLESS Reality 配置教程（v1.0.15）。",
+    "descEn": "Eight hardware-verified setup guides for Asuswrt-Merlin and KoolCenter routers (v1.0.15): MediaTek Filogic mtk, 32/64-bit Broadcom HND, Wi-Fi 7 3006.102, Linux 2.6.36 legacy ARM, VLESS Reality, DNS recovery, and Just My Socks.",
+    "h1Zh": "华硕梅林与官改路由器分机型科学上网安装与协议实战教程",
+    "h1En": "Model-Specific Asuswrt-Merlin & KoolCenter Router Setup Guides",
+    "leadZh": "同叫“小旋风”或同属 Wi-Fi 7 新机，底层处理器可能横跨联发科 64 位、博通 32 位、博通 64 位与高通四套完全不同的二进制接口。下面 8 篇分机型与分场景实操教程给出精确到字节与 SHA-256 的离线安装包匹配表、软件中心免改脚本直传步骤以及 SSH 现场验活命令。",
+    "leadEn": "Routers sharing similar retail names or Wi-Fi 7 badges often run completely incompatible 32-bit armv7l, 64-bit aarch64, or Linux 2.6.36 userspaces. These eight dedicated guides pair each hardware family and protocol workflow with exact v1.0.15 tarball checksums, Software Center upload steps, and SSH verification commands."
+  },
+  "guides": [
+    {
+      "slug": "tuf-xiaoxuanfeng-pro-mtk",
+      "code": "RG-2026-01",
+      "categoryZh": "热门机型专篇 · TUF 小旋风家族",
+      "categoryEn": "MODEL FAMILY · ASUS TUF GAMING",
+      "titleZh": "华硕小旋风与小旋风 Pro 科学上网教程：TUF-AX4200Q (mtk) / TUF-AX3000 V2 (hnd) / TUF-BE6500 离线包选型 | MerlinV2Ray",
+      "titleEn": "Asus TUF-AX4200Q (mtk), TUF-AX3000 V2 (hnd) & TUF-BE6500 (ipq64) Merlin V2Ray Setup Guide | MerlinV2Ray",
+      "descZh": "为什么华硕小旋风装科学上网离线包容易报架构错误？一表分清小旋风 Pro TUF-AX4200Q (7.29 MiB mtk 包)、初代/V2 小旋风 TUF-AX3000 (7.18 MiB hnd 32位包) 与 Wi-Fi 7 TUF-BE6500 (7.29 MiB ipq64 包) 的刷机要求与安装步骤。",
+      "descEn": "Avoid Exec format error across Asus TUF routers: match TUF-AX4200Q (7.29 MiB mtk), TUF-AX3000 / V2 / BE3600 (7.18 MiB 32-bit hnd), and TUF-BE6500 (7.29 MiB ipq64) with verified KoolCenter offline install steps.",
+      "h1Zh": "华硕小旋风 / 小旋风 Pro 科学上网教程与三代芯片离线安装包对照",
+      "h1En": "Asus TUF Gaming Router Setup Guide: TUF-AX4200Q (mtk) vs TUF-AX3000 / V2 (hnd) vs TUF-BE6500 (ipq64)",
+      "leadZh": "华硕 TUF“小旋风”系列在国内销量极高，但四代小旋风分别采用了联发科 64 位、博通 32 位与高通 64 位三种互不兼容的处理器架构。装错离线包会直接触发软件中心架构拦截或进程无法启动，先看下表对号入座，3 分钟即可在官改或梅林软件中心一次装通。",
+      "leadEn": "The Asus TUF Gaming router lineup spans three incompatible SoC families: MediaTek Filogic 64-bit, Broadcom 32-bit armv7l userspace, and Qualcomm 64-bit Wi-Fi 7. Use the exact hardware table below to pick the right offline tarball and verify transparent routing on first upload.",
+      "primaryPackages": [
+        "mtk",
+        "hnd",
+        "ipq64"
+      ],
+      "matchedModels": [
+        "TUF-AX4200Q",
+        "TUF-AX3000",
+        "TUF-AX3000 V2",
+        "TUF-AX5400",
+        "TUF-BE3600",
+        "TUF-BE6500"
+      ],
+      "specHeadersZh": [
+        "路由器具体型号",
+        "俗称与固件要求",
+        "处理器与系统位宽",
+        "必选离线安装包 (v1.0.15)"
+      ],
+      "specHeadersEn": [
+        "Exact Router Model",
+        "Firmware Environment",
+        "SoC & Userspace ABI",
+        "Required Tarball (v1.0.15)"
+      ],
+      "specRowsZh": [
+        [
+          "TUF-AX4200Q",
+          "小旋风 Pro · 华硕官改",
+          "MT7986A · aarch64 (64位) · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB, 7,643,105 B)"
+        ],
+        [
+          "TUF-AX3000 / V2",
+          "小旋风初代与 V2 · 梅林改版 / 官改",
+          "BCM6750 / BCM6756 · armv7l (32位) · Linux 4.1/4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-AX5400",
+          "TUF 游戏路由 · 梅林改版 / 官改",
+          "BCM6750 · armv7l (32位) · Linux 4.1",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-BE3600",
+          "Wi-Fi 7 小旋风 · 华硕官改 3006.102",
+          "BCM6764L · armv7l (32位) · Linux 4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-BE6500",
+          "Wi-Fi 7 小旋风 Pro · 华硕官改 3006.102",
+          "IPQ5322 · aarch64 (64位) · Linux 5.4",
+          "merlinray_ipq64.tar.gz (7.29 MiB, 7,643,105 B)"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "TUF-AX4200Q",
+          "KoolCenter Modified Asuswrt",
+          "MT7986A · aarch64 (64-bit) · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB, 7,643,105 B)"
+        ],
+        [
+          "TUF-AX3000 / V2",
+          "KoolCenter Merlin / Official Mod",
+          "BCM6750 / BCM6756 · armv7l (32-bit) · Linux 4.1/4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-AX5400",
+          "KoolCenter Merlin / Official Mod",
+          "BCM6750 · armv7l (32-bit) · Linux 4.1",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-BE3600",
+          "KoolCenter 3006.102 Wi-Fi 7",
+          "BCM6764L · armv7l (32-bit) · Linux 4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B)"
+        ],
+        [
+          "TUF-BE6500",
+          "KoolCenter 3006.102 Wi-Fi 7",
+          "IPQ5322 · aarch64 (64-bit) · Linux 5.4",
+          "merlinray_ipq64.tar.gz (7.29 MiB, 7,643,105 B)"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 为什么同样叫“小旋风”，离线安装包却完全不同？",
+          "paragraphs": [
+            "很多新手照搬网上的旧帖给小旋风传 hnd_v8 离线包，结果刚点安装就报错退出。原因很简单：初代 TUF-AX3000、升级款 TUF-AX3000 V2 以及新款 Wi-Fi 7 的 TUF-BE3600 虽然是博通芯片，但它们的固件用户态全部编译为 32 位 armv7l，只能运行 32 位 merlinray_hnd.tar.gz。",
+            "而带“Pro”后缀的 TUF-AX4200Q（注意机身底部铭牌带 Q，双 2.5G 网口国行版）换装了联发科 Filogic 830（MT7986A）四核 64 位处理器与 Linux 5.4 内核，必须安装 merlinray_mtk.tar.gz；到了 Wi-Fi 7 世代的 TUF-BE6500，处理器又换成了高通 IPQ5322 四核 64 位平台，对应 merlinray_ipq64.tar.gz。"
+          ],
+          "code": "uname -m && uname -r && nvram get productid\n# 不想人工核对型号？直接在路由器 SSH 运行自动识别安装：\ncurl -4fsSL https://merlinv2ray.com/sh | sh"
+        },
+        {
+          "heading": "2. 官改或梅林改版固件准备与软件中心直传步骤",
+          "paragraphs": [
+            "所有小旋风国行原厂出厂固件均不带“软件中心”。安装前请确认路由器后台左侧菜单最下方已有“软件中心”图标（TUF-AX3000 / V2 可刷酷友社梅林改版或官改固件，TUF-AX4200Q、TUF-BE3600 与 TUF-BE6500 刷对应机型的 KoolCenter 华硕官改固件），并在“系统管理 -> 系统设置”中确认已开启 JFFS 分区与 SSH 登录。",
+            "由于 MerlinV2Ray 的离线包名（merlinray_*.tar.gz）与内部脚本已做合规处理，你不需要像装老旧插件那样进 SSH 删改 ks_tar_install.sh 关键词屏蔽逻辑。直接进入“软件中心 -> 离线安装”，选中上方表格对应的 .tar.gz 文件点击上传，看到 XU6J03M6 完成标志后刷新页面即可打开纯净无广告面板。"
+          ]
+        },
+        {
+          "heading": "3. 小旋风硬件加速（Runner / HWNAT）与透明分流共存建议",
+          "paragraphs": [
+            "无论是 TUF-AX4200Q 的联发科硬件加速还是 TUF-AX3000 V2 的博通 Flow Cache，MerlinV2Ray 均通过标准 iptables PREROUTING 与 ipset（mr_gfwlist / mr_chnroute）按目的地址精准劫持需代理的 TCP 连接，国内直连流量仍走硬件快转通道，千兆宽带测速不掉速。",
+            "首次配置推荐保持默认的“GFWList 按需分流”模式，在面板单框 mr_sources 中粘贴你的 VLESS Reality 订阅链接或单条节点链接，点击“保存并应用”，等待顶部状态条显示 Xray 与 ChinaDNS-NG 双进程在线且海外连通性探测正常即可。"
+          ]
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Why Asus TUF Routers Split Across Three Incompatible Binary Targets",
+          "paragraphs": [
+            "Uploading a generic 64-bit Broadcom hnd_v8 package onto an Asus TUF router is the single most common cause of installation failure. TUF-AX3000, TUF-AX3000 V2, TUF-AX5400, and the Wi-Fi 7 TUF-BE3600 all ship with a 32-bit armv7l userspace on Broadcom SoCs and require merlinray_hnd.tar.gz.",
+            "By contrast, the dual-2.5G TUF-AX4200Q runs a 64-bit aarch64 Linux 5.4 build on MediaTek Filogic 830 (MT7986A) requiring merlinray_mtk.tar.gz, while TUF-BE6500 runs 64-bit Qualcomm IPQ5322 Linux 5.4 requiring merlinray_ipq64.tar.gz."
+          ],
+          "code": "uname -m && uname -r && nvram get productid\n# Or let the POSIX installer detect sc-endpoint and verify SHA-256 automatically:\ncurl -4fsSL https://merlinv2ray.com/sh | sh"
+        },
+        {
+          "heading": "2. Software Center Prerequisite & Zero-Hack Offline Upload",
+          "paragraphs": [
+            "Factory stock Asus firmware does not include Software Center (/koolshare). Flash the matching KoolCenter modified Asuswrt or Merlin build for your exact TUF model first, and verify Enable JFFS custom scripts is active under Administration -> System.",
+            "Because merlinray_*.tar.gz uses a compliant module identifier, Software Center -> Offline Install accepts the archive directly without editing system filter scripts. Wait for the XU6J03M6 completion marker, refresh the dashboard, and paste your subscription URL or VLESS Reality URI into the unified sources box."
+          ]
+        },
+        {
+          "heading": "3. Keeping Gigabit Domestic Speeds with GFWList & Hardware Acceleration",
+          "paragraphs": [
+            "MerlinV2Ray intercepts only matched ipset TCP flows (mr_gfwlist or non-chnroute destinations) into local port 3333 while leaving domestic LAN-to-WAN traffic on the native kernel fastpath, preserving full gigabit ISP throughput on both MediaTek HWNAT and Broadcom Flow Cache boards."
+          ]
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "海外版 TUF-AX4200（不带 Q）和国行小旋风 Pro TUF-AX4200Q 用同一个包吗？",
+          "a": "两者均搭载联发科 MT7986A（Filogic 830）64 位处理器。只要刷入了带 /koolshare 软件中心且 sc-endpoint 标识为 mtk 的官改固件，均使用 merlinray_mtk.tar.gz；装前可在 SSH 运行 uname -m 确认输出为 aarch64。"
+        },
+        {
+          "q": "TUF-AX3000 V2 上传离线包提示 JFFS 空间不足怎么办？",
+          "a": "TUF-AX3000 V2 对应的 merlinray_hnd.tar.gz 体积为 7.18 MiB，加上升级事务备份建议留出 15 MiB 可用 JFFS 空间。进路由器后台卸载一两个闲置大插件，或在 SSH 清理 /jffs 下残留的历史 syslog 日志即可。"
+        },
+        {
+          "q": "小旋风开启插件后测速国内网速会变慢吗？",
+          "a": "在默认的 GFWList 或大陆白名单模式下，国内流量完全不经过 Xray 用户态进程，直走路由器原厂转发通道，国内视频、游戏与网银测速不受影响。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Why does merlinray_hnd_v8.tar.gz fail to start on TUF-AX3000 or TUF-AX3000 V2?",
+          "a": "Broadcom BCM6750 and BCM6756 firmware builds compile userspace as 32-bit armv7l even on modern kernels. Install the 32-bit merlinray_hnd.tar.gz archive instead."
+        },
+        {
+          "q": "How much free /jffs space do TUF routers need before uploading?",
+          "a": "The TUF packages are 7.18 MiB to 7.29 MiB. Leaving at least 15 MiB of free /jffs space ensures pre-upgrade SHA-256 snapshot backups complete cleanly."
+        },
+        {
+          "q": "Does transparent proxying disable hardware NAT for domestic traffic?",
+          "a": "No. Only connections matching mr_gfwlist or non-mainland CIDR sets are redirected to local port 3333; domestic TCP/UDP traffic stays on the direct kernel forwarding path."
+        }
+      ],
+      "relatedGuides": [
+        "tx-ax6000-tianxuan",
+        "merlin-vless-reality-xray",
+        "subscription-fail-dns-fix"
+      ],
+      "relatedRunbook": "kernel-abi-hardware-compatibility-matrix"
+    },
+    {
+      "slug": "tx-ax6000-tianxuan",
+      "code": "RG-2026-02",
+      "categoryZh": "热门机型专篇 · 联发科天选与魔盒",
+      "categoryEn": "MODEL FAMILY · MEDIATEK FILOGIC",
+      "titleZh": "华硕天选路由器 TX-AX6000 官改科学上网教程与 mtk 离线安装包下载 | MerlinV2Ray",
+      "titleEn": "Asus TX-AX6000 (Filogic 830 MT7986A) KoolCenter V2Ray & Xray Setup Guide | MerlinV2Ray",
+      "descZh": "专为华硕天选游戏路由 TX-AX6000、ROG 魔盒 GS7、ZenWiFi BT8P 与 RT-AX57 Go 编写的官改科学上网设置教程：直下 7.29 MiB merlinray_mtk.tar.gz 离线包，零广告支持 VLESS Reality。",
+      "descEn": "Dedicated setup guide for Asus TX-AX6000, ZenWiFi BT8P, GS7, and RT-AX57 Go on MediaTek Filogic Linux 5.4: verified 7.29 MiB merlinray_mtk.tar.gz package, SHA-256 checksum, and VLESS Reality config.",
+      "h1Zh": "华硕天选路由器 TX-AX6000 官改科学上网设置与 mtk 离线包安装教程",
+      "h1En": "Asus TX-AX6000 & MediaTek Filogic (mtk) Router V2Ray / Xray Offline Setup Guide",
+      "leadZh": "华硕天选路由器（TX-AX6000）凭借双 2.5G 网口与 12nm 联发科 Filogic 830（MT7986A 四核 2.0GHz）处理器低温高能效的表现，成为近年来性价比极高的官改主路由。由于它不是博通芯片，没有传统梅林固件，必须刷入华硕官改固件并搭配联发科 64 位专版 merlinray_mtk.tar.gz 使用。",
+      "leadEn": "Powered by the 12nm quad-core 2.0GHz MediaTek Filogic 830 (MT7986A) with dual 2.5GbE ports and Linux 5.4, the Asus TX-AX6000 runs KoolCenter modified Asuswrt rather than Broadcom Merlin builds and pairs directly with merlinray_mtk.tar.gz.",
+      "primaryPackages": [
+        "mtk"
+      ],
+      "matchedModels": [
+        "TX-AX6000",
+        "TUF-AX4200Q",
+        "RT-AX57 Go",
+        "ZenWiFi BT8P",
+        "GS7 (ROG 魔盒)",
+        "GS-BE7200X"
+      ],
+      "specHeadersZh": [
+        "联发科平台机型",
+        "适用固件环境",
+        "处理器与内核",
+        "离线安装包与 SHA-256 前缀"
+      ],
+      "specHeadersEn": [
+        "MediaTek Router Model",
+        "Compatible Firmware",
+        "SoC & Linux Kernel",
+        "Offline Tarball & SHA-256 Prefix"
+      ],
+      "specRowsZh": [
+        [
+          "TX-AX6000 (天选路由)",
+          "KoolCenter 华硕官改",
+          "MT7986A (4核 2.0GHz) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "TUF-AX4200Q (小旋风 Pro)",
+          "KoolCenter 华硕官改",
+          "MT7986A (4核 2.0GHz) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "RT-AX57 Go (便携旅行路由)",
+          "KoolCenter 华硕官改",
+          "MT7981B (双核 1.3GHz) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "ZenWiFi BT8P / GS7 / GS-BE7200X",
+          "KoolCenter 华硕官改",
+          "MT7988 (Filogic 880) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "TX-AX6000",
+          "KoolCenter Official Mod",
+          "MT7986A (Filogic 830) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "TUF-AX4200Q",
+          "KoolCenter Official Mod",
+          "MT7986A (Filogic 830) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "RT-AX57 Go",
+          "KoolCenter Official Mod",
+          "MT7981B (Filogic 820) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ],
+        [
+          "ZenWiFi BT8P / GS7 / GS-BE7200X",
+          "KoolCenter Official Mod",
+          "MT7988 (Filogic 880) · aarch64 · Linux 5.4",
+          "merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...)"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 天选路由器刷机路线区分：华硕官改 vs OpenWrt",
+          "paragraphs": [
+            "在网上搜“天选路由器科学上网”，很多教程教你拆机或刷 U-Boot 转成 OpenWrt，一旦操作失误极易变砖且失去华硕原厂 AiMesh 2.0、游戏端口优先和手机 App 远程管理功能。如果你只想在保留华硕原厂全套界面与无线驱动的前提下稳定跑透明代理，直接刷 KoolCenter 发布的 TX-AX6000 华硕官改固件（与升级原厂固件一样在网页后台上传 .trx/.w 固件包）是最省心的方案。",
+            "刷好官改并初始化软件中心后，即可直接安装本项目的 merlinray_mtk.tar.gz，无需改动分区表，随时可无损切回原厂固件。"
+          ]
+        },
+        {
+          "heading": "2. 三步离线上传或一行 SSH 自动核验部署",
+          "paragraphs": [
+            "方式一（网页离线安装）：下载 merlinray_mtk.tar.gz（7.29 MiB，精确 7,643,105 B，内置 Xray v26.11.9 与 ChinaDNS-NG 2025.08.09），打开天选路由器后台“软件中心 -> 离线安装”，选择该压缩包上传即可，全程无“非法关键词”拦截。",
+            "方式二（SSH 一行命令）：在“系统管理 -> 系统设置”开启 SSH（默认端口 22）后，粘贴下方命令，脚本会自动检测 mtk 平台标识、校验 RSA-2048 签名与 SHA-256 摘要，并把二进制隔离安装在 /koolshare/merlinray/bin 私有目录："
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh\n# 装完随时跑一次 7914 隧道与端口健康体检：\ncurl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor"
+        },
+        {
+          "heading": "3. Filogic 830 跑 VLESS Reality 的算力优势与双 2.5G 口注意事项",
+          "paragraphs": [
+            "MT7986A 原生带有 ARMv8 Crypto 硬件指令集（AES / SHA1 / SHA256 / PMULL），在 Linux 5.4 64 位环境下运行 VLESS-XTLS-Reality 或 VMess-AEAD-GCM 时单核加密吞吐可轻松跑满千兆宽带，且日常待机温度比老一代博通机型低 10℃ 以上。",
+            "如果你使用了天选路由器的双 2.5G 网口（例如 2.5G WAN 拨号 + 2.5G LAN 接交换机），切换 WAN 口模式或重新 PPPoE 拨号时，固件会自动触发 /jffs/scripts/nat-start 钩子，MerlinV2Ray 会在共享事务锁内自动补齐 MERLINRAY 转发链，无需手动重启插件。"
+          ]
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Keeping Stock Asus AiMesh & Wi-Fi Drivers via KoolCenter Official Mod",
+          "paragraphs": [
+            "Unlike risky bootloader mods that replace Asuswrt with third-party OS images, flashing the KoolCenter Official Mod firmware on TX-AX6000 preserves native Asus Wi-Fi drivers, AiMesh, and dual-2.5GbE port management while exposing /koolshare Software Center."
+          ]
+        },
+        {
+          "heading": "2. Offline Software Center Upload or One-Line SSH Delivery",
+          "paragraphs": [
+            "Download merlinray_mtk.tar.gz (7.29 MiB, 7,643,105 B) and upload it directly in Software Center -> Offline Install, or run the RSA-2048 signature-verified SSH installer below:"
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh\ncurl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor"
+        },
+        {
+          "heading": "3. ARMv8 Crypto Throughput & Dual-2.5G WAN Hook Persistence",
+          "paragraphs": [
+            "Because MediaTek MT7986A and MT7988 expose full ARMv8 hardware AES/GCM and SHA extensions on Linux 5.4 aarch64, Xray v26.11.9 handles high-concurrency VLESS Reality streams at minimal CPU load. On PPPoE reconnects or dual-2.5G WAN transitions, /jffs/scripts/nat-start automatically restores MERLINRAY NAT rules inside a shared transaction lock."
+          ]
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "TX-AX6000 有梅林固件吗？还是只能刷官改？",
+          "a": "Asuswrt-Merlin 上游仅维护博通（Broadcom）芯片机型，联发科芯片的 TX-AX6000 没有梅林固件，刷 KoolCenter 出品的华硕官改固件即可获得完整的软件中心支持并安装 merlinray_mtk.tar.gz。"
+        },
+        {
+          "q": "出差用的便携路由 RT-AX57 Go 也是装这个 mtk 包吗？",
+          "a": "是的。RT-AX57 Go 搭载联发科 MT7981B（64 位 aarch64，Linux 5.4），在酒店连公共 Wi-Fi 中继（WISP 模式）后开启 MerlinV2Ray，随身笔记本和手机连上就能自动分流且零广告。"
+        },
+        {
+          "q": "ROG 魔盒 GS7 和 ZenWiFi BT8P 选哪个离线包？",
+          "a": "这两款联发科 Filogic 880（MT7988）Wi-Fi 7 官改机型同样运行 Linux 5.4 aarch64 用户态，直接安装 merlinray_mtk.tar.gz 即可。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Does TX-AX6000 run Asuswrt-Merlin or KoolCenter Official Mod?",
+          "a": "Upstream Asuswrt-Merlin supports Broadcom SoCs only. TX-AX6000 runs KoolCenter Modified Asuswrt firmware, which provides the exact same /koolshare Software Center API for merlinray_mtk.tar.gz."
+        },
+        {
+          "q": "Can RT-AX57 Go travel routers use the same merlinray_mtk.tar.gz package?",
+          "a": "Yes. RT-AX57 Go (MT7981B aarch64 Linux 5.4) shares the exact same mtk ABI and runs cleanly in hotel WISP repeater or wired WAN modes."
+        },
+        {
+          "q": "Which package matches MT7988 Wi-Fi 7 models like ZenWiFi BT8P or GS7?",
+          "a": "MT7988 (Filogic 880) KoolCenter builds also use 64-bit Linux 5.4 mtk userspace and install merlinray_mtk.tar.gz."
+        }
+      ],
+      "relatedGuides": [
+        "tuf-xiaoxuanfeng-pro-mtk",
+        "rt-be88u-be86u-wifi7",
+        "merlin-vless-reality-xray"
+      ],
+      "relatedRunbook": "kernel-abi-hardware-compatibility-matrix"
+    },
+    {
+      "slug": "rt-be88u-be86u-wifi7",
+      "code": "RG-2026-03",
+      "categoryZh": "热门机型专篇 · Wi-Fi 7 3006.102 世代",
+      "categoryEn": "MODEL FAMILY · WI-FI 7 (3006.102)",
+      "titleZh": "华硕 RT-BE88U / RT-BE86U / GT-BE98 Wi-Fi 7 梅林 3006.102 科学上网插件离线安装教程 | MerlinV2Ray",
+      "titleEn": "Asus RT-BE88U, RT-BE86U & GT-BE98 Wi-Fi 7 (3006.102) Merlin V2Ray / Xray Setup Guide | MerlinV2Ray",
+      "descZh": "适配华硕 3006.102 固件体系的 Wi-Fi 7 科学上网安装指南：涵盖博通 64 位 RT-BE88U / BE86U / GT-BE98 (7.29 MiB hnd_v8)、博通 32 位 BE58U、高通 TUF-BE6500 / BD4 与 MLO 防泄漏设置。",
+      "descEn": "Install clean ad-free V2Ray / Xray on Asus Wi-Fi 7 3006.102 routers: exact package map for RT-BE88U, RT-BE86U, GT-BE98 (7.29 MiB hnd_v8), RT-BE58U (hnd), TUF-BE6500 (ipq64), and ZenWiFi BD4 (ipq32).",
+      "h1Zh": "华硕 RT-BE88U / RT-BE86U / GT-BE98 等 Wi-Fi 7 机型 3006.102 梅林与官改科学上网指南",
+      "h1En": "Asus Wi-Fi 7 (3006.102) Merlin & KoolCenter V2Ray / Xray Setup Guide: RT-BE88U, RT-BE86U & GT-BE98",
+      "leadZh": "进入 Wi-Fi 7 世代后，华硕将固件基线全面升级至 3006.102（支持 MLO 多链路聚合与 SDN 访客网络专业版），同时处理器阵营分化为博通 64 位、博通 32 位、高通 64 位、高通 32 位与联发科 64 位五条分支。许多停更的旧版 386/388 插件在 3006.102 上会出现面板白屏或 DNS 劫持失效，按本篇核对即可一次跑通。",
+      "leadEn": "Asus Wi-Fi 7 routers run the new 3006.102 firmware branch with MLO and SDN Guest Network Pro, while splitting across five distinct CPU/ABI targets. Use this guide to pick the verified v1.0.15 archive for your exact Wi-Fi 7 board and avoid 386/388 legacy plugin incompatibilities.",
+      "primaryPackages": [
+        "hnd_v8",
+        "hnd",
+        "ipq64",
+        "ipq32",
+        "mtk"
+      ],
+      "matchedModels": [
+        "RT-BE88U",
+        "RT-BE86U",
+        "RT-BE96U",
+        "RT-BE92U",
+        "GT-BE98",
+        "GT-BE98 PRO",
+        "ZenWiFi BQ16",
+        "RT-BE58 GO",
+        "RT-BE58U",
+        "TUF-BE3600",
+        "TUF-BE6500",
+        "ZenWiFi BD4"
+      ],
+      "specHeadersZh": [
+        "Wi-Fi 7 路由器型号",
+        "3006.102 固件类型",
+        "处理器与位宽",
+        "对应离线安装包 (v1.0.15)"
+      ],
+      "specHeadersEn": [
+        "Wi-Fi 7 Router Model",
+        "3006.102 Firmware",
+        "SoC & Userspace ABI",
+        "Offline Tarball (v1.0.15)"
+      ],
+      "specRowsZh": [
+        [
+          "RT-BE88U / RT-BE86U / RT-BE96U",
+          "梅林改版 3006.102",
+          "BCM4916 · aarch64 (64位) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "GT-BE98 / GT-BE98 PRO / ZenWiFi BQ16",
+          "官改 / 梅林改版 3006.102",
+          "BCM4916 · aarch64 (64位) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-BE92U / RT-BE58 GO",
+          "梅林改版 3006.102",
+          "BCM6765 / BCM6764 · aarch64 (64位) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-BE58U / TUF-BE3600",
+          "华硕官改 3006.102",
+          "BCM6764L · armv7l (32位) · Linux 4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "TUF-BE6500",
+          "华硕官改 3006.102",
+          "IPQ5322 · aarch64 (64位) · Linux 5.4",
+          "merlinray_ipq64.tar.gz (7.29 MiB)"
+        ],
+        [
+          "ZenWiFi BD4",
+          "华硕官改 3006.102",
+          "IPQ5312 · armv7l (32位) · Linux 5.4",
+          "merlinray_ipq32.tar.gz (7.18 MiB)"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "RT-BE88U / RT-BE86U / RT-BE96U",
+          "KoolCenter Merlin 3006.102",
+          "BCM4916 · aarch64 (64-bit) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "GT-BE98 / GT-BE98 PRO / ZenWiFi BQ16",
+          "Official Mod / Merlin 3006.102",
+          "BCM4916 · aarch64 (64-bit) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-BE92U / RT-BE58 GO",
+          "KoolCenter Merlin 3006.102",
+          "BCM6765 / BCM6764 · aarch64 (64-bit) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-BE58U / TUF-BE3600",
+          "KoolCenter Mod 3006.102",
+          "BCM6764L · armv7l (32-bit) · Linux 4.19",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "TUF-BE6500",
+          "KoolCenter Mod 3006.102",
+          "IPQ5322 · aarch64 (64-bit) · Linux 5.4",
+          "merlinray_ipq64.tar.gz (7.29 MiB)"
+        ],
+        [
+          "ZenWiFi BD4",
+          "KoolCenter Mod 3006.102",
+          "IPQ5312 · armv7l (32-bit) · Linux 5.4",
+          "merlinray_ipq32.tar.gz (7.18 MiB)"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 3006.102 固件软件中心皮肤自适应与合规离线上传",
+          "paragraphs": [
+            "RT-BE88U、GT-BE98 等新机型在 3006.102 固件下分别存在 ROG 暗黑红皮肤、TUF 橙黑皮肤与经典蓝灰皮肤。MerlinV2Ray 的 Module_merlinray.asp 面板原生兼容 3006.102 的 sc_skin 钩子与 skipd 状态存储，并且将实时运行探测缓存写入 /tmp 内存盘（tmpfs），彻底消除高频读写对新机闪存的磨损与 DBus 阻塞。",
+            "需要注意的是：同为入门 Wi-Fi 7，便携款 RT-BE58 GO 运行 64 位 hnd_v8，而桌面款 RT-BE58U 与 TUF-BE3600 运行 32 位 hnd；高通阵营的 ZenWiFi BD4 则是 32 位 ipq32。如果不确定，建议直接在 SSH 执行一行自动安装器，由脚本读取 sc-endpoint 与 uname -m 自动匹配。"
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh"
+        },
+        {
+          "heading": "2. Wi-Fi 7 MLO 多链路、QUIC UDP 443 回退与 DoT 853 拦截",
+          "paragraphs": [
+            "连接 Wi-Fi 7 MLO 网络的新款 iPhone、安卓旗舰机与桌面 Chrome 浏览器默认大量使用 HTTP/3（QUIC，走 UDP 443 端口）和加密私人 DNS（DoT 853 端口）。传统只转 TCP 却不管 UDP 443 与 853 的老插件，在 Wi-Fi 7 手机上经常出现“YouTube 缩略图加载极慢”或“安卓手机完全不走代理”的现象。",
+            "MerlinV2Ray 在 MERLINRAY_FWD 转发链中对命中代理集合的目标自动拒绝 UDP 443（触发浏览器毫秒级无感回退至标准 TCP 443 走 Xray Reality 隧道），同时将局域网 53 端口收归本机 dnsmasq 并拦截绕过路由器的 853 端口（白名单 mr_whitelist 内的自有服务器自动放行），让全屋手机开箱即通。"
+          ]
+        },
+        {
+          "heading": "3. 万兆光口 / 10G SFP+ 环境下的大并发稳定性",
+          "paragraphs": [
+            "RT-BE88U 与 GT-BE98 配备四核 2.6GHz BCM4916 与 2GB 大内存，配合万兆 SFP+ 或双 10G 电口。MerlinV2Ray 内置的 ChinaDNS-NG 2025.08.09 采用带会话生命周期复用（?life=）的本地 127.0.0.1:7914 TCP 隧道向 Xray 查询海外域名，避免高并发短连接耗尽 conntrack 表项。"
+          ]
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Native 3006.102 Software Center Skin Compatibility & tmpfs Runtime State",
+          "paragraphs": [
+            "Asuswrt-Merlin 3006.102 updates the WebUI skin architecture across ROG, TUF, and classic themes. MerlinV2Ray implements the single-line sc_skin contract verified by CI Gate 1 and writes live probe telemetry strictly to tmpfs (/tmp) rather than spamming skipd DBus or NAND flash."
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh"
+        },
+        {
+          "heading": "2. Wi-Fi 7 Mobile Clients: QUIC UDP 443 Fallback & Port 53/853 DNS Enforcement",
+          "paragraphs": [
+            "Modern phones connected over Wi-Fi 7 MLO aggressively use QUIC (UDP 443) and Android Private DNS (TCP/UDP 853), bypassing naive TCP-only transparent proxies. MerlinV2Ray rejects UDP 443 for proxied ipset destinations so browsers fall back instantly to proxied TCP 443, redirects stray LAN port 53 queries to local dnsmasq, and blocks unwhitelisted port 853 bypasses."
+          ]
+        },
+        {
+          "heading": "3. Watch the BCM6764L vs BCM6764 & IPQ5312 vs IPQ5322 Split",
+          "paragraphs": [
+            "While flagship BCM4916 boards (RT-BE88U, RT-BE86U, GT-BE98) and RT-BE58 GO use 64-bit merlinray_hnd_v8.tar.gz, entry BCM6764L boards (RT-BE58U, TUF-BE3600) run 32-bit merlinray_hnd.tar.gz, and ZenWiFi BD4 (IPQ5312) runs 32-bit merlinray_ipq32.tar.gz."
+          ]
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "RT-BE88U 刷了 KoolCenter 梅林改版 3006.102 后，直接传 hnd_v8 包就行吗？",
+          "a": "是的。RT-BE88U、RT-BE86U、RT-BE96U 与 GT-BE98 全系搭载 64 位 BCM4916 处理器，直接下载上传 merlinray_hnd_v8.tar.gz（7.29 MiB）即可。"
+        },
+        {
+          "q": "RT-BE58U 和便携款 RT-BE58 GO 用的离线包一样吗？",
+          "a": "不一样。RT-BE58 GO（BCM6764）固件是 64 位用户态，用 merlinray_hnd_v8.tar.gz；而 RT-BE58U（BCM6764L）官改固件是 32 位用户态，必须用 merlinray_hnd.tar.gz。"
+        },
+        {
+          "q": "3006.102 固件的访客网络（SDN 独立子网）设备不走代理怎么处理？",
+          "a": "主网络（br0）下的全部有线与 MLO 无线设备默认自动接管分流。若新建了隔离的 SDN 访客 VLAN，建议将需要透明代理的办公或Apple TV设备接入主局域网或开启与主网互通选项。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Which tarball fits RT-BE88U, RT-BE86U, and GT-BE98 on 3006.102?",
+          "a": "All three run 64-bit aarch64 userspace on Broadcom BCM4916 and use merlinray_hnd_v8.tar.gz (7.29 MiB)."
+        },
+        {
+          "q": "Do RT-BE58U and RT-BE58 GO use the same package?",
+          "a": "No. RT-BE58 GO runs 64-bit hnd_v8, whereas RT-BE58U (BCM6764L) runs 32-bit armv7l userspace and requires merlinray_hnd.tar.gz."
+        },
+        {
+          "q": "Why do Android phones on Wi-Fi 7 work immediately without turning off Private DNS manually?",
+          "a": "When Private DNS is set to Automatic, blocking outbound port 853 (except mr_whitelist entries) instructs Android to fall back cleanly to the router's split-horizon dnsmasq resolver."
+        }
+      ],
+      "relatedGuides": [
+        "rt-ax86u-ax88u-pro-gt-ax6000",
+        "merlin-vless-reality-xray",
+        "subscription-fail-dns-fix"
+      ],
+      "relatedRunbook": "split-horizon-dns-tcp-tunnel"
+    },
+    {
+      "slug": "rt-ax86u-ax88u-pro-gt-ax6000",
+      "code": "RG-2026-04",
+      "categoryZh": "热门机型专篇 · 博通 Wi-Fi 6 主力旗舰",
+      "categoryEn": "MODEL FAMILY · BROADCOM WI-FI 6 FLAGSHIPS",
+      "titleZh": "华硕 RT-AX86U Pro / AX88U Pro / GT-AX6000 梅林科学上网教程与 hnd_v8 离线安装包 | MerlinV2Ray",
+      "titleEn": "Asus RT-AX86U Pro, RT-AX88U Pro & GT-AX6000 Merlin V2Ray / Xray Setup Guide | MerlinV2Ray",
+      "descZh": "覆盖保有量最大的华硕 Wi-Fi 6 梅林与官改主力机型：详解 RT-AX86U / Pro、RT-AX88U / Pro、GT-AX6000 (7.29 MiB hnd_v8 64位包) 与 RT-AX58U / AX82U / AX56U (7.18 MiB hnd 32位包) 离线安装与分流调优。",
+      "descEn": "Complete V2Ray & Xray transparent proxy guide for Asus Wi-Fi 6 routers: 64-bit BCM4908/BCM4912 (RT-AX86U/Pro, AX88U/Pro, GT-AX6000 -> 7.29 MiB hnd_v8) vs 32-bit BCM675x (AX58U, AX82U -> 7.18 MiB hnd).",
+      "h1Zh": "华硕 RT-AX86U / Pro、RT-AX88U / Pro 与 GT-AX6000 梅林科学上网完整教程",
+      "h1En": "Asus RT-AX86U / Pro, RT-AX88U / Pro & GT-AX6000 Asuswrt-Merlin V2Ray / Xray Setup Guide",
+      "leadZh": "RT-AX86U、RT-AX86U Pro、RT-AX88U / Pro 与红蜘蛛 GT-AX6000 是目前国内梅林改版与官改固件保有量最大的主力机型（统属博通 HND 64 位平台）。本篇同时列出容易混淆的 RT-AX82U、RT-AX58U、RT-AX56U V2 与帝王蟹 RT-AX89X 差异，帮你避开选错位宽与 15MB 小闪存机型的安装坑。",
+      "leadEn": "RT-AX86U, RT-AX86U Pro, RT-AX88U / Pro, and GT-AX6000 form the largest installed base of Asuswrt-Merlin routers worldwide. Below is the exact 64-bit hnd_v8 vs 32-bit hnd / qca package map, 15MB JFFS guidance for compact boards, and VLESS Reality setup workflow.",
+      "primaryPackages": [
+        "hnd_v8",
+        "hnd",
+        "qca"
+      ],
+      "matchedModels": [
+        "RT-AX86U",
+        "RT-AX86U PRO",
+        "RT-AX86S",
+        "RT-AX88U",
+        "RT-AX88U PRO",
+        "GT-AX6000",
+        "GT-AX11000 PRO",
+        "ZenWiFi Pro XT12",
+        "RT-AX82U",
+        "RT-AX58U",
+        "RT-AX56U V2",
+        "RT-AX89X"
+      ],
+      "specHeadersZh": [
+        "Wi-Fi 6 路由器型号",
+        "固件环境",
+        "处理器与内核位宽",
+        "对应离线包 (v1.0.15)"
+      ],
+      "specHeadersEn": [
+        "Wi-Fi 6 Router Model",
+        "Firmware",
+        "SoC & Userspace ABI",
+        "Offline Tarball (v1.0.15)"
+      ],
+      "specRowsZh": [
+        [
+          "RT-AX86U / RT-AX88U / GT-AX11000",
+          "梅林改版 / 官改 386/388",
+          "BCM4908 · aarch64 (64位) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX86U PRO / RT-AX88U PRO / GT-AX6000",
+          "梅林改版 / 官改 388/3006",
+          "BCM4912 · aarch64 (64位) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX86S / RT-AX68U / RT-AX92U",
+          "梅林改版 / 官改",
+          "BCM4906 · aarch64 (64位) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX82U / V2、RT-AX58U / V2、ZenWiFi XT8",
+          "梅林改版 / 官改",
+          "BCM6750 / 6755 / 6756 · armv7l (32位)",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "RT-AX56U V2 / RT-AX57 (小闪存机型)",
+          "华硕官改 (15MB JFFS)",
+          "BCM6755 / 6756 · armv7l (32位)",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "RT-AX89X (双万兆帝王蟹)",
+          "华硕官改",
+          "高通 IPQ8074 · armv7l (32位ABI) · Linux 4.4",
+          "merlinray_qca.tar.gz (7.18 MiB)"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "RT-AX86U / RT-AX88U / GT-AX11000",
+          "KoolCenter Merlin / Mod",
+          "BCM4908 · aarch64 (64-bit) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX86U PRO / RT-AX88U PRO / GT-AX6000",
+          "KoolCenter Merlin / Mod",
+          "BCM4912 · aarch64 (64-bit) · Linux 4.19",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX86S / RT-AX68U / RT-AX92U",
+          "KoolCenter Merlin / Mod",
+          "BCM4906 · aarch64 (64-bit) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB)"
+        ],
+        [
+          "RT-AX82U / V2, RT-AX58U / V2, ZenWiFi XT8",
+          "KoolCenter Merlin / Mod",
+          "BCM6750 / 6755 / 6756 · armv7l (32-bit)",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "RT-AX56U V2 / RT-AX57 (15MB JFFS)",
+          "KoolCenter Mod (15MB JFFS)",
+          "BCM6755 / 6756 · armv7l (32-bit)",
+          "merlinray_hnd.tar.gz (7.18 MiB)"
+        ],
+        [
+          "RT-AX89X (Dual 10G)",
+          "KoolCenter Mod",
+          "Qualcomm IPQ8074 · armv7l · Linux 4.4",
+          "merlinray_qca.tar.gz (7.18 MiB)"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. BCM4908 与 BCM4912 旗舰（AX86U / AX88U / GT-AX6000）标准安装流程",
+          "paragraphs": [
+            "上述全系博通 64 位旗舰（含双核简配版 RT-AX86S 与网件梅林改版 RAX80）统一使用 merlinray_hnd_v8.tar.gz（7.29 MiB，SHA-256 前缀 8169ef630baef21a）。进入路由器后台“软件中心 -> 离线安装”，上传该包等待日志打印 XU6J03M6 即完成安装。",
+            "如果你以前在路由器上装过其他旧式代理工具，强烈建议先将旧工具停用（无需格式化 JFFS），因为同一时刻只能由一个插件接管 iptables PREROUTING 3333 端口与 dnsmasq 分域解析；MerlinV2Ray 的所有二进制均隔离在 /koolshare/merlinray/bin 私有目录，绝不会破坏你软件中心里的 DDNS、穿透或其他工具。"
+          ]
+        },
+        {
+          "heading": "2. 三个高频易错机型提醒：AX82U / AX58U、AX56U V2 与帝王蟹 AX89X",
+          "paragraphs": [
+            "第一，RT-AX82U、RT-AX58U 和 ZenWiFi XT8 虽然名字带 AX82 / XT8，但芯片是 BCM6750/6755/6756，系统用户态为 32 位 armv7l，必须选 merlinray_hnd.tar.gz。",
+            "第二，RT-AX56U V2 与 RT-AX57 官改固件受限于闪存布局，可用 JFFS 分区总共只有约 15 MiB。好在 merlinray_hnd.tar.gz 压缩体积控制在 7.18 MiB，首次全新安装可直接装入；后续升级该类 15MB 极限小闪存机型时，若空间不足以同时放下双份备份快照，先卸载旧版再传新版（节点配置可提前导出保存）即可稳过。",
+            "第三，八爪帝王蟹 RT-AX89X 采用高通 IPQ8074 企业级平台，内核虽为 64 位但官改用户态为 32 位 armv7l（Linux 4.4），请专门下载 merlinray_qca.tar.gz（7.18 MiB）。"
+          ]
+        },
+        {
+          "heading": "3. 家庭主路由不断网验证与一键体检",
+          "paragraphs": [
+            "在面板填好订阅并开启开关后，你可以随时在 SSH 终端跑下面两条只读命令，确认本地 7913/7914 防污染 DNS 隧道、配置哈希一致性以及国内外双路 HTTP 204 连通延迟："
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\n/bin/sh /koolshare/scripts/mr_status.sh probe check_net"
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Unified hnd_v8 Deployment Across BCM4906, BCM4908, and BCM4912",
+          "paragraphs": [
+            "Every 64-bit Broadcom HND Wi-Fi 6 model (RT-AX86U, RT-AX86U PRO, RT-AX86S, RT-AX88U, RT-AX88U PRO, GT-AX6000, GT-AX11000 / PRO, ZenWiFi Pro XT12 / ET12, and Netgear RAX80 Merlin port) uses merlinray_hnd_v8.tar.gz (7.29 MiB). Upload it in Software Center -> Offline Install while ensuring any other transparent-proxy plugin is turned off."
+          ]
+        },
+        {
+          "heading": "2. Special Cases: 32-Bit AX82U/AX58U, 15MB JFFS AX56U V2, and Qualcomm RT-AX89X",
+          "paragraphs": [
+            "RT-AX82U, RT-AX58U, and ZenWiFi XT8 run 32-bit armv7l userspace and require merlinray_hnd.tar.gz (7.18 MiB). On 15MB-JFFS boards (RT-AX56U V2 and RT-AX57), fresh installs fit directly, while clean uninstall-then-reinstall is advised during future upgrades if free /jffs drops below 15 MiB. Dual-10G RT-AX89X (IPQ8074, 32-bit ABI on Linux 4.4) uses merlinray_qca.tar.gz (7.18 MiB)."
+          ]
+        },
+        {
+          "heading": "3. Live Socket & Dual-Path Connectivity Verification",
+          "paragraphs": [
+            "Verify both local 7913/7914 DNS tunnel sockets and live domestic/proxied HTTP 204 latency over SSH:"
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor\n/bin/sh /koolshare/scripts/mr_status.sh probe check_net"
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "原版英文 Asuswrt-Merlin 固件（没刷酷友社改版）能装离线包吗？",
+          "a": "原版英文梅林固件不含 /koolshare 软件中心网页框架。请刷入 KoolCenter / 酷友社维护的同版本号梅林改版固件（带软件中心），即可直接在网页上传离线包并使用可视化管理面板。"
+        },
+        {
+          "q": "RT-AX86U 和新款 RT-AX86U Pro 离线包通用吗？",
+          "a": "完全通用。两者虽然内核分别是 Linux 4.1（BCM4908）与 Linux 4.19（BCM4912），但同属 64 位 aarch64 hnd_v8 平台，共用 merlinray_hnd_v8.tar.gz。"
+        },
+        {
+          "q": "GT-AX6000 开启双线路（Dual WAN）或每天定时重拨会影响插件吗？",
+          "a": "不会。每次 WAN 重拨后系统触发 nat-start 回调，MerlinV2Ray 会在事务锁保护下自动检查并恢复 iptables 透明转发规则，不会冲掉正在工作的代理连接。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Can I upload merlinray_hnd_v8.tar.gz on upstream English Asuswrt-Merlin without Software Center?",
+          "a": "MerlinV2Ray integrates with the /koolshare Software Center WebUI and skipd service included in KoolCenter / KoolShare Merlin builds. Flash the matching Software Center-enabled Merlin build for WebUI installation."
+        },
+        {
+          "q": "Do RT-AX86U (BCM4908) and RT-AX86U Pro (BCM4912) use the exact same tarball?",
+          "a": "Yes. Both run 64-bit aarch64 HND userspace and share merlinray_hnd_v8.tar.gz."
+        },
+        {
+          "q": "Does scheduled PPPoE WAN reconnect drop transparent proxy rules?",
+          "a": "No. The /jffs/scripts/nat-start hook automatically reconciles and reapplies MERLINRAY iptables rules inside a transaction lock after every WAN reconnect."
+        }
+      ],
+      "relatedGuides": [
+        "rt-be88u-be86u-wifi7",
+        "rt-ac86u-ac68u-legacy",
+        "merlin-vless-reality-xray"
+      ],
+      "relatedRunbook": "transactional-jffs-upgrade-isolation"
+    },
+    {
+      "slug": "rt-ac86u-ac68u-legacy",
+      "code": "RG-2026-05",
+      "categoryZh": "热门机型专篇 · AC86U 与 AC68U/R7000 经典老机",
+      "categoryEn": "MODEL FAMILY · CLASSIC AC86U & LINUX 2.6.36 ARM",
+      "titleZh": "老路由器焕新：华硕 RT-AC86U / RT-AC68U / AC88U / 网件 R7000 梅林 384/386 科学上网离线安装教程 | MerlinV2Ray",
+      "titleEn": "Legacy Asus RT-AC86U (hnd_v8) & RT-AC68U / AC88U / Netgear R7000 (Linux 2.6.36 arm) V2Ray Guide | MerlinV2Ray",
+      "descZh": "2026 年仍能让十年前老路由流畅跑 VLESS Reality 的梅林 384/386 科学上网指南：详解 RT-AC68U / AC88U / R7000 Linux 2.6.36 专属 Go 1.23 核心 (6.16 MiB arm 包) 与 RT-AC86U (7.29 MiB hnd_v8 64位包)。",
+      "descEn": "Run modern VLESS Reality on classic Merlin 384/386 routers without 'FATAL: kernel too old': dedicated Go 1.23 Linux 2.6.36 build (6.16 MiB arm) for RT-AC68U/AC88U/R7000 vs 64-bit hnd_v8 (7.29 MiB) for RT-AC86U.",
+      "h1Zh": "经典神机 RT-AC86U 与 RT-AC68U / AC88U / R7000 梅林 384/386 科学上网指南",
+      "h1En": "Classic Router Guide: RT-AC86U (64-bit hnd_v8) vs RT-AC68U, AC88U & R7000 (Linux 2.6.36 Go 1.23 arm)",
+      "leadZh": "RT-AC68U、RT-AC86U、RT-AC88U 与网件 R7000 至今仍在成千上万家庭与工作室服役。但很多玩家在 2025 至 2026 年更新第三方核心后发现 AC68U / R7000 直接报错“FATAL: kernel too old”彻底罢工，也有人把 64 位的 RT-AC86U 误当成 32 位老机装错包。看清下面两代架构边界，十年前的老路由照样稳跑 VLESS Reality。",
+      "leadEn": "Thousands of RT-AC68U, RT-AC86U, RT-AC88U, and Netgear R7000 routers remain in active service, yet generic Go 1.24+ proxy binaries immediately crash on BCM4708/4709 boards with 'FATAL: kernel too old'. Here is how MerlinV2Ray keeps Linux 2.6.36 boards running VLESS Reality safely alongside 64-bit RT-AC86U.",
+      "primaryPackages": [
+        "arm",
+        "hnd_v8"
+      ],
+      "matchedModels": [
+        "RT-AC86U",
+        "GT-AC2900",
+        "GT-AC5300",
+        "RT-AC68U",
+        "RT-AC66U B1",
+        "RT-AC88U",
+        "RT-AC3100",
+        "RT-AC5300",
+        "R6300V2"
+      ],
+      "specHeadersZh": [
+        "老款路由器型号",
+        "梅林 / 官改固件代际",
+        "处理器与 Linux 内核",
+        "必选离线安装包 (v1.0.15)"
+      ],
+      "specHeadersEn": [
+        "Classic Router Model",
+        "Firmware Generation",
+        "SoC & Linux Kernel",
+        "Required Tarball (v1.0.15)"
+      ],
+      "specRowsZh": [
+        [
+          "RT-AC86U / GT-AC2900",
+          "梅林改版 384 / 386 / 官改",
+          "BCM4906 · aarch64 (64位 HND) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9)"
+        ],
+        [
+          "GT-AC5300 (八爪鱼一代)",
+          "华硕官改 384 / 386",
+          "BCM4908 · aarch64 (64位 HND) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9)"
+        ],
+        [
+          "RT-AC68U / RT-AC66U B1",
+          "梅林改版 380(需升384/386)",
+          "BCM4708 · armv7l (32位) · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ],
+        [
+          "RT-AC88U / RT-AC3100 / RT-AC5300",
+          "梅林改版 384 / 386",
+          "BCM4709 · armv7l (32位) · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ],
+        [
+          "网件 R7000 / R6300V2",
+          "酷友社移植梅林改版 384 / 386",
+          "BCM4709 / 4708 · armv7l · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "RT-AC86U / GT-AC2900",
+          "KoolShare Merlin 384 / 386 / Mod",
+          "BCM4906 · aarch64 (64-bit HND) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9)"
+        ],
+        [
+          "GT-AC5300",
+          "KoolShare Official Mod 386",
+          "BCM4908 · aarch64 (64-bit HND) · Linux 4.1",
+          "merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9)"
+        ],
+        [
+          "RT-AC68U / RT-AC66U B1",
+          "KoolShare Merlin 384 / 386",
+          "BCM4708 · armv7l (32-bit) · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ],
+        [
+          "RT-AC88U / RT-AC3100 / RT-AC5300",
+          "KoolShare Merlin 384 / 386",
+          "BCM4709 · armv7l (32-bit) · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ],
+        [
+          "Netgear R7000 / R6300V2",
+          "KoolShare Merlin 384 / 386 Port",
+          "BCM4709 / 4708 · armv7l · Linux 2.6.36.4",
+          "merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30)"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 攻克 Linux 2.6.36“FATAL: kernel too old”崩溃根因",
+          "paragraphs": [
+            "Go 语言官方从 Go 1.24 起彻底移除了对 Linux 3.2 以下内核的系统调用支持，而 RT-AC68U、RT-AC88U、RT-AC5300 与网件 R7000 的博通 SDK 永远定格在 Linux 2.6.36.4。这就是为什么网上直接搬运新版通用 Xray 二进制的插件装上去全部静默崩溃。",
+            "MerlinV2Ray 采用双工具链独立构建：针对 arm 老机型专版（merlinray_arm.tar.gz，仅 6.16 MiB / 6,460,752 B）严格锁定 Go 1.23.6 工具链编译 Xray v25.1.30（完整支持 VLESS Reality、uTLS 指纹与 VMess AEAD）与静态 musl 版 ChinaDNS-NG，且每次发版均通过 QEMU armv7 用户态真跑测验。"
+          ]
+        },
+        {
+          "heading": "2. 别选错：RT-AC86U 其实是 64 位现代架构（hnd_v8）",
+          "paragraphs": [
+            "虽然名字只差一个数字，RT-AC86U（以及同平台的 GT-AC2900、GT-AC5300）是华硕第一代切入博通 HND 64 位平台（BCM4906 / BCM4908，Linux 4.1，aarch64）的分水岭机型。给 RT-AC86U 安装时请直接下载 64 位的 merlinray_hnd_v8.tar.gz，享受最新 Xray v26.11.9 核心与 ARMv8 硬件加密加速。"
+          ]
+        },
+        {
+          "heading": "3. 老机 48MB / 64MB JFFS 分区清理与轻量运行调优",
+          "paragraphs": [
+            "RT-AC68U 与 R7000 的 /jffs 分区较小，长年运行往往塞满了未清理的旧插件残余和历史系统日志。安装前建议进 SSH 运行下方三条命令查看剩余空间并清掉无用旧缓存，留出 15 MiB 以上余量：",
+            "由于老机双核 BCM4708 内存仅 256MB，MerlinV2Ray 默认使用纯静态内存表与零外部请求的极简控制面板，常驻内存占用极低，建议日常选择“GFWList 按需分流”以减轻老 CPU 负担。"
+          ],
+          "code": "df -Pk /jffs\nrm -f /tmp/*.tar.gz /jffs/syslog.log-1 2>/dev/null\ncurl -4fsSL https://merlinv2ray.com/sh | sh"
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Solving 'FATAL: kernel too old' on Linux 2.6.36 Boards (AC68U / AC88U / R7000)",
+          "paragraphs": [
+            "Go 1.24 dropped support for Linux kernels older than 3.2, breaking generic Xray builds on Broadcom SDK6 boards (BCM4708/4709 fixed at Linux 2.6.36.4). MerlinV2Ray compiles merlinray_arm.tar.gz (6.16 MiB, 6,460,752 B) under a dedicated Go 1.23.6 toolchain with Xray v25.1.30 (full VLESS-XTLS-Reality & uTLS support) and verifies execution under QEMU user-mode emulation in CI Gate 3."
+          ]
+        },
+        {
+          "heading": "2. RT-AC86U & GT-AC5300 Are 64-Bit HND (Not Legacy ARM)",
+          "paragraphs": [
+            "Despite the AC-era model name, RT-AC86U, GT-AC2900, and GT-AC5300 run 64-bit aarch64 Linux 4.1 on BCM4906/BCM4908 and take the modern merlinray_hnd_v8.tar.gz (7.29 MiB) archive."
+          ]
+        },
+        {
+          "heading": "3. Freeing /jffs Headroom on 64MB NAND Flash Boards",
+          "paragraphs": [
+            "Check available /jffs blocks and clear stale rotated syslogs before running the auto-detecting installer:"
+          ],
+          "code": "df -Pk /jffs\nrm -f /tmp/*.tar.gz /jffs/syslog.log-1 2>/dev/null\ncurl -4fsSL https://merlinv2ray.com/sh | sh"
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "还在用远古 380 梅林固件的 RT-AC68U 或 R7000 能直接装吗？",
+          "a": "380 世代的软件中心架构（dbus 旧接口）早已停服。请先升级到酷友社 384 或 386 梅林改版固件（1.5 代软件中心），即可完美安装运行 merlinray_arm.tar.gz。"
+        },
+        {
+          "q": "RT-AC68U 专版里的 Xray v25.1.30 支持 VLESS Reality 吗？",
+          "a": "完全支持。Xray v25.1.30 是官方针对 Go 1.23 / Linux 2.6.36 环境完整保留 VLESS-XTLS-Reality、uTLS 浏览器指纹伪装、VMess AEAD 与 Shadowsocks 2022 的稳定版本。"
+        },
+        {
+          "q": "网件 R6400 / R6900 刷了 R7000 同款 386 梅林固件能装吗？",
+          "a": "只要底层为 BCM4708 / BCM4709（uname -m 输出 armv7l、内核 2.6.36.4）且带有正常工作的 /koolshare 软件中心，同样适用 merlinray_arm.tar.gz。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Does Xray v25.1.30 in merlinray_arm.tar.gz support VLESS Reality?",
+          "a": "Yes. Xray v25.1.30 fully supports VLESS-XTLS-Reality, uTLS browser fingerprints (fp=chrome), VMess AEAD, and Shadowsocks while retaining Linux 2.6.36 kernel compatibility."
+        },
+        {
+          "q": "Does this work on older 380-series Merlin firmware?",
+          "a": "Upgrade 380 firmware to a 384 or 386 KoolShare Merlin build first so /koolshare Software Center 1.5 and skipd are available."
+        },
+        {
+          "q": "Why should RT-AC68U use GFWList mode instead of Global mode?",
+          "a": "Dual-core 800MHz BCM4708 lacks AES hardware instructions; GFWList mode keeps 100% of domestic video and download traffic on direct hardware NAT so only matched overseas domains consume CPU cycles."
+        }
+      ],
+      "relatedGuides": [
+        "rt-ax86u-ax88u-pro-gt-ax6000",
+        "merlin-vless-reality-xray",
+        "subscription-fail-dns-fix"
+      ],
+      "relatedRunbook": "transactional-jffs-upgrade-isolation"
+    },
+    {
+      "slug": "merlin-vless-reality-xray",
+      "code": "RG-2026-06",
+      "categoryZh": "协议与配置专篇 · VLESS Reality 零广告面板",
+      "categoryEn": "PROTOCOL SETUP · VLESS REALITY & XRAY",
+      "titleZh": "华硕梅林与 KoolCenter 官改科学上网插件配置教程：VLESS Reality / Xray 一框混贴导入 | MerlinV2Ray",
+      "titleEn": "Configure VLESS Reality, VMess & Xray on Asuswrt-Merlin / KoolCenter Software Center | MerlinV2Ray",
+      "descZh": "图文级步骤详解华硕梅林与 KoolCenter 软件中心安装无广告 Xray 科学上网插件：支持单框混贴 Base64 订阅、vless:// Reality 节点与客户端 JSON，内置严格 TLS 安全校验与三种分流模式。",
+      "descEn": "Step-by-step VLESS-XTLS-Reality, VMess AEAD, and Shadowsocks setup on Asuswrt-Merlin routers: unified single-box subscription/URI/JSON import, xray run -test preflight, and split routing modes.",
+      "h1Zh": "华硕梅林与官改软件中心配置 VLESS Reality / Xray 无广告科学上网完整教程",
+      "h1En": "Configuring VLESS Reality & Xray Transparent Proxy on Asuswrt-Merlin & KoolCenter",
+      "leadZh": "早期路由器插件不仅打开面板塞满推广横幅，还经常对新型 VLESS Reality 参数（pbk、sid、sni、flow、uTLS 指纹）解析出错，甚至默认放过不安全的伪造证书节点。MerlinV2Ray v1.0.15 将订阅地址、单条链接与客户端出站 JSON 统一合并为一个智能输入框，先过真实内核语法预检再热切换。",
+      "leadEn": "MerlinV2Ray v1.0.15 replaces cluttered multi-tab legacy forms with a zero-ad dashboard and a single unified input box (mr_sources) that accepts Base64 HTTPS subscriptions, raw vless:// / vmess:// / ss:// URIs, and outbound JSON blocks with atomic xray run -test validation.",
+      "primaryPackages": [
+        "hnd_v8",
+        "hnd",
+        "mtk",
+        "arm"
+      ],
+      "matchedModels": [
+        "RT-AX86U PRO",
+        "RT-BE88U",
+        "TX-AX6000",
+        "TUF-AX3000 V2",
+        "RT-AC86U",
+        "RT-AC68U"
+      ],
+      "specHeadersZh": [
+        "支持的输入格式",
+        "单框 mr_sources 识别示例",
+        "解析器自动校验项",
+        "不合规处理策略"
+      ],
+      "specHeadersEn": [
+        "Supported Input Type",
+        "Unified mr_sources Example",
+        "Automatic Parser Checks",
+        "Safety Enforcement"
+      ],
+      "specRowsZh": [
+        [
+          "HTTPS Base64 订阅链接",
+          "https://example-sub.com/api/v1/client/subscribe?token=...",
+          "CA 证书校验拉取 + Base64 解码逐行验活",
+          "上游抽风返回空数据自动保留现网节点不断网"
+        ],
+        [
+          "VLESS Reality 节点链接",
+          "vless://uuid@ip:443?security=reality&pbk=...&sid=...&sni=...#HK",
+          "校验 pbk 公钥、sid、sni、xtls-rprx-vision 与 uTLS 指纹（缺省补 chrome）",
+          "缺公钥或端口非法在暂存预检阶段拦截"
+        ],
+        [
+          "VMess AEAD / WS + TLS",
+          "vmess://eyJhZGQiOi...",
+          "自动适配经典 vnext 与 Xray 26.12+ 平铺写法",
+          "显式携带 allowInsecure=1/true 的风险节点一律拒收"
+        ],
+        [
+          "客户端出站 JSON 对象",
+          "{\"protocol\":\"vless\",\"settings\":...}",
+          "支持粘贴单条 outbound 对象或含 outbounds 数组的完整 JSON",
+          "必须通过 xray run -test 真实内核校验才写入节点表"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "HTTPS Base64 Subscription",
+          "https://example-sub.com/api/v1/client/subscribe?token=...",
+          "CA-verified curl fetch + line-by-line URI parsing",
+          "Keeps active live node untouched if feed fails"
+        ],
+        [
+          "VLESS-XTLS-Reality URI",
+          "vless://uuid@ip:443?security=reality&pbk=...&sid=...&sni=...#HK",
+          "Maps pbk, sid, sni, flow, and uTLS fp (defaults to chrome)",
+          "Rejected during staged xray run -test if malformed"
+        ],
+        [
+          "VMess AEAD / WS + TLS",
+          "vmess://eyJhZGQiOi...",
+          "Auto-selects vnext or Xray 26.12+ flat outbound schema",
+          "Strictly rejects allowInsecure=1/true MITM-prone nodes"
+        ],
+        [
+          "Raw Outbound JSON",
+          "{\"protocol\":\"vless\",\"settings\":...}",
+          "Extracts single outbound object or outbounds[] array",
+          "Must pass xray run -test before atomic mv commit"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 一框通吃（mr_sources）：订阅链接、单条 URI 与 JSON 自由混贴",
+          "paragraphs": [
+            "在 MerlinV2Ray v1.0.15 面板中，你不再需要区分“订阅地址栏”和“手动节点栏”。只需在“节点来源（订阅 / 链接 / JSON）”同一个多行文本框里粘贴你的 https:// 订阅地址，同时在下一行贴上你自己海外 VPS 的 vless:// Reality 链接或者服务端导出的客户端出站 JSON，点击“同步节点”或“保存并应用”即可统一汇总到同一张节点选择表中。",
+            "为了保护家庭主路由免受中间人劫持，解析器与节点清洗逻辑会强制拦截任何带有 allowInsecure=1（跳过 TLS 证书验证）的危险节点，且生成配置时不再写出已废弃的 allowInsecure 字段，向前兼容未来 Xray 26.12+ 内核规范。"
+          ]
+        },
+        {
+          "heading": "2. 三种透明分流模式（GFWList / 大陆白名单 / 全局）怎么选？",
+          "paragraphs": [
+            "1) GFWList 按需分流（默认首选）：只有命中 gfwlist 域名表或自定义黑名单的域名，才会经本地 7913 -> 7914 TCP 隧道交由远程可信 DNS 解析并写入 mr_gfwlist ipset 走代理；家里电视看国内直播、手机刷短视频、网银支付 100% 走宽带原速直连，也最省订阅流量。",
+            "2) 大陆白名单模式（chn）：除局域网保留网段与 chnroute 中国大陆 IP 段以外的所有海外公网 TCP 连接全部走透明代理。适合经常访问冷门海外技术博客、长尾外贸独立站或海外游戏联机登录的玩家。",
+            "3) 全局代理模式（global）：除节点服务器自身 IP 与局域网外全部流量走代理，仅建议在测试特定地区出口 IP 时临时开启。"
+          ]
+        },
+        {
+          "heading": "3. 命令行免开网页快速导入与切换模式（适合远程 SSH 运维）",
+          "paragraphs": [
+            "如果你习惯用 SSH 管理路由器，无需打开浏览器也能一行命令完成订阅写入、分流模式切换与连通性自检："
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://你的订阅链接' --mode gfw\n# 或者直接导入单条自建 VLESS Reality 链接：\ncurl -4fsSL https://merlinv2ray.com/sh | sh -s -- --uri 'vless://uuid@server:443?security=reality&sni=www.microsoft.com&fp=chrome&pbk=公钥&sid=短ID&type=tcp&flow=xtls-rprx-vision#MyReality'"
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Single Unified Paste Box (mr_sources) with Strict TLS Safety",
+          "paragraphs": [
+            "Paste HTTPS Base64 subscription URLs, individual vless:// / vmess:// / ss:// URIs, or client outbound JSON objects together in the single multi-line mr_sources box (one per line). Every entry passes through POSIX awk extraction, insecure-TLS rejection (blocking allowInsecure=1), and staged xray run -test verification before touching your active node list."
+          ]
+        },
+        {
+          "heading": "2. Choosing Between GFWList, Mainland Bypass (chn), and Global Modes",
+          "paragraphs": [
+            "GFWList mode (default) proxies only gfwlist-matched domains via the 7913/7914 DNS tunnel and mr_gfwlist ipset, keeping domestic traffic 100% direct and saving bandwidth. Mainland Bypass (chn) routes all non-RFC1918 TCP traffic outside mainland chnroute CIDRs through Xray, ideal for developers browsing thousands of unindexed global domains."
+          ]
+        },
+        {
+          "heading": "3. Headless SSH Onboarding One-Liners",
+          "paragraphs": [
+            "Configure subscriptions or raw VLESS Reality URIs headlessly over LAN SSH:"
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://your-feed-url' --mode gfw\ncurl -4fsSL https://merlinv2ray.com/sh | sh -s -- --uri 'vless://uuid@server:443?security=reality&sni=www.microsoft.com&fp=chrome&pbk=PUBKEY&sid=SHORTID&type=tcp&flow=xtls-rprx-vision#Reality'"
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "MerlinV2Ray 支持 Hysteria2、TUIC 或 SSR 老协议吗？",
+          "a": "为保证单包体积精简在 6.16 至 7.29 MiB 且全系进程绝对稳定，MerlinV2Ray 专注内置官方 Xray 核心，原生支持主流且抗封锁能力最强的 VLESS（含 XTLS-Reality / WS-TLS）、VMess AEAD 与 Shadowsocks（含 SS-2022），不捆绑冗余多核心。"
+        },
+        {
+          "q": "为什么我贴进去的节点提示被安全策略过滤？",
+          "a": "请检查该节点链接是否包含 allowInsecure=1 或 skip-cert-verify=true。跳过证书校验意味着任何中间节点都能解密你的流量，请更换为配置了正规域名证书或标准 VLESS Reality 公钥的节点。"
+        },
+        {
+          "q": "定时更新订阅时如果机场订阅服务器恰好挂了，路由器会断网吗？",
+          "a": "不会。定时同步在临时文件上拉取并校验，一旦拉取失败或节点数为 0，脚本直接丢弃临时文件并保持当前正在运行的 Xray 进程原封不动。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Which proxy protocols are natively supported?",
+          "a": "MerlinV2Ray ships official Xray-core supporting VLESS (including XTLS-Reality and WebSocket+TLS), VMess AEAD, and Shadowsocks (including AEAD / 2022 ciphers) within a compact 6.16 to 7.29 MiB archive."
+        },
+        {
+          "q": "Why was a node filtered out during subscription sync?",
+          "a": "Nodes explicitly setting allowInsecure=1 or true are rejected by design to prevent trivial TLS man-in-the-middle interception on your home gateway."
+        },
+        {
+          "q": "What happens if my subscription URL goes down during a scheduled cron refresh?",
+          "a": "Staged sync aborts cleanly without mutating nodes.tsv or restarting Xray, preserving your active working connection."
+        }
+      ],
+      "relatedGuides": [
+        "just-my-socks-merlin-router",
+        "subscription-fail-dns-fix",
+        "rt-ax86u-ax88u-pro-gt-ax6000"
+      ],
+      "relatedRunbook": "reality-tls-transparent-gateway-verification"
+    },
+    {
+      "slug": "subscription-fail-dns-fix",
+      "code": "RG-2026-07",
+      "categoryZh": "高频排障专篇 · 订阅失败与防断网修复",
+      "categoryEn": "TROUBLESHOOTING · SUBSCRIPTION & DNS RECOVERY",
+      "titleZh": "梅林路由器科学上网订阅更新失败、DNS 污染与装插件断网修复指南 | MerlinV2Ray",
+      "titleEn": "Fix Merlin Router Subscription Sync Failure, DNS Poisoning & Wi-Fi Outages | MerlinV2Ray",
+      "descZh": "系统解决华硕梅林与官改路由器科学上网五大顽疾：订阅链接拉取失败、重启后时间未同步、DNS 抢答污染、安卓手机连 Wi-Fi 不走代理（DoT 853 / QUIC 443）以及断网一键恢复。",
+      "descEn": "Diagnose and fix the 5 most common Asuswrt-Merlin proxy failures: subscription curl/DNS errors, NTP clock drift, port 7914 DNS blackholes, Android DoT 853 / Chrome QUIC bypasses, and 1-second ISP DNS recovery.",
+      "h1Zh": "梅林科学上网插件订阅更新失败、DNS 污染与手机连 Wi-Fi 不走代理修复指南",
+      "h1En": "Troubleshooting Merlin Router Subscription Sync Failures, DNS Poisoning & Mobile Bypass",
+      "leadZh": "路由器端跑透明代理和电脑单机客户端最大的区别在于：主路由一旦 DNS 配错，全屋手机、电视和智能音箱会跟着一起断网；同时手机系统自带的加密 DNS（DoT 853）又可能悄悄绕开路由器分流。对照下面五种真实症状，30 秒内即可在面板或 SSH 精准排雷。",
+      "leadEn": "Gateway transparent proxying differs fundamentally from desktop clients: a broken router resolver drops the entire household offline, while mobile Private DNS (port 853) or browser QUIC (UDP 443) can silently bypass split routing. Match your symptom below for an immediate deterministic fix.",
+      "primaryPackages": [
+        "hnd_v8",
+        "hnd",
+        "mtk",
+        "arm"
+      ],
+      "matchedModels": [
+        "RT-AX86U PRO",
+        "RT-BE88U",
+        "TX-AX6000",
+        "TUF-AX3000 V2",
+        "RT-AC86U",
+        "RT-AC68U"
+      ],
+      "specHeadersZh": [
+        "故障症状表现",
+        "背后真实技术原因",
+        "路由器 SSH 诊断或修复命令"
+      ],
+      "specHeadersEn": [
+        "Observed Symptom",
+        "Root Cause on Gateway",
+        "Router SSH Check or Immediate Fix"
+      ],
+      "specRowsZh": [
+        [
+          "点击同步订阅报拉取失败或 0 节点",
+          "运营商宽带 DNS 污染了订阅域名，或路由器刚重启系统时间停在 2018 年导致 HTTPS 证书校验失败",
+          "date -u 核对时间；确认 ntp_ready=1 后重试，或把备用单条节点直接贴进 mr_sources"
+        ],
+        [
+          "电脑能翻，安卓手机连同一 Wi-Fi 打不开海外网",
+          "安卓“私人 DNS”走 853 端口或 Chrome 走 UDP 443 QUIC 绕过了旧插件规则",
+          "升级至 MerlinV2Ray v1.0.15（已内置 53 劫持、853 拦截回退与代理集 UDP 443 拒绝）"
+        ],
+        [
+          "面板显示运行中，但所有海外域名解析超时",
+          "上游节点已失效，或从早期版本跨版升级后内存仍跑着无 7914 端口的旧配置",
+          "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor"
+        ],
+        [
+          "自建的加密 DNS 服务器（如私人 DoT）被 853 规则拦了",
+          "防绕过规则默认拦截未授权的 853 流量",
+          "在面板“IP / 域名白名单”填入该服务器 IP（自动进 mr_whitelist 优先放行）"
+        ],
+        [
+          "节点彻底全挂，急需马上恢复家里正常上国内网",
+          "上游机场或自建 VPS 宕机且尚未触发 2 分钟巡检回退",
+          "/bin/sh /koolshare/scripts/mr_config.sh stop（1 秒撤除 no-resolv 恢复宽带 DNS）"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "Subscription sync fails or returns 0 nodes",
+          "ISP DNS poisoned the subscription host, or router clock has not synced NTP yet (TLS cert check fails)",
+          "Check date -u and nvram get ntp_ready; or paste direct vless:// / vmess:// URIs into mr_sources"
+        ],
+        [
+          "Laptop works, but Android phone on same Wi-Fi fails",
+          "Phone uses DoT port 853 or QUIC UDP 443, bypassing older TCP-only rules",
+          "Ensure MerlinV2Ray v1.0.15 is active (enforces port 53 redirect, 853 fallback, and UDP 443 reject)"
+        ],
+        [
+          "Panel shows running PID, yet overseas domains time out",
+          "Upstream proxy died, or stale daemon lacks local 127.0.0.1:7914 TCP DNS inbound",
+          "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor"
+        ],
+        [
+          "Custom trusted DoT 853 server blocked on LAN",
+          "Default anti-bypass rule rejects unwhitelisted port 853",
+          "Add the trusted resolver IP to panel Whitelist (mr_whitelist RETURN rule precedes 853 REJECT)"
+        ],
+        [
+          "All proxy nodes dead; need instant family ISP internet",
+          "Upstream outage before next 2-minute watchdog cycle",
+          "/bin/sh /koolshare/scripts/mr_config.sh stop"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 订阅链接拉不下来？先查系统时钟（NTP）再防宽带 DNS 抢答",
+          "paragraphs": [
+            "华硕路由器没有主板纽扣电池，断电重启后系统时间会回到出厂年份，直到 WAN 口拨号成功并完成 NTP 校时后才恢复正确日期。如果此时立刻拉取 https:// 订阅，curl 的 CA 证书有效期检查一定会报错拒绝连接。先在“系统管理 -> 系统设置”把 NTP 服务器改成 ntp.aliyun.com 或 time.apple.com，确认后台系统时间正确后再点同步。",
+            "如果时间正常仍拉不下订阅，多半是当地宽带运营商对你的机场订阅域名实施了 DNS 污染。你可以先在已联网的手机或电脑浏览器下载订阅内容（本身就是一段 Base64 文本或节点链接列表），解码后把里面的 vless:// 或 vmess:// 链接直接贴进 MerlinV2Ray 面板的 mr_sources 输入框先跑通代理；一旦代理接管，后续定时更新订阅就会顺畅通过。"
+          ]
+        },
+        {
+          "heading": "2. 为什么装了 MerlinV2Ray v1.0.15 后，手机和电视不用逐台改 DNS？",
+          "paragraphs": [
+            "很多家庭设备（例如硬编码了 8.8.8.8 的智能电视盒子、开启了“自动私人 DNS”的安卓手机）不听路由器 DHCP 分配的 DNS 地址。MerlinV2Ray 启动后会在局域网侧自动建立三道防线：第一，将局域网发往任意外部 IP 的 53 端口查询重定向回路由器本机 dnsmasq；第二，对未列入白名单（mr_whitelist）的 853 端口返回标准拒绝包，促使安卓系统自动降级回路由器分域 DNS；第三，对命中代理集的海外目标拒绝 UDP 443，让浏览器平滑切回受控的 TCP 443 加密通道。"
+          ]
+        },
+        {
+          "heading": "3. 杜绝“全家断网”的双保险：启动前验活与每 2 分钟自动回退",
+          "paragraphs": [
+            "传统插件在点下启动的瞬间就粗暴写死 dnsmasq no-resolv，一旦节点配置有误，连百度和微信都解析不了。MerlinV2Ray 必须在确认 Xray 7914 入站、ChinaDNS-NG 7913 端口全部进入内核 LISTEN 状态后才切换 dnsmasq；运行中哪怕半夜节点崩溃且单次自愈失败，每 2 分钟执行一次的 mr_watchdog 也会自动清掉接管配置并重启 dnsmasq，确保家人早起刷国内网零感知。"
+          ],
+          "code": "# 现场查看 3333(0D05)、7914(1EEF)、23456(5BA0) 三个核心端口监听状态：\ngrep -E ':0D05|:1EEF|:5BA0' /proc/net/tcp\n# 紧急一键停用并恢复宽带直连：\n/bin/sh /koolshare/scripts/mr_config.sh stop"
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Subscription Fetch Errors: Check NTP Clock Before Suspecting ISP DNS Poisoning",
+          "paragraphs": [
+            "Asus routers lack an RTC battery; immediately after a cold boot, the system clock precedes TLS certificate notBefore dates until NTP completes, causing CA-verified curl subscription fetches to fail. Verify date -u over SSH first. If your ISP poisons the subscription domain itself, paste one working vless:// or vmess:// URI directly into mr_sources to bootstrap clean resolution."
+          ]
+        },
+        {
+          "heading": "2. Why Phones & Smart TVs Work Without Per-Device DNS Edits",
+          "paragraphs": [
+            "Hardcoded 8.8.8.8 queries from streaming boxes are redirected on LAN port 53 to local dnsmasq; unwhitelisted port 853 DoT probes receive a clean reject so Android Private DNS (Automatic) falls back to router split-horizon DNS; and proxied UDP 443 QUIC packets are rejected so browsers switch cleanly to proxied TCP 443."
+          ]
+        },
+        {
+          "heading": "3. Pre-Cutover Socket Verification & 2-Minute Fail-Open Watchdog",
+          "paragraphs": [
+            "MerlinV2Ray never writes no-resolv into dnsmasq until /proc/net/tcp and /proc/net/udp confirm ports 3333, 7913, and 7914 are actively listening. If the proxy daemon later dies and fails a single preflight-checked restart, mr_watchdog strips the dnsmasq override within 2 minutes so domestic internet stays up."
+          ],
+          "code": "grep -E ':0D05|:1EEF|:5BA0' /proc/net/tcp\n/bin/sh /koolshare/scripts/mr_config.sh stop"
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "苹果 iPhone / Mac 开启了“iCloud 专用代理”或浏览器内置安全 DNS 有影响吗？",
+          "a": "如果电脑 Chrome 或 Edge 手动强制开启了基于 HTTPS 的安全 DNS（DoH，走 443 端口），建议在浏览器设置中关闭或设为“使用当前服务商”，让路由器统一按分域规则做国内外解析，国内 CDN 选路会更准更快。"
+        },
+        {
+          "q": "遇到罕见机型兼容 bug 怎么一键脱敏上报？",
+          "a": "在电脑或手机打开路由器 SSH 交互终端运行安装与体检命令失败时，脚本会在打印完整 8 项不含任何节点密钥与私网信息的诊断摘要后询问是否上报（默认 N，需手动敲 y 才发送），也可直接到 GitHub Issues 按模板提交。"
+        },
+        {
+          "q": "卸载插件后需要重启路由器才能恢复原厂网络吗？",
+          "a": "不需要重启路由器。点击软件中心卸载或执行 --uninstall 会自动先调 mr_config.sh stop 清空全部自定义 iptables 链、ipset 集合、定时任务与 dnsmasq 规则。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Should I disable browser-level DoH (Secure DNS) on laptops behind the router?",
+          "a": "Yes. Setting Chrome or Edge Secure DNS to 'Use your current service provider' lets the router's local dnsmasq + ChinaDNS-NG pipeline route domestic domains to nearby ISP CDNs and overseas domains through the encrypted 7914 TCP tunnel."
+        },
+        {
+          "q": "Do I need to reboot the router after uninstalling MerlinV2Ray?",
+          "a": "No. Uninstalling runs symmetric mr_config.sh stop teardown first, flushing all MERLINRAY NAT/FORWARD chains, ipsets, cron hooks, and dnsmasq overrides live."
+        },
+        {
+          "q": "Why does watchdog back off if dnsmasq reload ever fails repeatedly?",
+          "a": "Exponential backoff prevents a corrupted custom user dnsmasq config from triggering endless two-minute dnsmasq restart loops on your LAN."
+        }
+      ],
+      "relatedGuides": [
+        "merlin-vless-reality-xray",
+        "rt-be88u-be86u-wifi7",
+        "just-my-socks-merlin-router"
+      ],
+      "relatedRunbook": "split-horizon-dns-tcp-tunnel"
+    },
+    {
+      "slug": "just-my-socks-merlin-router",
+      "code": "RG-2026-08",
+      "categoryZh": "订阅接入专篇 · 搬瓦工 Just My Socks 路由器联动",
+      "categoryEn": "SUBSCRIPTION GUIDE · JUST MY SOCKS ON MERLIN",
+      "titleZh": "Just My Socks 华硕梅林与官改路由器配置教程：VLESS Reality 订阅导入与封 IP 自动同步 | MerlinV2Ray",
+      "titleEn": "Just My Socks Asuswrt-Merlin & KoolCenter Router Setup Guide (Auto IP-Rotation Sync) | MerlinV2Ray",
+      "descZh": "没有自建 VPS 怎么让全家设备在华硕梅林或官改路由器上稳定科学上网？详解搬瓦工官方直营 Just My Socks (CN2 GIA / 香港 CMI) VLESS Reality 订阅导入 MerlinV2Ray 与换 IP 自动无感同步。",
+      "descEn": "Step-by-step guide to running BandwagonHost Just My Socks (CN2 GIA & HK CMI VLESS Reality / VMess feeds) on Asuswrt-Merlin routers with automatic IP-replacement sync and bandwidth-saving GFWList rules.",
+      "h1Zh": "搬瓦工官方 Just My Socks 导入华硕梅林与官改路由器完整设置教程",
+      "h1En": "Running Just My Socks on Asuswrt-Merlin & KoolCenter Routers with Automatic IP Sync",
+      "leadZh": "很多家庭主路由用户不想自己维护海外 VPS、盯证书续签或者半夜处理节点 IP 被封，同时又不敢买随时可能跑路的个人小机场。搬瓦工（IT7 Networks）官方直营的 Just My Socks 提供电信 CN2 GIA 与香港移动 CMI 专线且后台免费自动换新 IP，配合 MerlinV2Ray 的域名订阅与定时原子同步，非常适合主路由常年无人值守运行。",
+      "leadEn": "For households wanting CN2 GIA / Hong Kong CMI carrier routes on their main Asus router without maintaining a Linux VPS or trusting ephemeral resellers, BandwagonHost's official Just My Socks service pairs cleanly with MerlinV2Ray's scheduled atomic subscription sync.",
+      "primaryPackages": [
+        "hnd_v8",
+        "hnd",
+        "mtk",
+        "arm"
+      ],
+      "matchedModels": [
+        "RT-AX86U PRO",
+        "GT-AX6000",
+        "RT-BE88U",
+        "TX-AX6000",
+        "TUF-AX3000 V2",
+        "RT-AC86U",
+        "RT-AC68U"
+      ],
+      "specHeadersZh": [
+        "套餐类型参考 (详见 justmysocks.store)",
+        "核心回程线路",
+        "推荐路由器分流模式",
+        "适合家庭宽带与场景"
+      ],
+      "specHeadersEn": [
+        "Plan Tier (Specs at justmysocks.store)",
+        "Carrier Backhaul",
+        "Recommended Router Mode",
+        "Best Household Fit"
+      ],
+      "specRowsZh": [
+        [
+          "LA 500 / LA 1000 (洛杉矶主力款)",
+          "电信双程 CN2 GIA + 联通 AS9929 / 移动直连",
+          "GFWList 按需分流 (--mode gfw)",
+          "全网性价比首选：网页查阅、4K 视频与开发工具日常常开"
+        ],
+        [
+          "Tokyo / HK CMI+CTG (东京 / 香港直连)",
+          "香港移动 CMI + 电信 CTG 低延迟直连",
+          "GFWList 或大陆白名单 (--mode chn)",
+          "对延迟敏感的远程桌面、语音会议与外贸办公"
+        ],
+        [
+          "HK IPLC / HK CN2 GIA (香港旗舰专线)",
+          "三网顶级直连，极低晚高峰抖动",
+          "GFWList 按需分流（节省高价值专线流量）",
+          "高要求商务办公与多设备低延迟场景（注意核对月流量额度）"
+        ]
+      ],
+      "specRowsEn": [
+        [
+          "LA 500 / LA 1000 (Los Angeles)",
+          "China Telecom CN2 GIA + premium return",
+          "GFWList On-Demand (--mode gfw)",
+          "Best everyday value for 4K streaming, research, and whole-home Wi-Fi"
+        ],
+        [
+          "Tokyo / HK CMI+CTG",
+          "Low-latency Hong Kong CMI & Tokyo CN2 GIA",
+          "GFWList or Mainland Bypass (--mode chn)",
+          "Low-RTT remote work, video calls, and developer workflows"
+        ],
+        [
+          "HK CN2 GIA / IPLC",
+          "Flagship ultra-low-jitter Hong Kong routes",
+          "GFWList On-Demand (conserves metered quota)",
+          "Latency-critical business setups with strict domestic traffic bypass"
+        ]
+      ],
+      "sectionsZh": [
+        {
+          "heading": "1. 复制域名版订阅链接（不要只复制写死 IP 的单条节点）",
+          "paragraphs": [
+            "登录 Just My Socks 后台（套餐中文对照与选型可参考 justmysocks.store）打开你的有效服务详情页，切到“Subscription”选项卡，复制完整的 https:// 订阅地址。建议优先使用带域名形式下发的订阅参数（不要手抄写死某个纯数字 IP 的旧链接），因为 Just My Socks 的核心卖点就是当某个出口 IP 偶发受阻时，机房探测系统会在几分钟内免费自动切换到全新可用 IP。",
+            "把这条订阅链接粘贴进路由器“软件中心 -> MerlinV2Ray”的 mr_sources 输入框，点击“同步节点”，列表中就会自动解析出包含 VLESS Reality 与 VMess 在内的多条线路（通常为 c1 至 c5 多个不同机房出口）。"
+          ]
+        },
+        {
+          "heading": "2. 开启路由器定时同步与防止电视偷跑月流量技巧",
+          "paragraphs": [
+            "在 MerlinV2Ray 面板开启“定时更新订阅”后，后台任务 mr_sub_sync 会定期拉取最新节点并通过 xray run -test 预检无损更新。即使上游切换了新端口或新节点参数，家里手机和电脑也完全无需手动改配置。",
+            "特别提醒家庭主路由玩家：像 LA 500（每月 500GB）或香港低延迟套餐均按月计流量。在路由器上请务必选择“GFWList 按需分流”模式，切勿长开“全局模式”，否则家里客厅电视刷国内 4K 爱奇艺/B站或电脑下载国内 Steam 国服游戏更新包会把宝贵的专线流量白白消耗掉。"
+          ]
+        },
+        {
+          "heading": "3. 节点优选建议：主力选 VLESS Reality 或 CN2 GIA 专线节点",
+          "paragraphs": [
+            "Just My Socks 一组订阅通常同时包含多条不同路由策略的服务器（例如洛杉矶套餐内含 CN2 GIA 节点与专门优化大带宽下载的节点）。在 MerlinV2Ray 节点列表选中延迟最低的 VLESS Reality 或主力 GIA 节点保存应用后，可点击面板“连通性探测”一眼确认国内直连与海外出口双绿。"
+          ],
+          "code": "# 也可在路由器 SSH 一行导入 Just My Socks 订阅并设为最省流量的 gfw 模式：\ncurl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://你的JMS订阅链接' --mode gfw"
+        }
+      ],
+      "sectionsEn": [
+        {
+          "heading": "1. Import the Subscription URL So Automatic IP Rotation Works Hands-Free",
+          "paragraphs": [
+            "Copy the full HTTPS Subscription link from your Just My Socks service portal (plan comparisons available at justmysocks.store) rather than hardcoding a single raw IPv4 URI. Paste it into MerlinV2Ray's mr_sources box and click Sync so all multi-pop endpoints (including VLESS Reality and VMess nodes) populate automatically."
+          ]
+        },
+        {
+          "heading": "2. Enable Scheduled Sync & Use GFWList Mode to Protect Monthly Bandwidth",
+          "paragraphs": [
+            "Keep scheduled subscription sync enabled so mr_sub_sync tracks any backend IP rotation unattended. On a household main router serving smart TVs and game consoles, always run GFWList (--mode gfw) rather than Global mode so domestic 4K video streams and OS updates bypass the proxy and consume zero metered Just My Socks quota."
+          ],
+          "code": "curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://your-jms-subscription-url' --mode gfw"
+        }
+      ],
+      "faqsZh": [
+        {
+          "q": "Just My Socks 在路由器上跑有设备数量限制吗？",
+          "a": "把订阅装在华硕梅林或官改主路由器上有一个天然好处：全家所有手机、平板、电脑与 Apple TV 汇总后只作为路由器这 1 个出口终端与上游建立复用连接，不会像每台设备单独开客户端那样轻易触发并发设备数限制。"
+        },
+        {
+          "q": "宽带如果拉取不到 Just My Socks 的订阅链接怎么解决？",
+          "a": "Just My Socks 后台提供备用订阅镜像域名。换成备用订阅域名，或者先在手机上打开订阅链接把解码出来的多条 vless:// / vmess:// 节点直接粘贴进 MerlinV2Ray 的 mr_sources 单框即可立即连通。"
+        },
+        {
+          "q": "新买不确定本地宽带晚高峰跑得快不快怎么办？",
+          "a": "搬瓦工官方支持支付宝付款，且新订单在 7 天内且使用流量未超过总额度 10% 的前提下可在后台申请原路全额退款，非常适合买回先在自家路由器上实测晚高峰 4K 表现。"
+        }
+      ],
+      "faqsEn": [
+        {
+          "q": "Does running Just My Socks on a Merlin router count as one device?",
+          "a": "Yes. All LAN phones, laptops, and streaming boxes multiplex through the router's single Xray client instance rather than opening separate per-device sessions."
+        },
+        {
+          "q": "What if my ISP blocks the primary subscription domain?",
+          "a": "Switch to the alternate mirror subscription domain provided in your Just My Socks client area, or paste the decoded domain-based vless:// / vmess:// URIs directly into mr_sources."
+        },
+        {
+          "q": "Which routing mode saves the most bandwidth on 500GB plans?",
+          "a": "GFWList mode (--mode gfw) routes only gfwlist-matched overseas domains through Xray while keeping 100% of domestic streaming and downloads direct."
+        }
+      ],
+      "relatedGuides": [
+        "merlin-vless-reality-xray",
+        "subscription-fail-dns-fix",
+        "rt-ax86u-ax88u-pro-gt-ax6000"
+      ],
+      "relatedRunbook": "reality-tls-transparent-gateway-verification"
+    }
+  ]
+}

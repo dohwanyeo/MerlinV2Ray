@@ -1,10 +1,10 @@
 {
   "portal": {
-    "titleZh": "华硕梅林路由器透明代理工程实操与 SSH 排障手册 | MerlinV2Ray",
+    "titleZh": "华硕梅林与官改科学上网插件排障手册 · 路由器 SSH 现场诊断 | MerlinV2Ray",
     "titleEn": "Merlin Router Proxy Field Guides & SSH Runbooks | MerlinV2Ray",
-    "descZh": "面向梅林改版与官改固件玩家的四份路由器现场 SSH 运维手册：涵盖 7914 分域 DNS 连通性排查、67 款机型位宽核对、JFFS 空间清理回退与 VLESS Reality 订阅预检。",
+    "descZh": "面向华硕梅林改版与官改固件玩家的四份路由器科学上网排障手册：涵盖 DNS 污染与装插件断网修复、67 款机型离线安装包选型、JFFS 空间不足清理与 VLESS Reality 订阅预检。",
     "descEn": "Practical router SSH runbooks for Asuswrt-Merlin and KoolCenter gateways: 7914 DNS checks, 67-model ABI lookup, JFFS rollback, and Reality preflight.",
-    "h1Zh": "梅林路由器透明代理现场运维、端口核验与 SSH 排障实操手册",
+    "h1Zh": "华硕梅林与官改路由器科学上网排障、端口核验与 SSH 现场手册",
     "h1En": "Router Field Engineering Runbooks & Live SSH Troubleshooting Guides",
     "leadZh": "本工程栏目面向日常管理华硕梅林与改版固件路由器的实操玩家，将四项底层架构机制转化为可直接复制进路由器 SSH 终端执行的现场核验清单、故障定位步骤与安全回退指令。如需查阅理论推导、同行评审参考文献与永久归档原文，请点击各篇底部的 Zenodo DOI 学术档案入口。",
     "leadEn": "Designed for router administrators running Asuswrt-Merlin and KoolCenter firmware, these four field guides translate core gateway invariants into copy-pasteable LAN SSH diagnostic commands, expected kernel socket outputs, and recovery steps. Full formal proofs and 20-DOI bibliographies remain archived in the Zenodo academic portal."
@@ -22,11 +22,11 @@
   "guides": {
     "split-horizon-dns-tcp-tunnel": {
       "code": "FG-2026-01",
-      "titleZh": "梅林路由器 7914 分域 DNS 防断网排查与端口验活实操指南 | MerlinV2Ray",
+      "titleZh": "梅林路由器 DNS 污染与装科学上网插件断网修复指南 (7914 隧道排查) | MerlinV2Ray",
       "titleEn": "Router 7914 Split-Horizon DNS SSH Troubleshooting | MerlinV2Ray",
-      "descZh": "手把手排查梅林路由器开启透明代理后打不开网页、DNS 抢答污染或旧配置缺少 7914 隧道入站问题，附 /proc/net/tcp 端口核验与巡检恢复命令。",
+      "descZh": "手把手排查华硕梅林与官改路由器开启科学上网插件后打不开网页、DNS 抢答污染或升级后缺少 7914 隧道问题，附 /proc/net/tcp 端口核验与 2 分钟防断网恢复命令。",
       "descEn": "Step-by-step LAN SSH runbook to diagnose router DNS blackholes, verify UDP 7913 to TCP 7914 Xray tunnel sockets, and test the 2-minute fail-open watchdog.",
-      "h1Zh": "路由器分域防污染 DNS（7913/7914 隧道）现场排查与防断网运维指南",
+      "h1Zh": "梅林路由器 DNS 污染修复、7913/7914 隧道排查与防断网运维指南",
       "h1En": "Field Runbook: Diagnosing Split-Horizon 7913/7914 Router DNS & Fail-Open Recovery",
       "subtitleZh": "对应学术档案 TR-2026-01（DOI: 10.5281/zenodo.25311961）的路由器 SSH 现场操作版",
       "subtitleEn": "Operational router SSH playbook accompanying Zenodo Technical Report TR-2026-01",
@@ -131,11 +131,11 @@
     },
     "kernel-abi-hardware-compatibility-matrix": {
       "code": "FG-2026-02",
-      "titleZh": "华硕梅林 67 款机型离线包选型与内核位宽 SSH 自检指南 | MerlinV2Ray",
+      "titleZh": "华硕梅林与官改 67 款机型科学上网离线安装包选型指南 | MerlinV2Ray",
       "titleEn": "Merlin 67-Router Package Match & ABI Check Guide | MerlinV2Ray",
-      "descZh": "解决 TUF-AX3000、RT-AC68U、TX-AX6000、TUF-BE6500 等梅林路由器选错 32/64 位安装包报错问题，附 uname 内核检测与 v1.0.15 七包精确字节对照表。",
+      "descZh": "解决华硕小旋风 TUF-AX3000、老机型 RT-AC68U、天选 TX-AX6000、RT-BE88U 等路由器选错 32/64 位科学上网离线包报错问题，附 uname 检测与 v1.0.15 七包精确字节表。",
       "descEn": "Avoid Exec format error and kernel-too-old crashes on RT-AC68U, TUF-AX3000, and Wi-Fi 7 Merlin routers with SSH ABI detection and v1.0.15 package sizes.",
-      "h1Zh": "67 款华硕与网件改版固件路由器选包核对与内核 ABI 现场自检指南",
+      "h1Zh": "67 款华硕梅林与网件官改路由器科学上网离线包选型与内核位宽自检指南",
       "h1En": "Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models",
       "subtitleZh": "对应学术档案 TR-2026-02（DOI: 10.5281/zenodo.25311963）的硬件选包与实测体积指南",
       "subtitleEn": "Hardware verification and exact v1.0.15 archive size guide accompanying TR-2026-02",
@@ -252,8 +252,8 @@
         {
           "heading": "第二步：最易踩坑的三大机型速记（TUF-AX3000 / AC68U / 双平台 Wi-Fi 7）",
           "paragraphs": [
-            "1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.16 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.27 MiB）。",
-            "2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.14 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。"
+            "1) TUF-AX3000 / RT-AX58U / RT-BE58U 采用博通 32 位 armv7l 用户态固件，网页离线上传必须传 merlinray_hnd.tar.gz（7.18 MiB）；而 RT-AX86U 与 RT-AC86U 运行 64 位 aarch64 用户态，适用 merlinray_hnd_v8.tar.gz（7.29 MiB）。",
+            "2) RT-AC68U / RT-AC88U / 网件 R7000 改版固件停留在 Linux 2.6.36 内核，切勿混装其他社区用 Go 1.24+ 编译的二进制；本项目的 merlinray_arm.tar.gz（6.16 MiB）固定由 Go 1.23 编译并在 QEMU 下实跑通过。"
           ]
         }
       ],
@@ -268,17 +268,17 @@
         {
           "heading": "Step 2: Avoiding the 32-Bit HND Userspace & RT-AC68U Kernel Traps",
           "paragraphs": [
-            "Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.16 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.27 MiB).",
-            "Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.14 MiB, Go 1.23 Xray v25.1.30)."
+            "Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.18 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.29 MiB).",
+            "Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.16 MiB, Go 1.23 Xray v25.1.30)."
           ]
         }
       ]
     },
     "transactional-jffs-upgrade-isolation": {
       "code": "FG-2026-03",
-      "titleZh": "梅林路由器 JFFS 空间不足清理、插件共存核验与无损回退指南 | MerlinV2Ray",
+      "titleZh": "梅林路由器 JFFS 空间不足清理、软件中心多插件共存与无损回退指南 | MerlinV2Ray",
       "titleEn": "Router JFFS Space, Coexistence & Rollback Guide | MerlinV2Ray",
-      "descZh": "指导华硕梅林路由器检查 /jffs 可用闪存空间、验证 /koolshare/merlinray/bin 私有隔离不伤共存插件，以及保留节点配置一键回退历史版本。",
+      "descZh": "解决华硕梅林与官改路由器安装科学上网离线包时提示 JFFS 空间不足问题，详解 /jffs 垃圾清理、/koolshare/merlinray/bin 独立目录共存与保留节点一键回退。",
       "descEn": "Check /jffs flash headroom, verify zero interference with coexisting /koolshare/bin plugins, and run config-preserving version rollbacks over SSH.",
       "h1Zh": "路由器 JFFS 闪存空间核算、多插件安全共存与一键无损回退指南",
       "h1En": "Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback",
@@ -383,9 +383,9 @@
     },
     "reality-tls-transparent-gateway-verification": {
       "code": "FG-2026-04",
-      "titleZh": "梅林路由器 VLESS Reality 订阅导入、原子预检与分流模式实操指南 | MerlinV2Ray",
+      "titleZh": "华硕梅林固件 VLESS Reality 科学上网订阅导入、预检与分流模式教程 | MerlinV2Ray",
       "titleEn": "Router VLESS Reality Subscription & Routing Guide | MerlinV2Ray",
-      "descZh": "详解 MerlinV2Ray 导入 VLESS Reality / VMess / Shadowsocks Base64 订阅链接、xray run -test 原子预检排错，以及 GFWList 与大陆白名单模式选择。",
+      "descZh": "详解华硕梅林与 KoolCenter 官改路由器导入 VLESS Reality / VMess / Shadowsocks 订阅链接、xray run -test 预检排错，以及 GFWList 与大陆白名单分流配置。",
       "descEn": "Import VLESS Reality, VMess, and Shadowsocks Base64 subscriptions on Asuswrt-Merlin routers, run xray preflight checks, and configure routing modes.",
       "h1Zh": "VLESS Reality 订阅原子同步、预检排错与路由器透明分流模式配置指南",
       "h1En": "Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes",

@@ -1,0 +1,21 @@
+---
+import RouterGuidePage from "@/components/RouterGuidePage.astro";
+import { ROUTER_GUIDES, type RouterGuideEntry } from "@/data/guides";
+
+export function getStaticPaths() {
+  if (import.meta.env.PUBLIC_SITE_TARGET === "pages") {
+    return [];
+  }
+  return ROUTER_GUIDES.map((guide) => ({
+    params: { slug: guide.slug },
+    props: { guide },
+  }));
+}
+
+interface Props {
+  guide: RouterGuideEntry;
+}
+
+const { guide } = Astro.props;
+---
+<RouterGuidePage guide={guide} lang="zh" />

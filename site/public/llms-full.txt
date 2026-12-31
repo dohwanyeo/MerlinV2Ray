@@ -2,7 +2,7 @@
 
 > Clean, zero-ad V2Ray / Xray transparent proxy architecture for Asuswrt-Merlin and KoolCenter routers across 7 hardware platforms (arm, hnd, hnd_v8, qca, mtk, ipq32, ipq64). Private /koolshare/merlinray/bin binary isolation, socket-verified Xray 7914 + ChinaDNS-NG TCP DNS tunnel reconciliation, 2-minute fail-open watchdog, Go 1.23 Linux 2.6.36 support on arm, and 6.16 to 7.29 MiB single-package tarballs (>= 15 MiB free /jffs advised).
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## Core Resources
 - [Chinese Portal](https://merlinv2ray.com/): Model matcher (67 router entries: 63 Asus + 4 Netgear KoolCenter ports), 7-platform downloads, and 1-line AI SSH setup (https://merlinv2ray.com/index.md)
@@ -11,7 +11,7 @@ Updated: 2026-12-30
 - [AI Engineering Book](https://merlinv2ray.com/books/BOOK.md): Formal ::ILANG::v5.0::ENGINEERING_BOOK v1.0.15 for automated credential-safe LAN SSH delivery
 - [Agent Skill](https://merlinv2ray.com/skills/merlinv2ray/SKILL.md): Agent skill manifest v1.0.15 (SHA-256: b8e485a0a9a72d66ae030f02a140593cb64b2fd88f0e8546c5cda1ff40beed5d)
 - [Full Knowledge Bundle](https://merlinv2ray.com/llms-full.txt): Complete engineering specification and technical corpus
-- [Markdown Access Policy](https://merlinv2ray.com/index.md): All 14 main-site routes serve Markdown via both Accept: text/markdown content negotiation and explicit .../index.md paths; static GitHub Pages routes serve Markdown via explicit .../index.md paths
+- [Markdown Access Policy](https://merlinv2ray.com/index.md): All 32 main-site routes serve Markdown via both Accept: text/markdown content negotiation and explicit .../index.md paths; static GitHub Pages routes serve Markdown via explicit .../index.md paths
 - [One-Line Router SSH Installer](https://merlinv2ray.com/sh): Auto-detects SoC/kernel/JFFS, verifies SHA-256, installs, checks dual-daemon & 7914 tunnel health (--doctor), or rolls back
 - [Release Manifest](https://merlinv2ray.com/dl/version.json): Latest v1.0.15 bytes, MiB sizes, and 7-platform SHA-256 checksums
 - [OpenAPI 3.1 Lookup Spec](https://merlinv2ray.com/openapi.json): Public read-only /api/agent/models, /api/agent/packages, and /api/agent/search endpoints
@@ -22,6 +22,16 @@ Updated: 2026-12-30
 - [FG-2026-02: Field Runbook: Matching the Exact Offline Tarball Across 67 Router Models](https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/): Router SSH runbook for TR-2026-02 (https://doi.org/10.5281/zenodo.25311963) | Markdown (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/index.md) | English PDF (https://merlinv2ray.com/en/research/kernel-abi-hardware-compatibility-matrix/paper.pdf)
 - [FG-2026-03: Field Runbook: JFFS Flash Budgeting, Plugin Coexistence & Config-Safe Rollback](https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/): Router SSH runbook for TR-2026-03 (https://doi.org/10.5281/zenodo.25311966) | Markdown (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/index.md) | English PDF (https://merlinv2ray.com/en/research/transactional-jffs-upgrade-isolation/paper.pdf)
 - [FG-2026-04: Field Runbook: VLESS Reality Subscription Preflight & Transparent Routing Modes](https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/): Router SSH runbook for TR-2026-04 (https://doi.org/10.5281/zenodo.25311968) | Markdown (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/index.md) | English PDF (https://merlinv2ray.com/en/research/reality-tls-transparent-gateway-verification/paper.pdf)
+
+## Router Model & Protocol Setup Guides (https://merlinv2ray.com/en/guides/)
+- [RG-2026-01: Asus TUF Gaming Router Setup Guide: TUF-AX4200Q (mtk) vs TUF-AX3000 / V2 (hnd) vs TUF-BE6500 (ipq64)](https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/): Avoid Exec format error across Asus TUF routers: match TUF-AX4200Q (7.29 MiB mtk), TUF-AX3000 / V2 / BE3600 (7.18 MiB 32-bit hnd), and TUF-BE6500 (7.29 MiB ipq64) with verified KoolCenter offline install steps. | Chinese (https://merlinv2ray.com/guides/tuf-xiaoxuanfeng-pro-mtk/) | Markdown (https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/index.md)
+- [RG-2026-02: Asus TX-AX6000 & MediaTek Filogic (mtk) Router V2Ray / Xray Offline Setup Guide](https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/): Dedicated setup guide for Asus TX-AX6000, ZenWiFi BT8P, GS7, and RT-AX57 Go on MediaTek Filogic Linux 5.4: verified 7.29 MiB merlinray_mtk.tar.gz package, SHA-256 checksum, and VLESS Reality config. | Chinese (https://merlinv2ray.com/guides/tx-ax6000-tianxuan/) | Markdown (https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/index.md)
+- [RG-2026-03: Asus Wi-Fi 7 (3006.102) Merlin & KoolCenter V2Ray / Xray Setup Guide: RT-BE88U, RT-BE86U & GT-BE98](https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/): Install clean ad-free V2Ray / Xray on Asus Wi-Fi 7 3006.102 routers: exact package map for RT-BE88U, RT-BE86U, GT-BE98 (7.29 MiB hnd_v8), RT-BE58U (hnd), TUF-BE6500 (ipq64), and ZenWiFi BD4 (ipq32). | Chinese (https://merlinv2ray.com/guides/rt-be88u-be86u-wifi7/) | Markdown (https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/index.md)
+- [RG-2026-04: Asus RT-AX86U / Pro, RT-AX88U / Pro & GT-AX6000 Asuswrt-Merlin V2Ray / Xray Setup Guide](https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/): Complete V2Ray & Xray transparent proxy guide for Asus Wi-Fi 6 routers: 64-bit BCM4908/BCM4912 (RT-AX86U/Pro, AX88U/Pro, GT-AX6000 -> 7.29 MiB hnd_v8) vs 32-bit BCM675x (AX58U, AX82U -> 7.18 MiB hnd). | Chinese (https://merlinv2ray.com/guides/rt-ax86u-ax88u-pro-gt-ax6000/) | Markdown (https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/index.md)
+- [RG-2026-05: Classic Router Guide: RT-AC86U (64-bit hnd_v8) vs RT-AC68U, AC88U & R7000 (Linux 2.6.36 Go 1.23 arm)](https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/): Run modern VLESS Reality on classic Merlin 384/386 routers without 'FATAL: kernel too old': dedicated Go 1.23 Linux 2.6.36 build (6.16 MiB arm) for RT-AC68U/AC88U/R7000 vs 64-bit hnd_v8 (7.29 MiB) for RT-AC86U. | Chinese (https://merlinv2ray.com/guides/rt-ac86u-ac68u-legacy/) | Markdown (https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/index.md)
+- [RG-2026-06: Configuring VLESS Reality & Xray Transparent Proxy on Asuswrt-Merlin & KoolCenter](https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/): Step-by-step VLESS-XTLS-Reality, VMess AEAD, and Shadowsocks setup on Asuswrt-Merlin routers: unified single-box subscription/URI/JSON import, xray run -test preflight, and split routing modes. | Chinese (https://merlinv2ray.com/guides/merlin-vless-reality-xray/) | Markdown (https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/index.md)
+- [RG-2026-07: Troubleshooting Merlin Router Subscription Sync Failures, DNS Poisoning & Mobile Bypass](https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/): Diagnose and fix the 5 most common Asuswrt-Merlin proxy failures: subscription curl/DNS errors, NTP clock drift, port 7914 DNS blackholes, Android DoT 853 / Chrome QUIC bypasses, and 1-second ISP DNS recovery. | Chinese (https://merlinv2ray.com/guides/subscription-fail-dns-fix/) | Markdown (https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/index.md)
+- [RG-2026-08: Running Just My Socks on Asuswrt-Merlin & KoolCenter Routers with Automatic IP Sync](https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/): Step-by-step guide to running BandwagonHost Just My Socks (CN2 GIA & HK CMI VLESS Reality / VMess feeds) on Asuswrt-Merlin routers with automatic IP-replacement sync and bandwidth-saving GFWList rules. | Chinese (https://merlinv2ray.com/guides/just-my-socks-merlin-router/) | Markdown (https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/index.md)
 
 ## Related Ecosystem
 - [Managed VLESS/Reality Subscription](https://justmysocks.store): BandwagonHost Just My Socks CN2 GIA / CMI with automatic IP replacement
@@ -106,9 +116,9 @@ Alternatively, run curl -4fsSL https://merlinv2ray.com/sh | sh to let the instal
 
 ## Step 2: Avoiding the 32-Bit HND Userspace & RT-AC68U Kernel Traps
 
-Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.16 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.27 MiB).
+Models on Broadcom BCM6750/6755/6756 (such as TUF-AX3000, RT-AX58U, and RT-BE58U) run a 32-bit armv7l userspace firmware build and require merlinray_hnd.tar.gz (7.18 MiB), whereas 64-bit aarch64 HND models (such as RT-AX86U, GT-AX6000, and RT-AC86U) use merlinray_hnd_v8.tar.gz (7.29 MiB).
 
-Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.14 MiB, Go 1.23 Xray v25.1.30).
+Legacy BCM4708/4709 models (RT-AC68U, RT-AC88U, Netgear R7000 KoolCenter port) run Linux 2.6.36.4 and require merlinray_arm.tar.gz (6.16 MiB, Go 1.23 Xray v25.1.30).
 
 ---
 
@@ -168,3 +178,396 @@ The built-in awk parser maps security=reality, pbk, sid, sni, flow, and uTLS fp 
 Whenever a subscription feed returns truncated data or an invalid public key, /koolshare/merlinray/bin/xray run -test -c rejects the staged .xray_new.$$.json candidate on the same filesystem and leaves your active tunnel running.
 
 Run /bin/sh /koolshare/scripts/mr_status.sh probe check_net over SSH at any time to verify owned daemon PIDs alongside live domestic-direct and proxied HTTP 204 connectivity.
+
+
+## Model-Specific Router & Protocol Setup Guides
+
+# RG-2026-01: Asus TUF Gaming Router Setup Guide: TUF-AX4200Q (mtk) vs TUF-AX3000 / V2 (hnd) vs TUF-BE6500 (ipq64)
+
+- **Category**: MODEL FAMILY · ASUS TUF GAMING
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/tuf-xiaoxuanfeng-pro-mtk/
+
+The Asus TUF Gaming router lineup spans three incompatible SoC families: MediaTek Filogic 64-bit, Broadcom 32-bit armv7l userspace, and Qualcomm 64-bit Wi-Fi 7. Use the exact hardware table below to pick the right offline tarball and verify transparent routing on first upload.
+
+## Verified Offline Tarballs
+
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_ipq64.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `215fb688999c807ada76e12e9235feaa09f799d32559d3b6797698182f24f18f`): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Exact Router Model | Firmware Environment | SoC & Userspace ABI | Required Tarball (v1.0.15) |
+| --- | --- | --- | --- |
+| TUF-AX4200Q | KoolCenter Modified Asuswrt | MT7986A · aarch64 (64-bit) · Linux 5.4 | merlinray_mtk.tar.gz (7.29 MiB, 7,643,105 B) |
+| TUF-AX3000 / V2 | KoolCenter Merlin / Official Mod | BCM6750 / BCM6756 · armv7l (32-bit) · Linux 4.1/4.19 | merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B) |
+| TUF-AX5400 | KoolCenter Merlin / Official Mod | BCM6750 · armv7l (32-bit) · Linux 4.1 | merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B) |
+| TUF-BE3600 | KoolCenter 3006.102 Wi-Fi 7 | BCM6764L · armv7l (32-bit) · Linux 4.19 | merlinray_hnd.tar.gz (7.18 MiB, 7,532,968 B) |
+| TUF-BE6500 | KoolCenter 3006.102 Wi-Fi 7 | IPQ5322 · aarch64 (64-bit) · Linux 5.4 | merlinray_ipq64.tar.gz (7.29 MiB, 7,643,105 B) |
+
+## 1. Why Asus TUF Routers Split Across Three Incompatible Binary Targets
+
+Uploading a generic 64-bit Broadcom hnd_v8 package onto an Asus TUF router is the single most common cause of installation failure. TUF-AX3000, TUF-AX3000 V2, TUF-AX5400, and the Wi-Fi 7 TUF-BE3600 all ship with a 32-bit armv7l userspace on Broadcom SoCs and require merlinray_hnd.tar.gz.
+
+By contrast, the dual-2.5G TUF-AX4200Q runs a 64-bit aarch64 Linux 5.4 build on MediaTek Filogic 830 (MT7986A) requiring merlinray_mtk.tar.gz, while TUF-BE6500 runs 64-bit Qualcomm IPQ5322 Linux 5.4 requiring merlinray_ipq64.tar.gz.
+
+```sh
+uname -m && uname -r && nvram get productid
+# Or let the POSIX installer detect sc-endpoint and verify SHA-256 automatically:
+curl -4fsSL https://merlinv2ray.com/sh | sh
+```
+
+## 2. Software Center Prerequisite & Zero-Hack Offline Upload
+
+Factory stock Asus firmware does not include Software Center (/koolshare). Flash the matching KoolCenter modified Asuswrt or Merlin build for your exact TUF model first, and verify Enable JFFS custom scripts is active under Administration -> System.
+
+Because merlinray_*.tar.gz uses a compliant module identifier, Software Center -> Offline Install accepts the archive directly without editing system filter scripts. Wait for the XU6J03M6 completion marker, refresh the dashboard, and paste your subscription URL or VLESS Reality URI into the unified sources box.
+
+## 3. Keeping Gigabit Domestic Speeds with GFWList & Hardware Acceleration
+
+MerlinV2Ray intercepts only matched ipset TCP flows (mr_gfwlist or non-chnroute destinations) into local port 3333 while leaving domestic LAN-to-WAN traffic on the native kernel fastpath, preserving full gigabit ISP throughput on both MediaTek HWNAT and Broadcom Flow Cache boards.
+
+## Frequently Asked Questions
+
+1. **Why does merlinray_hnd_v8.tar.gz fail to start on TUF-AX3000 or TUF-AX3000 V2?** Broadcom BCM6750 and BCM6756 firmware builds compile userspace as 32-bit armv7l even on modern kernels. Install the 32-bit merlinray_hnd.tar.gz archive instead.
+2. **How much free /jffs space do TUF routers need before uploading?** The TUF packages are 7.18 MiB to 7.29 MiB. Leaving at least 15 MiB of free /jffs space ensures pre-upgrade SHA-256 snapshot backups complete cleanly.
+3. **Does transparent proxying disable hardware NAT for domestic traffic?** No. Only connections matching mr_gfwlist or non-mainland CIDR sets are redirected to local port 3333; domestic TCP/UDP traffic stays on the direct kernel forwarding path.
+
+---
+
+# RG-2026-02: Asus TX-AX6000 & MediaTek Filogic (mtk) Router V2Ray / Xray Offline Setup Guide
+
+- **Category**: MODEL FAMILY · MEDIATEK FILOGIC
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/tx-ax6000-tianxuan/
+
+Powered by the 12nm quad-core 2.0GHz MediaTek Filogic 830 (MT7986A) with dual 2.5GbE ports and Linux 5.4, the Asus TX-AX6000 runs KoolCenter modified Asuswrt rather than Broadcom Merlin builds and pairs directly with merlinray_mtk.tar.gz.
+
+## Verified Offline Tarballs
+
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| MediaTek Router Model | Compatible Firmware | SoC & Linux Kernel | Offline Tarball & SHA-256 Prefix |
+| --- | --- | --- | --- |
+| TX-AX6000 | KoolCenter Official Mod | MT7986A (Filogic 830) · aarch64 · Linux 5.4 | merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...) |
+| TUF-AX4200Q | KoolCenter Official Mod | MT7986A (Filogic 830) · aarch64 · Linux 5.4 | merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...) |
+| RT-AX57 Go | KoolCenter Official Mod | MT7981B (Filogic 820) · aarch64 · Linux 5.4 | merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...) |
+| ZenWiFi BT8P / GS7 / GS-BE7200X | KoolCenter Official Mod | MT7988 (Filogic 880) · aarch64 · Linux 5.4 | merlinray_mtk.tar.gz (7.29 MiB · 2971e345d13f1a0b...) |
+
+## 1. Keeping Stock Asus AiMesh & Wi-Fi Drivers via KoolCenter Official Mod
+
+Unlike risky bootloader mods that replace Asuswrt with third-party OS images, flashing the KoolCenter Official Mod firmware on TX-AX6000 preserves native Asus Wi-Fi drivers, AiMesh, and dual-2.5GbE port management while exposing /koolshare Software Center.
+
+## 2. Offline Software Center Upload or One-Line SSH Delivery
+
+Download merlinray_mtk.tar.gz (7.29 MiB, 7,643,105 B) and upload it directly in Software Center -> Offline Install, or run the RSA-2048 signature-verified SSH installer below:
+
+```sh
+curl -4fsSL https://merlinv2ray.com/sh | sh
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
+```
+
+## 3. ARMv8 Crypto Throughput & Dual-2.5G WAN Hook Persistence
+
+Because MediaTek MT7986A and MT7988 expose full ARMv8 hardware AES/GCM and SHA extensions on Linux 5.4 aarch64, Xray v26.11.9 handles high-concurrency VLESS Reality streams at minimal CPU load. On PPPoE reconnects or dual-2.5G WAN transitions, /jffs/scripts/nat-start automatically restores MERLINRAY NAT rules inside a shared transaction lock.
+
+## Frequently Asked Questions
+
+1. **Does TX-AX6000 run Asuswrt-Merlin or KoolCenter Official Mod?** Upstream Asuswrt-Merlin supports Broadcom SoCs only. TX-AX6000 runs KoolCenter Modified Asuswrt firmware, which provides the exact same /koolshare Software Center API for merlinray_mtk.tar.gz.
+2. **Can RT-AX57 Go travel routers use the same merlinray_mtk.tar.gz package?** Yes. RT-AX57 Go (MT7981B aarch64 Linux 5.4) shares the exact same mtk ABI and runs cleanly in hotel WISP repeater or wired WAN modes.
+3. **Which package matches MT7988 Wi-Fi 7 models like ZenWiFi BT8P or GS7?** MT7988 (Filogic 880) KoolCenter builds also use 64-bit Linux 5.4 mtk userspace and install merlinray_mtk.tar.gz.
+
+---
+
+# RG-2026-03: Asus Wi-Fi 7 (3006.102) Merlin & KoolCenter V2Ray / Xray Setup Guide: RT-BE88U, RT-BE86U & GT-BE98
+
+- **Category**: MODEL FAMILY · WI-FI 7 (3006.102)
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/rt-be88u-be86u-wifi7/
+
+Asus Wi-Fi 7 routers run the new 3006.102 firmware branch with MLO and SDN Guest Network Pro, while splitting across five distinct CPU/ABI targets. Use this guide to pick the verified v1.0.15 archive for your exact Wi-Fi 7 board and avoid 386/388 legacy plugin incompatibilities.
+
+## Verified Offline Tarballs
+
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_ipq64.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `215fb688999c807ada76e12e9235feaa09f799d32559d3b6797698182f24f18f`): https://merlinv2ray.com/dl/latest/merlinray_ipq64.tar.gz
+- `merlinray_ipq32.tar.gz` (7.18 MiB / 7,532,973 B, Xray v26.11.9, SHA-256 `95bb91708ea2efc5060f1a3eeeefff53dbf0ec605307e0851d5094e360c3c1f0`): https://merlinv2ray.com/dl/latest/merlinray_ipq32.tar.gz
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Wi-Fi 7 Router Model | 3006.102 Firmware | SoC & Userspace ABI | Offline Tarball (v1.0.15) |
+| --- | --- | --- | --- |
+| RT-BE88U / RT-BE86U / RT-BE96U | KoolCenter Merlin 3006.102 | BCM4916 · aarch64 (64-bit) · Linux 4.19 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| GT-BE98 / GT-BE98 PRO / ZenWiFi BQ16 | Official Mod / Merlin 3006.102 | BCM4916 · aarch64 (64-bit) · Linux 4.19 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| RT-BE92U / RT-BE58 GO | KoolCenter Merlin 3006.102 | BCM6765 / BCM6764 · aarch64 (64-bit) · Linux 4.19 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| RT-BE58U / TUF-BE3600 | KoolCenter Mod 3006.102 | BCM6764L · armv7l (32-bit) · Linux 4.19 | merlinray_hnd.tar.gz (7.18 MiB) |
+| TUF-BE6500 | KoolCenter Mod 3006.102 | IPQ5322 · aarch64 (64-bit) · Linux 5.4 | merlinray_ipq64.tar.gz (7.29 MiB) |
+| ZenWiFi BD4 | KoolCenter Mod 3006.102 | IPQ5312 · armv7l (32-bit) · Linux 5.4 | merlinray_ipq32.tar.gz (7.18 MiB) |
+
+## 1. Native 3006.102 Software Center Skin Compatibility & tmpfs Runtime State
+
+Asuswrt-Merlin 3006.102 updates the WebUI skin architecture across ROG, TUF, and classic themes. MerlinV2Ray implements the single-line sc_skin contract verified by CI Gate 1 and writes live probe telemetry strictly to tmpfs (/tmp) rather than spamming skipd DBus or NAND flash.
+
+```sh
+curl -4fsSL https://merlinv2ray.com/sh | sh
+```
+
+## 2. Wi-Fi 7 Mobile Clients: QUIC UDP 443 Fallback & Port 53/853 DNS Enforcement
+
+Modern phones connected over Wi-Fi 7 MLO aggressively use QUIC (UDP 443) and Android Private DNS (TCP/UDP 853), bypassing naive TCP-only transparent proxies. MerlinV2Ray rejects UDP 443 for proxied ipset destinations so browsers fall back instantly to proxied TCP 443, redirects stray LAN port 53 queries to local dnsmasq, and blocks unwhitelisted port 853 bypasses.
+
+## 3. Watch the BCM6764L vs BCM6764 & IPQ5312 vs IPQ5322 Split
+
+While flagship BCM4916 boards (RT-BE88U, RT-BE86U, GT-BE98) and RT-BE58 GO use 64-bit merlinray_hnd_v8.tar.gz, entry BCM6764L boards (RT-BE58U, TUF-BE3600) run 32-bit merlinray_hnd.tar.gz, and ZenWiFi BD4 (IPQ5312) runs 32-bit merlinray_ipq32.tar.gz.
+
+## Frequently Asked Questions
+
+1. **Which tarball fits RT-BE88U, RT-BE86U, and GT-BE98 on 3006.102?** All three run 64-bit aarch64 userspace on Broadcom BCM4916 and use merlinray_hnd_v8.tar.gz (7.29 MiB).
+2. **Do RT-BE58U and RT-BE58 GO use the same package?** No. RT-BE58 GO runs 64-bit hnd_v8, whereas RT-BE58U (BCM6764L) runs 32-bit armv7l userspace and requires merlinray_hnd.tar.gz.
+3. **Why do Android phones on Wi-Fi 7 work immediately without turning off Private DNS manually?** When Private DNS is set to Automatic, blocking outbound port 853 (except mr_whitelist entries) instructs Android to fall back cleanly to the router's split-horizon dnsmasq resolver.
+
+---
+
+# RG-2026-04: Asus RT-AX86U / Pro, RT-AX88U / Pro & GT-AX6000 Asuswrt-Merlin V2Ray / Xray Setup Guide
+
+- **Category**: MODEL FAMILY · BROADCOM WI-FI 6 FLAGSHIPS
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/rt-ax86u-ax88u-pro-gt-ax6000/
+
+RT-AX86U, RT-AX86U Pro, RT-AX88U / Pro, and GT-AX6000 form the largest installed base of Asuswrt-Merlin routers worldwide. Below is the exact 64-bit hnd_v8 vs 32-bit hnd / qca package map, 15MB JFFS guidance for compact boards, and VLESS Reality setup workflow.
+
+## Verified Offline Tarballs
+
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_qca.tar.gz` (7.18 MiB / 7,532,969 B, Xray v26.11.9, SHA-256 `74dbbdb7ea45138e388a76c79f309c35e863d142c10e0ddbf632fe827cb4bba0`): https://merlinv2ray.com/dl/latest/merlinray_qca.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Wi-Fi 6 Router Model | Firmware | SoC & Userspace ABI | Offline Tarball (v1.0.15) |
+| --- | --- | --- | --- |
+| RT-AX86U / RT-AX88U / GT-AX11000 | KoolCenter Merlin / Mod | BCM4908 · aarch64 (64-bit) · Linux 4.1 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| RT-AX86U PRO / RT-AX88U PRO / GT-AX6000 | KoolCenter Merlin / Mod | BCM4912 · aarch64 (64-bit) · Linux 4.19 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| RT-AX86S / RT-AX68U / RT-AX92U | KoolCenter Merlin / Mod | BCM4906 · aarch64 (64-bit) · Linux 4.1 | merlinray_hnd_v8.tar.gz (7.29 MiB) |
+| RT-AX82U / V2, RT-AX58U / V2, ZenWiFi XT8 | KoolCenter Merlin / Mod | BCM6750 / 6755 / 6756 · armv7l (32-bit) | merlinray_hnd.tar.gz (7.18 MiB) |
+| RT-AX56U V2 / RT-AX57 (15MB JFFS) | KoolCenter Mod (15MB JFFS) | BCM6755 / 6756 · armv7l (32-bit) | merlinray_hnd.tar.gz (7.18 MiB) |
+| RT-AX89X (Dual 10G) | KoolCenter Mod | Qualcomm IPQ8074 · armv7l · Linux 4.4 | merlinray_qca.tar.gz (7.18 MiB) |
+
+## 1. Unified hnd_v8 Deployment Across BCM4906, BCM4908, and BCM4912
+
+Every 64-bit Broadcom HND Wi-Fi 6 model (RT-AX86U, RT-AX86U PRO, RT-AX86S, RT-AX88U, RT-AX88U PRO, GT-AX6000, GT-AX11000 / PRO, ZenWiFi Pro XT12 / ET12, and Netgear RAX80 Merlin port) uses merlinray_hnd_v8.tar.gz (7.29 MiB). Upload it in Software Center -> Offline Install while ensuring any other transparent-proxy plugin is turned off.
+
+## 2. Special Cases: 32-Bit AX82U/AX58U, 15MB JFFS AX56U V2, and Qualcomm RT-AX89X
+
+RT-AX82U, RT-AX58U, and ZenWiFi XT8 run 32-bit armv7l userspace and require merlinray_hnd.tar.gz (7.18 MiB). On 15MB-JFFS boards (RT-AX56U V2 and RT-AX57), fresh installs fit directly, while clean uninstall-then-reinstall is advised during future upgrades if free /jffs drops below 15 MiB. Dual-10G RT-AX89X (IPQ8074, 32-bit ABI on Linux 4.4) uses merlinray_qca.tar.gz (7.18 MiB).
+
+## 3. Live Socket & Dual-Path Connectivity Verification
+
+Verify both local 7913/7914 DNS tunnel sockets and live domestic/proxied HTTP 204 latency over SSH:
+
+```sh
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor
+/bin/sh /koolshare/scripts/mr_status.sh probe check_net
+```
+
+## Frequently Asked Questions
+
+1. **Can I upload merlinray_hnd_v8.tar.gz on upstream English Asuswrt-Merlin without Software Center?** MerlinV2Ray integrates with the /koolshare Software Center WebUI and skipd service included in KoolCenter / KoolShare Merlin builds. Flash the matching Software Center-enabled Merlin build for WebUI installation.
+2. **Do RT-AX86U (BCM4908) and RT-AX86U Pro (BCM4912) use the exact same tarball?** Yes. Both run 64-bit aarch64 HND userspace and share merlinray_hnd_v8.tar.gz.
+3. **Does scheduled PPPoE WAN reconnect drop transparent proxy rules?** No. The /jffs/scripts/nat-start hook automatically reconciles and reapplies MERLINRAY iptables rules inside a transaction lock after every WAN reconnect.
+
+---
+
+# RG-2026-05: Classic Router Guide: RT-AC86U (64-bit hnd_v8) vs RT-AC68U, AC88U & R7000 (Linux 2.6.36 Go 1.23 arm)
+
+- **Category**: MODEL FAMILY · CLASSIC AC86U & LINUX 2.6.36 ARM
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/rt-ac86u-ac68u-legacy/
+
+Thousands of RT-AC68U, RT-AC86U, RT-AC88U, and Netgear R7000 routers remain in active service, yet generic Go 1.24+ proxy binaries immediately crash on BCM4708/4709 boards with 'FATAL: kernel too old'. Here is how MerlinV2Ray keeps Linux 2.6.36 boards running VLESS Reality safely alongside 64-bit RT-AC86U.
+
+## Verified Offline Tarballs
+
+- `merlinray_arm.tar.gz` (6.16 MiB / 6,460,752 B, Xray v25.1.30, SHA-256 `e74018d6a3f8d7e2fd88c165a760106c6f5a326efb10c8e2737de182c111026b`): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Classic Router Model | Firmware Generation | SoC & Linux Kernel | Required Tarball (v1.0.15) |
+| --- | --- | --- | --- |
+| RT-AC86U / GT-AC2900 | KoolShare Merlin 384 / 386 / Mod | BCM4906 · aarch64 (64-bit HND) · Linux 4.1 | merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9) |
+| GT-AC5300 | KoolShare Official Mod 386 | BCM4908 · aarch64 (64-bit HND) · Linux 4.1 | merlinray_hnd_v8.tar.gz (7.29 MiB · Xray v26.11.9) |
+| RT-AC68U / RT-AC66U B1 | KoolShare Merlin 384 / 386 | BCM4708 · armv7l (32-bit) · Linux 2.6.36.4 | merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30) |
+| RT-AC88U / RT-AC3100 / RT-AC5300 | KoolShare Merlin 384 / 386 | BCM4709 · armv7l (32-bit) · Linux 2.6.36.4 | merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30) |
+| Netgear R7000 / R6300V2 | KoolShare Merlin 384 / 386 Port | BCM4709 / 4708 · armv7l · Linux 2.6.36.4 | merlinray_arm.tar.gz (6.16 MiB · Go 1.23 Xray v25.1.30) |
+
+## 1. Solving 'FATAL: kernel too old' on Linux 2.6.36 Boards (AC68U / AC88U / R7000)
+
+Go 1.24 dropped support for Linux kernels older than 3.2, breaking generic Xray builds on Broadcom SDK6 boards (BCM4708/4709 fixed at Linux 2.6.36.4). MerlinV2Ray compiles merlinray_arm.tar.gz (6.16 MiB, 6,460,752 B) under a dedicated Go 1.23.6 toolchain with Xray v25.1.30 (full VLESS-XTLS-Reality & uTLS support) and verifies execution under QEMU user-mode emulation in CI Gate 3.
+
+## 2. RT-AC86U & GT-AC5300 Are 64-Bit HND (Not Legacy ARM)
+
+Despite the AC-era model name, RT-AC86U, GT-AC2900, and GT-AC5300 run 64-bit aarch64 Linux 4.1 on BCM4906/BCM4908 and take the modern merlinray_hnd_v8.tar.gz (7.29 MiB) archive.
+
+## 3. Freeing /jffs Headroom on 64MB NAND Flash Boards
+
+Check available /jffs blocks and clear stale rotated syslogs before running the auto-detecting installer:
+
+```sh
+df -Pk /jffs
+rm -f /tmp/*.tar.gz /jffs/syslog.log-1 2>/dev/null
+curl -4fsSL https://merlinv2ray.com/sh | sh
+```
+
+## Frequently Asked Questions
+
+1. **Does Xray v25.1.30 in merlinray_arm.tar.gz support VLESS Reality?** Yes. Xray v25.1.30 fully supports VLESS-XTLS-Reality, uTLS browser fingerprints (fp=chrome), VMess AEAD, and Shadowsocks while retaining Linux 2.6.36 kernel compatibility.
+2. **Does this work on older 380-series Merlin firmware?** Upgrade 380 firmware to a 384 or 386 KoolShare Merlin build first so /koolshare Software Center 1.5 and skipd are available.
+3. **Why should RT-AC68U use GFWList mode instead of Global mode?** Dual-core 800MHz BCM4708 lacks AES hardware instructions; GFWList mode keeps 100% of domestic video and download traffic on direct hardware NAT so only matched overseas domains consume CPU cycles.
+
+---
+
+# RG-2026-06: Configuring VLESS Reality & Xray Transparent Proxy on Asuswrt-Merlin & KoolCenter
+
+- **Category**: PROTOCOL SETUP · VLESS REALITY & XRAY
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/merlin-vless-reality-xray/
+
+MerlinV2Ray v1.0.15 replaces cluttered multi-tab legacy forms with a zero-ad dashboard and a single unified input box (mr_sources) that accepts Base64 HTTPS subscriptions, raw vless:// / vmess:// / ss:// URIs, and outbound JSON blocks with atomic xray run -test validation.
+
+## Verified Offline Tarballs
+
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- `merlinray_arm.tar.gz` (6.16 MiB / 6,460,752 B, Xray v25.1.30, SHA-256 `e74018d6a3f8d7e2fd88c165a760106c6f5a326efb10c8e2737de182c111026b`): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Supported Input Type | Unified mr_sources Example | Automatic Parser Checks | Safety Enforcement |
+| --- | --- | --- | --- |
+| HTTPS Base64 Subscription | https://example-sub.com/api/v1/client/subscribe?token=... | CA-verified curl fetch + line-by-line URI parsing | Keeps active live node untouched if feed fails |
+| VLESS-XTLS-Reality URI | vless://uuid@ip:443?security=reality&pbk=...&sid=...&sni=...#HK | Maps pbk, sid, sni, flow, and uTLS fp (defaults to chrome) | Rejected during staged xray run -test if malformed |
+| VMess AEAD / WS + TLS | vmess://eyJhZGQiOi... | Auto-selects vnext or Xray 26.12+ flat outbound schema | Strictly rejects allowInsecure=1/true MITM-prone nodes |
+| Raw Outbound JSON | {"protocol":"vless","settings":...} | Extracts single outbound object or outbounds[] array | Must pass xray run -test before atomic mv commit |
+
+## 1. Single Unified Paste Box (mr_sources) with Strict TLS Safety
+
+Paste HTTPS Base64 subscription URLs, individual vless:// / vmess:// / ss:// URIs, or client outbound JSON objects together in the single multi-line mr_sources box (one per line). Every entry passes through POSIX awk extraction, insecure-TLS rejection (blocking allowInsecure=1), and staged xray run -test verification before touching your active node list.
+
+## 2. Choosing Between GFWList, Mainland Bypass (chn), and Global Modes
+
+GFWList mode (default) proxies only gfwlist-matched domains via the 7913/7914 DNS tunnel and mr_gfwlist ipset, keeping domestic traffic 100% direct and saving bandwidth. Mainland Bypass (chn) routes all non-RFC1918 TCP traffic outside mainland chnroute CIDRs through Xray, ideal for developers browsing thousands of unindexed global domains.
+
+## 3. Headless SSH Onboarding One-Liners
+
+Configure subscriptions or raw VLESS Reality URIs headlessly over LAN SSH:
+
+```sh
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://your-feed-url' --mode gfw
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --uri 'vless://uuid@server:443?security=reality&sni=www.microsoft.com&fp=chrome&pbk=PUBKEY&sid=SHORTID&type=tcp&flow=xtls-rprx-vision#Reality'
+```
+
+## Frequently Asked Questions
+
+1. **Which proxy protocols are natively supported?** MerlinV2Ray ships official Xray-core supporting VLESS (including XTLS-Reality and WebSocket+TLS), VMess AEAD, and Shadowsocks (including AEAD / 2022 ciphers) within a compact 6.16 to 7.29 MiB archive.
+2. **Why was a node filtered out during subscription sync?** Nodes explicitly setting allowInsecure=1 or true are rejected by design to prevent trivial TLS man-in-the-middle interception on your home gateway.
+3. **What happens if my subscription URL goes down during a scheduled cron refresh?** Staged sync aborts cleanly without mutating nodes.tsv or restarting Xray, preserving your active working connection.
+
+---
+
+# RG-2026-07: Troubleshooting Merlin Router Subscription Sync Failures, DNS Poisoning & Mobile Bypass
+
+- **Category**: TROUBLESHOOTING · SUBSCRIPTION & DNS RECOVERY
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/subscription-fail-dns-fix/
+
+Gateway transparent proxying differs fundamentally from desktop clients: a broken router resolver drops the entire household offline, while mobile Private DNS (port 853) or browser QUIC (UDP 443) can silently bypass split routing. Match your symptom below for an immediate deterministic fix.
+
+## Verified Offline Tarballs
+
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- `merlinray_arm.tar.gz` (6.16 MiB / 6,460,752 B, Xray v25.1.30, SHA-256 `e74018d6a3f8d7e2fd88c165a760106c6f5a326efb10c8e2737de182c111026b`): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Observed Symptom | Root Cause on Gateway | Router SSH Check or Immediate Fix |
+| --- | --- | --- |
+| Subscription sync fails or returns 0 nodes | ISP DNS poisoned the subscription host, or router clock has not synced NTP yet (TLS cert check fails) | Check date -u and nvram get ntp_ready; or paste direct vless:// / vmess:// URIs into mr_sources |
+| Laptop works, but Android phone on same Wi-Fi fails | Phone uses DoT port 853 or QUIC UDP 443, bypassing older TCP-only rules | Ensure MerlinV2Ray v1.0.15 is active (enforces port 53 redirect, 853 fallback, and UDP 443 reject) |
+| Panel shows running PID, yet overseas domains time out | Upstream proxy died, or stale daemon lacks local 127.0.0.1:7914 TCP DNS inbound | curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --doctor |
+| Custom trusted DoT 853 server blocked on LAN | Default anti-bypass rule rejects unwhitelisted port 853 | Add the trusted resolver IP to panel Whitelist (mr_whitelist RETURN rule precedes 853 REJECT) |
+| All proxy nodes dead; need instant family ISP internet | Upstream outage before next 2-minute watchdog cycle | /bin/sh /koolshare/scripts/mr_config.sh stop |
+
+## 1. Subscription Fetch Errors: Check NTP Clock Before Suspecting ISP DNS Poisoning
+
+Asus routers lack an RTC battery; immediately after a cold boot, the system clock precedes TLS certificate notBefore dates until NTP completes, causing CA-verified curl subscription fetches to fail. Verify date -u over SSH first. If your ISP poisons the subscription domain itself, paste one working vless:// or vmess:// URI directly into mr_sources to bootstrap clean resolution.
+
+## 2. Why Phones & Smart TVs Work Without Per-Device DNS Edits
+
+Hardcoded 8.8.8.8 queries from streaming boxes are redirected on LAN port 53 to local dnsmasq; unwhitelisted port 853 DoT probes receive a clean reject so Android Private DNS (Automatic) falls back to router split-horizon DNS; and proxied UDP 443 QUIC packets are rejected so browsers switch cleanly to proxied TCP 443.
+
+## 3. Pre-Cutover Socket Verification & 2-Minute Fail-Open Watchdog
+
+MerlinV2Ray never writes no-resolv into dnsmasq until /proc/net/tcp and /proc/net/udp confirm ports 3333, 7913, and 7914 are actively listening. If the proxy daemon later dies and fails a single preflight-checked restart, mr_watchdog strips the dnsmasq override within 2 minutes so domestic internet stays up.
+
+```sh
+grep -E ':0D05|:1EEF|:5BA0' /proc/net/tcp
+/bin/sh /koolshare/scripts/mr_config.sh stop
+```
+
+## Frequently Asked Questions
+
+1. **Should I disable browser-level DoH (Secure DNS) on laptops behind the router?** Yes. Setting Chrome or Edge Secure DNS to 'Use your current service provider' lets the router's local dnsmasq + ChinaDNS-NG pipeline route domestic domains to nearby ISP CDNs and overseas domains through the encrypted 7914 TCP tunnel.
+2. **Do I need to reboot the router after uninstalling MerlinV2Ray?** No. Uninstalling runs symmetric mr_config.sh stop teardown first, flushing all MERLINRAY NAT/FORWARD chains, ipsets, cron hooks, and dnsmasq overrides live.
+3. **Why does watchdog back off if dnsmasq reload ever fails repeatedly?** Exponential backoff prevents a corrupted custom user dnsmasq config from triggering endless two-minute dnsmasq restart loops on your LAN.
+
+---
+
+# RG-2026-08: Running Just My Socks on Asuswrt-Merlin & KoolCenter Routers with Automatic IP Sync
+
+- **Category**: SUBSCRIPTION GUIDE · JUST MY SOCKS ON MERLIN
+- **Target Release**: MerlinV2Ray v1.0.15 (2026-12-31)
+- **Canonical URL**: https://merlinv2ray.com/en/guides/just-my-socks-merlin-router/
+
+For households wanting CN2 GIA / Hong Kong CMI carrier routes on their main Asus router without maintaining a Linux VPS or trusting ephemeral resellers, BandwagonHost's official Just My Socks service pairs cleanly with MerlinV2Ray's scheduled atomic subscription sync.
+
+## Verified Offline Tarballs
+
+- `merlinray_hnd_v8.tar.gz` (7.29 MiB / 7,643,112 B, Xray v26.11.9, SHA-256 `8169ef630baef21a981b72256c587de1d05b8339c85e455e89885a0be819dad2`): https://merlinv2ray.com/dl/latest/merlinray_hnd_v8.tar.gz
+- `merlinray_hnd.tar.gz` (7.18 MiB / 7,532,968 B, Xray v26.11.9, SHA-256 `528b6049a7648606bb1f29f21d6c0c4a3eacb82630a6f51474e6ef8dd1d0b8f4`): https://merlinv2ray.com/dl/latest/merlinray_hnd.tar.gz
+- `merlinray_mtk.tar.gz` (7.29 MiB / 7,643,105 B, Xray v26.11.9, SHA-256 `2971e345d13f1a0b67e306e73bab561666e466797deb6138cb691d3d9bdcb69e`): https://merlinv2ray.com/dl/latest/merlinray_mtk.tar.gz
+- `merlinray_arm.tar.gz` (6.16 MiB / 6,460,752 B, Xray v25.1.30, SHA-256 `e74018d6a3f8d7e2fd88c165a760106c6f5a326efb10c8e2737de182c111026b`): https://merlinv2ray.com/dl/latest/merlinray_arm.tar.gz
+
+## Hardware ABI, Firmware & Verified Package Matrix
+
+| Plan Tier (Specs at justmysocks.store) | Carrier Backhaul | Recommended Router Mode | Best Household Fit |
+| --- | --- | --- | --- |
+| LA 500 / LA 1000 (Los Angeles) | China Telecom CN2 GIA + premium return | GFWList On-Demand (--mode gfw) | Best everyday value for 4K streaming, research, and whole-home Wi-Fi |
+| Tokyo / HK CMI+CTG | Low-latency Hong Kong CMI & Tokyo CN2 GIA | GFWList or Mainland Bypass (--mode chn) | Low-RTT remote work, video calls, and developer workflows |
+| HK CN2 GIA / IPLC | Flagship ultra-low-jitter Hong Kong routes | GFWList On-Demand (conserves metered quota) | Latency-critical business setups with strict domestic traffic bypass |
+
+## 1. Import the Subscription URL So Automatic IP Rotation Works Hands-Free
+
+Copy the full HTTPS Subscription link from your Just My Socks service portal (plan comparisons available at justmysocks.store) rather than hardcoding a single raw IPv4 URI. Paste it into MerlinV2Ray's mr_sources box and click Sync so all multi-pop endpoints (including VLESS Reality and VMess nodes) populate automatically.
+
+## 2. Enable Scheduled Sync & Use GFWList Mode to Protect Monthly Bandwidth
+
+Keep scheduled subscription sync enabled so mr_sub_sync tracks any backend IP rotation unattended. On a household main router serving smart TVs and game consoles, always run GFWList (--mode gfw) rather than Global mode so domestic 4K video streams and OS updates bypass the proxy and consume zero metered Just My Socks quota.
+
+```sh
+curl -4fsSL https://merlinv2ray.com/sh | sh -s -- --sub 'https://your-jms-subscription-url' --mode gfw
+```
+
+## Frequently Asked Questions
+
+1. **Does running Just My Socks on a Merlin router count as one device?** Yes. All LAN phones, laptops, and streaming boxes multiplex through the router's single Xray client instance rather than opening separate per-device sessions.
+2. **What if my ISP blocks the primary subscription domain?** Switch to the alternate mirror subscription domain provided in your Just My Socks client area, or paste the decoded domain-based vless:// / vmess:// URIs directly into mr_sources.
+3. **Which routing mode saves the most bandwidth on 500GB plans?** GFWList mode (--mode gfw) routes only gfwlist-matched overseas domains through Xray while keeping 100% of domestic streaming and downloads direct.

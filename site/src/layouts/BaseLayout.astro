@@ -16,6 +16,7 @@ interface Props {
   description: string;
   pathSuffix?: string;
   canonicalPathSuffix?: string;
+  canonicalOrigin?: string;
   noindex?: boolean;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   jsonLdBlocks?: Record<string, unknown>[];
@@ -28,6 +29,7 @@ const {
   description,
   pathSuffix = "",
   canonicalPathSuffix,
+  canonicalOrigin,
   noindex = false,
   jsonLd,
   jsonLdBlocks,
@@ -40,13 +42,16 @@ const siteOrigin = isPages ? "https://dohwanyeo.github.io" : "https://merlinv2ra
 const basePath = isPages ? "/MerlinV2Ray" : "";
 
 const effPath = canonicalPathSuffix !== undefined ? canonicalPathSuffix : pathSuffix;
-const zhUrl = `${siteOrigin}${basePath}/${effPath}`;
-const enUrl = `${siteOrigin}${basePath}/en/${effPath}`;
+const effOrigin = canonicalOrigin !== undefined ? canonicalOrigin : siteOrigin;
+const effBase = canonicalOrigin !== undefined ? "" : basePath;
+const zhUrl = `${effOrigin}${effBase}/${effPath}`;
+const enUrl = `${effOrigin}${effBase}/en/${effPath}`;
 const canonicalUrl = lang === "zh" ? zhUrl : enUrl;
 const selfUrl = lang === "zh" ? `${siteOrigin}${basePath}/${pathSuffix}` : `${siteOrigin}${basePath}/en/${pathSuffix}`;
 const ogImage = `${siteOrigin}${basePath}/og.png`;
 
 const homeHref = lang === "zh" ? `${basePath}/` : `${basePath}/en/`;
+const guidesHref = lang === "zh" ? `${basePath}/guides/` : `${basePath}/en/guides/`;
 const researchHref = isPages
   ? homeHref
   : lang === "zh"
@@ -140,7 +145,8 @@ const navAiLabel = isPages
           {!isPages && (
             <>
               <a href={`${homeHref}#models`} class="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline">{t.navModels}</a>
-              <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground md:inline">{t.navPackages}</a>
+              <a href={`${homeHref}#packages`} class="hidden text-muted-foreground transition-colors hover:text-foreground lg:inline">{t.navPackages}</a>
+              <a href={guidesHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{t.navGuides}</a>
             </>
           )}
           <a href={researchHref} class="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">{navResearchLabel}</a>
@@ -179,6 +185,9 @@ const navAiLabel = isPages
             </a>
           ) : (
             <>
+              <a href={guidesHref} class="text-muted-foreground hover:text-foreground">
+                {t.navGuides}
+              </a>
               <a href={researchHref} target="_blank" rel="noopener noreferrer" class="text-muted-foreground hover:text-foreground">
                 {lang === "zh" ? "排障手册" : "Troubleshooting"}
               </a>

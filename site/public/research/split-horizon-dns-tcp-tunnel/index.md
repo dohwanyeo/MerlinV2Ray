@@ -1,4 +1,4 @@
-# FG-2026-01: 路由器分域防污染 DNS（7913/7914 隧道）现场排查与防断网运维指南
+# FG-2026-01: 梅林路由器 DNS 污染修复、7913/7914 隧道排查与防断网运维指南
 
 - **适用版本**: MerlinV2Ray v1.0.2
 - **底层学术档案**: [TR-2026-01 (10.5281/zenodo.25311961)](https://dohwanyeo.github.io/MerlinV2Ray/research/split-horizon-dns-tcp-tunnel/)
