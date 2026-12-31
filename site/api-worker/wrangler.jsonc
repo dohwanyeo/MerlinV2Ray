@@ -1,0 +1,47 @@
+{
+  "name": "issue-api",
+  "main": "./src/index.mjs",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "kv_namespaces": [
+    {
+      "binding": "KILL_KV",
+      "id": "7b2aafed23254094938d0a11e428c0ec"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "AUDIT_DB",
+      "database_name": "issue-api-audit-db",
+      "database_id": "f6cc7614-654c-4106-b38c-60cbfb13d889",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ISSUE_STATE",
+        "class_name": "IssueStateDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["IssueStateDO"]
+    }
+  ],
+  "routes": [
+    { "pattern": "v2ray\u002enow/api/report*", "zone_name": "v2ray\u002enow" },
+    { "pattern": "v2ray\u002enow/api/triage*", "zone_name": "v2ray\u002enow" },
+    { "pattern": "v2ray\u002enow/api/review*", "zone_name": "v2ray\u002enow" },
+    { "pattern": "v2ray\u002enow/api/status", "zone_name": "v2ray\u002enow" },
+    { "pattern": "v2ray\u002enow/api/gh-webhook", "zone_name": "v2ray\u002enow" },
+    { "pattern": "merlinv2ray.com/api/report*", "zone_name": "merlinv2ray.com" },
+    { "pattern": "merlinv2ray.com/api/triage*", "zone_name": "merlinv2ray.com" },
+    { "pattern": "merlinv2ray.com/api/review*", "zone_name": "merlinv2ray.com" },
+    { "pattern": "merlinv2ray.com/api/status", "zone_name": "merlinv2ray.com" },
+    { "pattern": "merlinv2ray.com/api/gh-webhook", "zone_name": "merlinv2ray.com" }
+  ]
+}
