@@ -274,6 +274,10 @@ dbus set mr_custom_whitelist="你的DoT服务器IP/32"
 
 ---
 
+遇到安装故障或申报未收录新机型？请通过 [结构化故障与新机型表单](https://github.com/dohwanyeo/MerlinV2Ray/issues/new/choose) 提交脱敏 `--doctor` 输出。
+
+---
+
 ## 开源许可
 
 本项目基于 [GNU General Public License v3.0](LICENSE) 开源发布，全部打包脚本、路由器事务控制源码与五道自动化门禁均公开透明可审计。

@@ -226,6 +226,10 @@ Zero background telemetry by default. An opt-in 8-field sanitized error-code pro
 
 ---
 
+Encountered an issue or have an unlisted router model? Submit sanitized `--doctor` output via the [Structured Issue & Hardware Form](https://github.com/dohwanyeo/MerlinV2Ray/issues/new/choose).
+
+---
+
 ## License
 
 Released under the [GNU General Public License v3.0](LICENSE).
