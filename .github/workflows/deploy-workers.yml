@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "!site/api-worker/**"
       - "data/models.json"
   workflow_dispatch:
 
