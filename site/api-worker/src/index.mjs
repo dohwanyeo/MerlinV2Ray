@@ -8,6 +8,7 @@ const ALLOWED_REPOS = new Set([
   "dohwanyeo/MerlinV2Ray",
   "dohwanyeo/ci-sandbox-probe",
 ]);
+const EXPECTED_BOT_APP_LOGIN = "repo-intake-helper[bot]";
 
 const REPORT_REQUIRED_FIELDS = [
   "schema_version",
@@ -44,6 +45,9 @@ const STEP_CODE_GUIDANCE = {
 
 const FIXED_NEEDS_HUMAN_COMMENT =
   "Automated verification could not complete safely for this report. The issue has been tagged `needs-human` and queued for maintainer review. / 自动核验未能安全闭环，已标记 `needs-human` 并转交维护者人工审阅。";
+
+const FIXED_VOID_REOPEN_COMMENT =
+  "该 PR 此前已被否决作废（`void`），不支持重新开启复审；如需重新提交修复，请另开新 PR。 / This pull request was previously closed as `void` and cannot be reopened into automated review. Please open a new pull request if a fresh fix is needed.";
 
 function fixedResolvedIssueComment(prNumber) {
   return `A verified fix for this report has been merged into \`main\` (PR #${prNumber}) and will ship in the next tagged release. / 针对该报告的修复补丁已通过核验并合入 \`main\`（PR #${prNumber}），将随下一正式标签版本发布。`;
@@ -149,15 +153,33 @@ function parseMajorMinor(ver) {
   return m ? `${m[1]}.${m[2]}` : "0.0";
 }
 
-const ALLOWED_AUTOFIX_PREFIXES = ["scripts/", "plugin/", "sh/", "site/", "docs/", "data/", "i18n/"];
+// R2-1: Autofix PR qualification MUST check branch prefix AND same head.repo AND Bot App 6478266 login!
+export function isTrustedAutofixPullRequest(pr, repoFullName) {
+  const headRef = String(pr?.head?.ref || "");
+  if (!headRef.startsWith("autofix/")) return false;
+  const headRepoFull = String(pr?.head?.repo?.full_name || "");
+  if (!repoFullName || headRepoFull !== repoFullName) return false;
+  const prAuthorLogin = String(pr?.user?.login || "");
+  const prAuthorType = String(pr?.user?.type || "");
+  return prAuthorLogin === EXPECTED_BOT_APP_LOGIN && prAuthorType === "Bot";
+}
+
+// R2-8: Segment-strict path normalization before allowlist & exclusion matching
+const ALLOWED_AUTOFIX_DIRS = new Set(["scripts", "plugin", "sh", "site", "docs", "data", "i18n"]);
 
 export function isAllowedAutofixPath(relPath) {
-  const p = String(relPath || "").trim().replace(/^\/+/, "");
-  if (!p || p.includes("..") || p.includes("\\") || p.startsWith(".github/") || p === ".github") return false;
-  if (p === "dist" || p.startsWith("dist/")) return false;
-  if (p === "plugin/merlinray/res/release-pubkey.pem") return false;
-  if (p === "install.sh") return true;
-  return ALLOWED_AUTOFIX_PREFIXES.some((pref) => p.startsWith(pref));
+  if (typeof relPath !== "string") return false;
+  if (!relPath || relPath !== relPath.trim() || relPath.includes("\\") || relPath.includes("\0")) return false;
+  const segs = relPath.split("/");
+  if (!segs.length) return false;
+  for (const seg of segs) {
+    if (!seg || seg === "." || seg === "..") return false;
+  }
+  const norm = segs.join("/");
+  if (segs[0] === ".github" || segs[0] === "dist") return false;
+  if (norm === "plugin/merlinray/res/release-pubkey.pem") return false;
+  if (norm === "install.sh") return true;
+  return segs.length >= 2 && ALLOWED_AUTOFIX_DIRS.has(segs[0]);
 }
 
 export function parseUnifiedDiff(diffText) {
@@ -181,9 +203,9 @@ export function parseUnifiedDiff(diffText) {
     if (newHeader === "/dev/null") {
       throw new Error("file_deletion_forbidden_by_hard_line");
     }
-    const oldPath = oldHeader === "/dev/null" ? null : oldHeader.replace(/^a\//, "");
-    const newPath = newHeader.replace(/^b\//, "");
-    if (!isAllowedAutofixPath(newPath) || (oldPath && !isAllowedAutofixPath(oldPath))) {
+    const oldPath = oldHeader === "/dev/null" ? null : oldHeader.startsWith("a/") ? oldHeader.slice(2) : oldHeader;
+    const newPath = newHeader.startsWith("b/") ? newHeader.slice(2) : newHeader;
+    if (!isAllowedAutofixPath(newPath) || (oldPath !== null && !isAllowedAutofixPath(oldPath))) {
       throw new Error(`forbidden_autofix_path:${newPath}`);
     }
 
@@ -430,6 +452,27 @@ async function writeAuditLog(env, entry) {
   }
 }
 
+// R2-11: Every 401 and 409 rejection on /api/review writes mode='review_rejected' with error & review_id
+async function rejectReviewRequest(env, httpStatus, errBody, meta = {}) {
+  const payload = { ...errBody, review_id: errBody.review_id ?? meta.review_id ?? null };
+  await writeAuditLog(env, {
+    audit_id: `rev_rej_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
+    endpoint: "/api/review",
+    mode: "review_rejected",
+    repo: meta.repo || null,
+    issue_or_pr: meta.pr_number ?? null,
+    status: String(errBody.error || `http_${httpStatus}`),
+    request_json: JSON.stringify({
+      review_id: payload.review_id,
+      method: meta.method || "POST",
+      action: meta.action || null,
+      http_status: httpStatus,
+    }),
+    response_json: JSON.stringify(payload),
+  });
+  return jsonResp(payload, httpStatus);
+}
+
 async function enqueueEscalation(env, item) {
   const escId = `esc_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
   const nowIso = new Date().toISOString();
@@ -460,11 +503,15 @@ async function tagIssueNeedsHuman(ghBase, botTok, repo, issueNumber) {
   });
 }
 
-async function inspectCommitCiState(env, repo, headSha) {
+async function inspectCommitCiState(env, repo, headSha, opts = {}) {
+  const throwOnApiError = Boolean(opts.throwOnApiError);
   try {
     const { token: botTok, ghBase } = await getInstallationToken(env, repo, "bot");
     const crRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${repo}/commits/${headSha}/check-runs`);
     if (!crRes.ok || !Array.isArray(crRes.data?.check_runs)) {
+      if (throwOnApiError) {
+        throw new Error(`inspect_ci_http_${crRes.status}`);
+      }
       return { ci_state: "unknown", failed_checks: [], pending_checks: [] };
     }
     const runs = crRes.data.check_runs.filter((r) => r.name !== "cto-audit");
@@ -478,9 +525,17 @@ async function inspectCommitCiState(env, repo, headSha) {
     if (failed.length) return { ci_state: "failed", failed_checks: failed, pending_checks: pending };
     if (pending.length) return { ci_state: "running", failed_checks: [], pending_checks: pending };
     return { ci_state: "green", failed_checks: [], pending_checks: [] };
-  } catch {
+  } catch (err) {
+    if (throwOnApiError) throw err;
     return { ci_state: "unknown", failed_checks: [], pending_checks: [] };
   }
+}
+
+async function isCtoAuditAlreadySuccess(ghBase, botTok, repo, headSha) {
+  const stRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${repo}/commits/${headSha}/statuses`);
+  if (!stRes.ok || !Array.isArray(stRes.data)) return false;
+  const latestCto = stRes.data.find((s) => s && s.context === "cto-audit");
+  return latestCto?.state === "success";
 }
 
 async function applyHermesFixToBranch(env, row, diffText) {
@@ -491,7 +546,6 @@ async function applyHermesFixToBranch(env, row, diffText) {
   const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
   const { token: ctoTok } = await getInstallationToken(env, row.repo, "cto");
 
-  // 1. Fetch base commit & full tree so we preserve exact file modes (100644 vs 100755)
   const commitRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${row.repo}/git/commits/${row.head_sha}`);
   if (!commitRes.ok || !commitRes.data?.tree?.sha) {
     throw new Error(`get_git_commit_failed_${commitRes.status}`);
@@ -505,7 +559,6 @@ async function applyHermesFixToBranch(env, row, diffText) {
     }
   }
 
-  // 2. Apply hunks per file and create Git blobs
   const newTreeEntries = [];
   for (const p of patches) {
     let originalText = "";
@@ -538,7 +591,6 @@ async function applyHermesFixToBranch(env, row, diffText) {
     });
   }
 
-  // 3. Create new tree, new commit, and fast-forward autofix/* branch ref
   const createTreeRes = await ghApiCall(ghBase, botTok, "POST", `/repos/${row.repo}/git/trees`, {
     base_tree: baseTreeSha,
     tree: newTreeEntries,
@@ -557,7 +609,6 @@ async function applyHermesFixToBranch(env, row, diffText) {
   }
   const newHeadSha = createCommitRes.data.sha;
 
-  // S-4: Record last_bot_fix_sha BEFORE updating branch ref so concurrent pull_request.synchronize webhook recognizes bot's own fix commit
   await env.AUDIT_DB.prepare(`UPDATE review_queue SET last_bot_fix_sha = ?1 WHERE review_id = ?2`)
     .bind(newHeadSha, row.review_id)
     .run();
@@ -570,7 +621,6 @@ async function applyHermesFixToBranch(env, row, diffText) {
     throw new Error(`update_ref_failed_${refRes.status}`);
   }
 
-  // 4. Immediately pin cto-audit: pending on the new commit SHA
   await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${newHeadSha}`, {
     state: "pending",
     context: "cto-audit",
@@ -607,15 +657,18 @@ function renderAutoReportBody(payload, fp, count, platformCount) {
 
 async function executePassPipeline(env, row, opts = {}) {
   const skipStatusWrite = Boolean(opts.skipStatusWrite);
+  const approvalDescription =
+    opts.approvalDescription ||
+    (row.owner_decision === "过" ? "Approved by owner decision" : "Approved by second-tier automated patch review");
   const { token: ctoTok, ghBase } = await getInstallationToken(env, row.repo, "cto");
   const { token: botTok } = await getInstallationToken(env, row.repo, "bot");
 
-  // 1. Write cto-audit: success once on initial approval (never rewrite repeatedly on retry_merge per P0-d!)
+  // 1. Write cto-audit: success once on initial approval (R2-12 distinguishes owner decision vs automated Tier-2)
   if (!skipStatusWrite) {
     const stRes = await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${row.head_sha}`, {
       state: "success",
       context: "cto-audit",
-      description: "Approved by second-tier automated patch review",
+      description: approvalDescription,
     });
     if (!stRes.ok) {
       return { ok: false, stage: "write_status", detail: stRes.status };
@@ -636,10 +689,13 @@ async function executePassPipeline(env, row, opts = {}) {
 
   // 3. Mark Draft PR Ready for Review via GraphQL
   if (prRes.data.draft && prRes.data.node_id) {
-    await ghApiCall(ghBase, botTok, "POST", "/graphql", {
+    const gqlRes = await ghApiCall(ghBase, botTok, "POST", "/graphql", {
       query: `mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }`,
       variables: { id: prRes.data.node_id },
     });
+    if (!gqlRes.ok) {
+      return { ok: false, stage: "mark_ready", detail: gqlRes.status };
+    }
   }
 
   // 4. Attempt merge if required CI checks are green
@@ -652,7 +708,6 @@ async function executePassPipeline(env, row, opts = {}) {
       .bind(new Date().toISOString(), row.review_id)
       .run();
 
-    // 5. v1.2 automatic unmanned loop closure: reply fixed message on user's Issue and close it!
     if (row.issue_number) {
       await ghApiCall(ghBase, botTok, "POST", `/repos/${row.repo}/issues/${row.issue_number}/comments`, {
         body: fixedResolvedIssueComment(row.pr_number),
@@ -711,7 +766,6 @@ export class IssueStateDO extends DurableObject {
     const hourKey = iso.slice(0, 13);
     const dayKey = iso.slice(0, 10);
 
-    // S-6: Purge buckets older than 2 days and any legacy plaintext v4:/v6: keys
     const twoDaysAgoIso = new Date(nowMs - 2 * 86400_000).toISOString();
     this.sql.exec(
       `DELETE FROM rate_buckets
@@ -770,7 +824,7 @@ export class IssueStateDO extends DurableObject {
   }
 
   async recordReportFingerprint(params) {
-    const { fp, project, version, platformEntry, subHash, nowMs } = params;
+    const { fp, project, version, platformEntry, subHash, candidateSubHashes, nowMs } = params;
     const nowIso = new Date(nowMs).toISOString();
     const dayKey = nowIso.slice(0, 10);
 
@@ -805,7 +859,12 @@ export class IssueStateDO extends DurableObject {
       for (const [k, ts] of Object.entries(rawSubs)) {
         if (Number(ts) >= sevenDaysCutoff) submitters[k] = Number(ts);
       }
-      submitters[subHash] = nowMs;
+      // R2-10: Check sliding 7-day daily-HMAC candidates so the same subnet across UTC days is never counted twice!
+      const cands = Array.isArray(candidateSubHashes) && candidateSubHashes.length ? candidateSubHashes : [subHash];
+      const existingDailyKey = cands.find((cand) => Object.prototype.hasOwnProperty.call(submitters, cand));
+      if (!existingDailyKey) {
+        submitters[subHash] = nowMs;
+      }
       recentHits = [...JSON.parse(r.recent_hits_ms_json || "[]").filter((ts) => Number(ts) >= oneDayCutoff), nowMs];
 
       this.sql.exec(
@@ -907,14 +966,12 @@ export default {
 
     const path = url.pathname;
 
-    // 1. Unauthenticated /api/status
     if (path === "/api/status") {
       if (request.method !== "GET") return jsonResp({ error: "method_not_allowed" }, 405);
       const killVal = await env.KILL_KV.get("kill");
       return jsonResp({ kill: killVal === "1" }, 200);
     }
 
-    // 2. Kill switch check (exempts /api/status above and /api/gh-webhook below!)
     if (path !== "/api/gh-webhook") {
       const killVal = await env.KILL_KV.get("kill");
       if (killVal === "1") {
@@ -930,6 +987,12 @@ export default {
     if (path === "/api/report") {
       if (request.method !== "POST") return jsonResp({ error: "method_not_allowed" }, 405);
 
+      // R2-9: Missing REPORT_HMAC_MASTER_SALT MUST fail closed with 503 (never fallback to a constant!)
+      const masterSalt = String(env.REPORT_HMAC_MASTER_SALT || "").trim();
+      if (!masterSalt) {
+        return jsonResp({ error: "service_misconfigured", detail: "missing_report_hmac_salt" }, 503);
+      }
+
       const allowTestHdr = env.MOCK_ALLOW_TEST_HEADERS === "1";
       const rawIp =
         (allowTestHdr && request.headers.get("X-Test-Client-IP")) ||
@@ -941,10 +1004,19 @@ export default {
           ? Number(request.headers.get("X-Test-Now-Ms"))
           : Date.now();
 
-      // S-6: Compute daily-salted HMAC subnet prefix upfront so zero plaintext /24 or /48 subnet ever enters DO SQLite
-      const utcDate = new Date(nowMs).toISOString().slice(0, 10);
-      const daySalt = await hmacSha256Hex(env.REPORT_HMAC_MASTER_SALT || "fallback-salt", utcDate);
-      const subHash = (await hmacSha256Hex(daySalt, subnet)).slice(0, 16);
+      // S-6 + R2-10: Compute today's daily-salted HMAC subnet prefix AND past 7 UTC days' candidate daily hashes in memory
+      const candidateSubHashes = [];
+      for (let d = 0; d <= 7; d++) {
+        const dStr = new Date(nowMs - d * 86400_000).toISOString().slice(0, 10);
+        if (d === 0 || !candidateSubHashes._seenDates?.has(dStr)) {
+          if (!candidateSubHashes._seenDates) candidateSubHashes._seenDates = new Set();
+          candidateSubHashes._seenDates.add(dStr);
+          const dSalt = await hmacSha256Hex(masterSalt, dStr);
+          candidateSubHashes.push((await hmacSha256Hex(dSalt, subnet)).slice(0, 16));
+        }
+      }
+      delete candidateSubHashes._seenDates;
+      const subHash = candidateSubHashes[0];
 
       const rateRes = await doStub.checkRateBucket(subHash, nowMs);
       if (!rateRes.allowed) {
@@ -998,6 +1070,7 @@ export default {
         version: clean.version,
         platformEntry: `${clean.platform_or_distro}/${clean.arch}`,
         subHash,
+        candidateSubHashes,
         nowMs,
       });
 
@@ -1076,6 +1149,7 @@ export default {
           ok: true,
           fingerprint: fp,
           recorded_count: rec.count,
+          distinct_submitters_7d: rec.distinct_submitters_7d,
           issue_created: createdIssueNumber !== null,
         },
         202,
@@ -1340,7 +1414,19 @@ export default {
       const auth = request.headers.get("Authorization") || "";
       const expected = `Bearer ${env.HERMES_REVIEW_BEARER || ""}`;
       if (!env.HERMES_REVIEW_BEARER || !timingSafeEqualStr(auth, expected)) {
-        return jsonResp({ error: "unauthorized" }, 401);
+        let peekReviewId = url.searchParams.get("review_id") || null;
+        if (request.method === "POST") {
+          try {
+            const b = await request.clone().json();
+            if (b && typeof b.review_id === "string") peekReviewId = b.review_id.trim() || peekReviewId;
+          } catch {
+            // ignore non-json unauthorized payload
+          }
+        }
+        return rejectReviewRequest(env, 401, { error: "unauthorized", review_id: peekReviewId }, {
+          review_id: peekReviewId,
+          method: request.method,
+        });
       }
 
       if (request.method === "GET") {
@@ -1379,7 +1465,13 @@ export default {
           const q = await env.AUDIT_DB.prepare(
             `SELECT * FROM review_queue WHERE status = 'awaiting_owner' ORDER BY created_at ASC LIMIT 25`,
           ).all();
-          return jsonResp({ ok: true, items: q.results || [] }, 200);
+          // R2-7: awaiting_owner query ALSO enriches ci_state so Feishu cards & checks know live CI state
+          const enrichedAw = [];
+          for (const item of q.results || []) {
+            const ci = await inspectCommitCiState(env, item.repo, item.head_sha);
+            enrichedAw.push({ ...item, ...ci });
+          }
+          return jsonResp({ ok: true, items: enrichedAw }, 200);
         }
 
         const q = await env.AUDIT_DB.prepare(
@@ -1419,18 +1511,40 @@ export default {
         const row = await env.AUDIT_DB.prepare(`SELECT * FROM review_queue WHERE review_id = ?1`).bind(reviewId).first();
         if (!row) return jsonResp({ error: "review_not_found" }, 404);
         if (body.head_sha && body.head_sha !== row.head_sha) {
-          return jsonResp({ error: "head_sha_mismatch", current_head_sha: row.head_sha }, 409);
+          return rejectReviewRequest(
+            env,
+            409,
+            { error: "head_sha_mismatch", review_id: reviewId, current_head_sha: row.head_sha },
+            { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: body.action || body.verdict || "head_sha" },
+          );
         }
 
-        // CI red twice escalation -> needs-human + fixed message on Issue
+        // CI red twice escalation -> R2-2: ONLY allowed for pending_hermes or approved_waiting_ci!
         if (body.action === "ci_red_twice") {
-          const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
-          await tagIssueNeedsHuman(ghBase, botTok, row.repo, row.issue_number || row.pr_number);
-          await env.AUDIT_DB.prepare(
-            `UPDATE review_queue SET status = 'ci_red_escalated', ci_fail_count = ci_fail_count + 1, updated_at = ?1 WHERE review_id = ?2`,
+          if (row.status !== "pending_hermes" && row.status !== "approved_waiting_ci") {
+            return rejectReviewRequest(
+              env,
+              409,
+              { error: "ci_red_twice_not_allowed", review_id: reviewId, current_status: row.status },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "ci_red_twice" },
+            );
+          }
+          const updCiRed = await env.AUDIT_DB.prepare(
+            `UPDATE review_queue SET status = 'ci_red_escalated', ci_fail_count = ci_fail_count + 1, updated_at = ?1
+             WHERE review_id = ?2 AND status IN ('pending_hermes', 'approved_waiting_ci')`,
           )
             .bind(new Date().toISOString(), reviewId)
             .run();
+          if (!updCiRed?.meta?.changes) {
+            return rejectReviewRequest(
+              env,
+              409,
+              { error: "ci_red_twice_state_conflict", review_id: reviewId },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "ci_red_twice" },
+            );
+          }
+          const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
+          await tagIssueNeedsHuman(ghBase, botTok, row.repo, row.issue_number || row.pr_number);
           await writeAuditLog(env, {
             audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
             endpoint: "/api/review",
@@ -1446,7 +1560,27 @@ export default {
 
         if (body.action === "retry_merge") {
           if (row.status !== "approved_waiting_ci") {
-            return jsonResp({ error: "retry_merge_not_allowed", current_status: row.status }, 409);
+            return rejectReviewRequest(
+              env,
+              409,
+              { error: "retry_merge_not_allowed", review_id: reviewId, current_status: row.status },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "retry_merge" },
+            );
+          }
+          const ciCheck = await inspectCommitCiState(env, row.repo, row.head_sha);
+          if (ciCheck.ci_state !== "green") {
+            return rejectReviewRequest(
+              env,
+              409,
+              {
+                error: "ci_not_green",
+                review_id: reviewId,
+                ci_state: ciCheck.ci_state,
+                pending_checks: ciCheck.pending_checks,
+                failed_checks: ciCheck.failed_checks,
+              },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "retry_merge" },
+            );
           }
           const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
           const prRes = await ghApiCall(ghBase, botTok, "GET", `/repos/${row.repo}/pulls/${row.pr_number}`);
@@ -1489,37 +1623,48 @@ export default {
             );
           };
 
-          // P0-d: Do NOT retry on dirty or blocked mergeable_state, and cap retries at 5 without rewriting cto-audit
           if (mState === "dirty" || mState === "blocked" || curRetries >= 5) {
             return escalateBlockedMerge(curRetries, mState || "unknown");
           }
 
+          const alreadySuccess = await isCtoAuditAlreadySuccess(ghBase, botTok, row.repo, row.head_sha);
           const nextRetries = curRetries + 1;
           await env.AUDIT_DB.prepare(`UPDATE review_queue SET merge_retry_count = ?1, updated_at = ?2 WHERE review_id = ?3`)
             .bind(nextRetries, new Date().toISOString(), reviewId)
             .run();
 
-          const res = await executePassPipeline(env, { ...row, merge_retry_count: nextRetries }, { skipStatusWrite: true });
+          const res = await executePassPipeline(
+            env,
+            { ...row, merge_retry_count: nextRetries },
+            {
+              skipStatusWrite: alreadySuccess,
+              approvalDescription:
+                row.owner_decision === "过" ? "Approved by owner decision" : "Approved by second-tier automated patch review",
+            },
+          );
           if (res.final_status === "approved_waiting_ci" && nextRetries >= 5) {
             return escalateBlockedMerge(nextRetries, mState || "retry_cap_5");
           }
           return jsonResp({ ...res, merge_retry_count: nextRetries }, 200);
         }
 
-        // @OWNER Tier-3 decision from Feishu ("过" or "不过") — P0-c: ONLY status === 'awaiting_owner' and single-use!
+        // @OWNER Tier-3 decision from Feishu ("过" or "不过") — P0-c + R2-6 + R2-7 + R2-11 + R2-12
         if (body.owner_decision) {
           const dec = String(body.owner_decision).trim();
           if (dec !== "过" && dec !== "不过") {
             return jsonResp({ error: "invalid_owner_decision" }, 400);
           }
           if (row.status !== "awaiting_owner" || (row.owner_decision && String(row.owner_decision).trim() !== "")) {
-            return jsonResp(
+            return rejectReviewRequest(
+              env,
+              409,
               {
                 error: "owner_decision_not_allowed",
+                review_id: reviewId,
                 current_status: row.status,
                 already_decided: Boolean(row.owner_decision && String(row.owner_decision).trim() !== ""),
               },
-              409,
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: `owner_decision:${dec}` },
             );
           }
           const claimRes = await env.AUDIT_DB.prepare(
@@ -1529,48 +1674,135 @@ export default {
             .bind(dec, new Date().toISOString(), reviewId)
             .run();
           if (!claimRes?.meta?.changes) {
-            return jsonResp({ error: "owner_decision_conflict" }, 409);
+            return rejectReviewRequest(
+              env,
+              409,
+              { error: "owner_decision_conflict", review_id: reviewId },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: `owner_decision:${dec}` },
+            );
           }
 
-          if (dec === "过") {
-            const res = await executePassPipeline(env, row);
+          // R2-6: Wrap all GitHub execution in try/catch; if any step fails, roll back owner_decision=NULL (keeping status='awaiting_owner'), log audit_logs, and queue Feishu retry alert!
+          try {
+            if (dec === "过") {
+              // R2-7: Owner "过" MUST inspect CI state first; if non-green, transition to approved_waiting_ci without writing cto-audit=success or merging!
+              const ci = await inspectCommitCiState(env, row.repo, row.head_sha, { throwOnApiError: true });
+              if (ci.ci_state !== "green") {
+                await env.AUDIT_DB.prepare(
+                  `UPDATE review_queue SET status = 'approved_waiting_ci', updated_at = ?1 WHERE review_id = ?2`,
+                )
+                  .bind(new Date().toISOString(), reviewId)
+                  .run();
+                const waitOut = {
+                  ok: true,
+                  owner_decision: dec,
+                  final_status: "approved_waiting_ci",
+                  ci_state: ci.ci_state,
+                  pending_checks: ci.pending_checks,
+                  failed_checks: ci.failed_checks,
+                };
+                await writeAuditLog(env, {
+                  audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
+                  endpoint: "/api/review",
+                  mode: "owner_approve",
+                  repo: row.repo,
+                  issue_or_pr: row.pr_number,
+                  status: "approved_waiting_ci",
+                  request_json: JSON.stringify({ review_id: reviewId, owner_decision: dec }),
+                  response_json: JSON.stringify(waitOut),
+                });
+                return jsonResp(waitOut, 200);
+              }
+
+              // R2-12: Distinguish owner approval description from automated Tier-2 approval
+              const res = await executePassPipeline(
+                env,
+                { ...row, owner_decision: dec },
+                { approvalDescription: "Approved by owner decision" },
+              );
+              if (!res.ok && res.stage !== "sha_changed") {
+                throw new Error(`owner_approve_gh_failed_${res.stage}_${res.detail}`);
+              }
+              await writeAuditLog(env, {
+                audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
+                endpoint: "/api/review",
+                mode: "owner_approve",
+                repo: row.repo,
+                issue_or_pr: row.pr_number,
+                status: res.final_status || (res.ok ? "approved" : res.stage),
+                request_json: JSON.stringify({ review_id: reviewId, owner_decision: dec }),
+                response_json: JSON.stringify(res),
+              });
+              return jsonResp({ ok: res.ok, owner_decision: dec, ...res }, res.ok ? 200 : 409);
+            }
+
+            // "不过" -> close PR + apply void label + write cto-audit failure (zero deletion!)
+            const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
+            const { token: ctoTok } = await getInstallationToken(env, row.repo, "cto");
+            const lblRes = await ghApiCall(ghBase, botTok, "POST", `/repos/${row.repo}/issues/${row.pr_number}/labels`, {
+              labels: ["void"],
+            });
+            if (!lblRes.ok) throw new Error(`void_label_failed_${lblRes.status}`);
+            const clsRes = await ghApiCall(ghBase, botTok, "PATCH", `/repos/${row.repo}/pulls/${row.pr_number}`, {
+              state: "closed",
+            });
+            if (!clsRes.ok) throw new Error(`void_close_failed_${clsRes.status}`);
+            const stFailRes = await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${row.head_sha}`, {
+              state: "failure",
+              context: "cto-audit",
+              description: "Marked void by maintainer review",
+            });
+            if (!stFailRes.ok) throw new Error(`void_status_failed_${stFailRes.status}`);
+
+            await env.AUDIT_DB.prepare(`UPDATE review_queue SET status = 'voided', updated_at = ?1 WHERE review_id = ?2`)
+              .bind(new Date().toISOString(), reviewId)
+              .run();
             await writeAuditLog(env, {
               audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
               endpoint: "/api/review",
-              mode: "owner_approve",
+              mode: "owner_void",
               repo: row.repo,
               issue_or_pr: row.pr_number,
-              status: res.final_status || "approved",
+              status: "voided",
               request_json: JSON.stringify({ review_id: reviewId, owner_decision: dec }),
-              response_json: JSON.stringify(res),
+              response_json: JSON.stringify({ status: "voided" }),
             });
-            return jsonResp({ ok: true, owner_decision: dec, ...res }, 200);
+            return jsonResp({ ok: true, owner_decision: dec, final_status: "voided" }, 200);
+          } catch (err) {
+            await env.AUDIT_DB.prepare(
+              `UPDATE review_queue SET owner_decision = NULL, updated_at = ?1 WHERE review_id = ?2 AND status = 'awaiting_owner'`,
+            )
+              .bind(new Date().toISOString(), reviewId)
+              .run();
+            const errMsg = String(err?.message || err);
+            const escId = await enqueueEscalation(env, {
+              repo: row.repo,
+              issue_or_pr: row.pr_number,
+              kind: "owner_decision_exec_failed",
+              summary: `PR #${row.pr_number} 拍板“${dec}”执行失败，请重发`,
+              url: row.pr_html_url,
+            });
+            await writeAuditLog(env, {
+              audit_id: `rev_err_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
+              endpoint: "/api/review",
+              mode: "owner_decision_rollback",
+              repo: row.repo,
+              issue_or_pr: row.pr_number,
+              status: "exec_failed_rolled_back",
+              request_json: JSON.stringify({ review_id: reviewId, owner_decision: dec }),
+              response_json: JSON.stringify({ error: errMsg, escalation_id: escId }),
+            });
+            return jsonResp(
+              {
+                ok: false,
+                error: "owner_decision_exec_failed",
+                review_id: reviewId,
+                detail: "执行失败，请重发",
+                escalation_id: escId,
+              },
+              502,
+            );
           }
-
-          // "不过" -> close PR + apply void label + write cto-audit failure (zero deletion!)
-          const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
-          const { token: ctoTok } = await getInstallationToken(env, row.repo, "cto");
-          await ghApiCall(ghBase, botTok, "POST", `/repos/${row.repo}/issues/${row.pr_number}/labels`, { labels: ["void"] });
-          await ghApiCall(ghBase, botTok, "PATCH", `/repos/${row.repo}/pulls/${row.pr_number}`, { state: "closed" });
-          await ghApiCall(ghBase, ctoTok, "POST", `/repos/${row.repo}/statuses/${row.head_sha}`, {
-            state: "failure",
-            context: "cto-audit",
-            description: "Marked void by maintainer review",
-          });
-          await env.AUDIT_DB.prepare(`UPDATE review_queue SET status = 'voided', updated_at = ?1 WHERE review_id = ?2`)
-            .bind(new Date().toISOString(), reviewId)
-            .run();
-          await writeAuditLog(env, {
-            audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
-            endpoint: "/api/review",
-            mode: "owner_void",
-            repo: row.repo,
-            issue_or_pr: row.pr_number,
-            status: "voided",
-            request_json: JSON.stringify({ review_id: reviewId, owner_decision: dec }),
-            response_json: JSON.stringify({ status: "voided" }),
-          });
-          return jsonResp({ ok: true, owner_decision: dec, final_status: "voided" }, 200);
         }
 
         // @HERMES Tier-2 verdict: "pass" | "fix" | "fail"
@@ -1580,26 +1812,55 @@ export default {
           return jsonResp({ error: "invalid_verdict" }, 400);
         }
 
+        // R2-2: verdict ('pass', 'fix', 'fail') ONLY accepts rows with status === 'pending_hermes'!
+        if (row.status !== "pending_hermes") {
+          return rejectReviewRequest(
+            env,
+            409,
+            {
+              error: "verdict_not_allowed_for_status",
+              review_id: reviewId,
+              current_status: row.status,
+              verdict,
+            },
+            { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: `verdict:${verdict}` },
+          );
+        }
+
         // 1) PASS — P1-b: Worker independently verifies CI is green on head_sha before accepting pass!
         if (verdict === "pass") {
           const ciCheck = await inspectCommitCiState(env, row.repo, row.head_sha);
           if (ciCheck.ci_state !== "green") {
-            return jsonResp(
+            return rejectReviewRequest(
+              env,
+              409,
               {
                 error: "ci_not_green",
+                review_id: reviewId,
                 ci_state: ciCheck.ci_state,
                 pending_checks: ciCheck.pending_checks,
                 failed_checks: ciCheck.failed_checks,
               },
-              409,
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "verdict:pass" },
             );
           }
-          await env.AUDIT_DB.prepare(
-            `UPDATE review_queue SET hermes_verdict = 'pass', hermes_reason = ?1, updated_at = ?2 WHERE review_id = ?3`,
+          const claimPass = await env.AUDIT_DB.prepare(
+            `UPDATE review_queue SET hermes_verdict = 'pass', hermes_reason = ?1, updated_at = ?2
+             WHERE review_id = ?3 AND status = 'pending_hermes'`,
           )
             .bind(reason, new Date().toISOString(), reviewId)
             .run();
-          const res = await executePassPipeline(env, row);
+          if (!claimPass?.meta?.changes) {
+            return rejectReviewRequest(
+              env,
+              409,
+              { error: "verdict_state_conflict", review_id: reviewId },
+              { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: "verdict:pass" },
+            );
+          }
+          const res = await executePassPipeline(env, row, {
+            approvalDescription: "Approved by second-tier automated patch review",
+          });
           await writeAuditLog(env, {
             audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
             endpoint: "/api/review",
@@ -1613,7 +1874,7 @@ export default {
           return jsonResp({ ok: true, verdict: "pass", ...res }, 200);
         }
 
-        // 2) FIX (max 2 review rounds total -> at most 1 automated fix round before re-review; if already fixed once and still not pass, escalate to @OWNER!)
+        // 2) FIX (max 1 automated fix round -> Round 2 re-review)
         const curFixRounds = Number(row.fix_rounds || 0);
         if (verdict === "fix" && curFixRounds < 1) {
           const diffText = String(body?.diff || "");
@@ -1630,7 +1891,7 @@ export default {
           await env.AUDIT_DB.prepare(
             `UPDATE review_queue
              SET head_sha = ?1, fix_rounds = ?2, status = 'pending_hermes', hermes_verdict = 'fix', hermes_reason = ?3, updated_at = ?4
-             WHERE review_id = ?5`,
+             WHERE review_id = ?5 AND status = 'pending_hermes'`,
           )
             .bind(fixRes.new_head_sha, nextRound, reason, new Date().toISOString(), reviewId)
             .run();
@@ -1657,19 +1918,28 @@ export default {
           );
         }
 
-        // 3) FAIL (or Round 2 still requesting fix -> exhausted 2 rounds -> escalate to @OWNER on Feishu + mark Issue needs-human!)
+        // 3) FAIL (or Round 2 still requesting fix -> escalate to @OWNER on Feishu + mark Issue needs-human!)
         const escalationMode = verdict === "fix" ? "hermes_two_rounds_exhausted" : "hermes_fail_escalated";
+        const claimFail = await env.AUDIT_DB.prepare(
+          `UPDATE review_queue SET status = 'awaiting_owner', hermes_verdict = ?1, hermes_reason = ?2, updated_at = ?3
+           WHERE review_id = ?4 AND status = 'pending_hermes'`,
+        )
+          .bind(verdict, reason, new Date().toISOString(), reviewId)
+          .run();
+        if (!claimFail?.meta?.changes) {
+          return rejectReviewRequest(
+            env,
+            409,
+            { error: "verdict_state_conflict", review_id: reviewId },
+            { review_id: reviewId, repo: row.repo, pr_number: row.pr_number, action: `verdict:${verdict}` },
+          );
+        }
         try {
           const { token: botTok, ghBase } = await getInstallationToken(env, row.repo, "bot");
           await tagIssueNeedsHuman(ghBase, botTok, row.repo, row.issue_number);
         } catch {
           // best-effort GitHub label on linked issue
         }
-        await env.AUDIT_DB.prepare(
-          `UPDATE review_queue SET status = 'awaiting_owner', hermes_verdict = ?1, hermes_reason = ?2, updated_at = ?3 WHERE review_id = ?4`,
-        )
-          .bind(verdict, reason, new Date().toISOString(), reviewId)
-          .run();
         await writeAuditLog(env, {
           audit_id: `rev_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`,
           endpoint: "/api/review",
@@ -1739,22 +2009,20 @@ export default {
 
       const headRef = String(pr.head.ref || "");
       const headSha = String(pr.head.sha);
-      const isAutofix = headRef.startsWith("autofix/");
+      // R2-1: Must match autofix/* AND same head.repo.full_name AND Bot App 6478266 login!
+      const isAutofix = isTrustedAutofixPullRequest(pr, repo);
 
       const { token: ctoTok, ghBase } = await getInstallationToken(env, repo, "cto");
-      const targetState = isAutofix ? "pending" : "success";
-      const desc = isAutofix
-        ? "Awaiting automated second-tier patch review"
-        : "Non-autofix pull request auto-cleared";
-
-      await ghApiCall(ghBase, ctoTok, "POST", `/repos/${repo}/statuses/${headSha}`, {
-        state: targetState,
-        context: "cto-audit",
-        description: desc,
-      });
-
+      let targetState = "success";
       let reviewId = null;
-      if (isAutofix) {
+
+      if (!isAutofix) {
+        await ghApiCall(ghBase, ctoTok, "POST", `/repos/${repo}/statuses/${headSha}`, {
+          state: "success",
+          context: "cto-audit",
+          description: "Non-autofix pull request auto-cleared",
+        });
+      } else {
         reviewId = `rv_${repo.split("/")[1].toLowerCase()}_${pr.number}`;
         const mIss = headRef.match(/^autofix\/issue-(\d+)/);
         const issNum = mIss ? Number(mIss[1]) : null;
@@ -1762,33 +2030,79 @@ export default {
         const prHtmlUrl = String(pr.html_url || `https://github.com/${repo}/pull/${pr.number}`);
         const diffUrl = String(pr.diff_url || `https://github.com/${repo}/pull/${pr.number}.diff`);
 
-        const existingRow = await env.AUDIT_DB.prepare(`SELECT * FROM review_queue WHERE repo = ?1 AND pr_number = ?2`)
+        // R2-4 + R2-5 + S-4: Single atomic INSERT ... ON CONFLICT(repo, pr_number) DO UPDATE (never throws 500 on concurrent opened/synchronize; voided never resurrects on reopened!)
+        await env.AUDIT_DB.prepare(
+          `INSERT INTO review_queue (
+             review_id, repo, pr_number, issue_number, head_sha, branch, pr_html_url, diff_url,
+             status, fix_rounds, ci_fail_count, merge_retry_count, created_at, updated_at
+           )
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending_hermes', 0, 0, 0, ?9, ?9)
+           ON CONFLICT(repo, pr_number) DO UPDATE SET
+             head_sha = CASE
+               WHEN review_queue.status IN ('merged', 'voided') OR ?10 = 'opened' THEN review_queue.head_sha
+               ELSE excluded.head_sha
+             END,
+             branch = CASE
+               WHEN review_queue.status IN ('merged', 'voided') OR ?10 = 'opened' THEN review_queue.branch
+               ELSE excluded.branch
+             END,
+             status = CASE
+               WHEN review_queue.status IN ('merged', 'voided') THEN review_queue.status
+               WHEN ?10 = 'synchronize' AND review_queue.last_bot_fix_sha IS NOT NULL AND review_queue.last_bot_fix_sha = excluded.head_sha THEN review_queue.status
+               WHEN ?10 IN ('synchronize', 'reopened') THEN 'pending_hermes'
+               ELSE review_queue.status
+             END,
+             hermes_verdict = CASE
+               WHEN review_queue.status IN ('merged', 'voided') THEN review_queue.hermes_verdict
+               WHEN ?10 = 'synchronize' AND review_queue.last_bot_fix_sha IS NOT NULL AND review_queue.last_bot_fix_sha = excluded.head_sha THEN review_queue.hermes_verdict
+               WHEN ?10 IN ('synchronize', 'reopened') THEN NULL
+               ELSE review_queue.hermes_verdict
+             END,
+             owner_decision = CASE
+               WHEN review_queue.status IN ('merged', 'voided') THEN review_queue.owner_decision
+               WHEN ?10 = 'synchronize' AND review_queue.last_bot_fix_sha IS NOT NULL AND review_queue.last_bot_fix_sha = excluded.head_sha THEN review_queue.owner_decision
+               WHEN ?10 IN ('synchronize', 'reopened') THEN NULL
+               ELSE review_queue.owner_decision
+             END,
+             merge_retry_count = CASE
+               WHEN review_queue.status IN ('merged', 'voided') THEN review_queue.merge_retry_count
+               WHEN ?10 = 'synchronize' AND review_queue.last_bot_fix_sha IS NOT NULL AND review_queue.last_bot_fix_sha = excluded.head_sha THEN review_queue.merge_retry_count
+               WHEN ?10 IN ('synchronize', 'reopened') THEN 0
+               ELSE review_queue.merge_retry_count
+             END,
+             updated_at = excluded.updated_at`,
+        )
+          .bind(reviewId, repo, Number(pr.number), issNum, headSha, headRef, prHtmlUrl, diffUrl, nowIso, action)
+          .run();
+
+        const curRow = await env.AUDIT_DB.prepare(`SELECT status, review_id FROM review_queue WHERE repo = ?1 AND pr_number = ?2`)
           .bind(repo, Number(pr.number))
           .first();
+        reviewId = curRow?.review_id || reviewId;
 
-        if (!existingRow) {
-          await env.AUDIT_DB.prepare(
-            `INSERT INTO review_queue (review_id, repo, pr_number, issue_number, head_sha, branch, pr_html_url, diff_url, status, fix_rounds, ci_fail_count, merge_retry_count, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending_hermes', 0, 0, 0, ?9, ?9)`,
-          )
-            .bind(reviewId, repo, Number(pr.number), issNum, headSha, headRef, prHtmlUrl, diffUrl, nowIso)
-            .run();
-        } else if (action === "synchronize" && existingRow.last_bot_fix_sha && existingRow.last_bot_fix_sha === headSha) {
-          // S-4 exception: Bot's own automated fix commit preserves pending_hermes & fix_rounds
-          await env.AUDIT_DB.prepare(
-            `UPDATE review_queue SET head_sha = ?1, branch = ?2, updated_at = ?3 WHERE review_id = ?4`,
-          )
-            .bind(headSha, headRef, nowIso, existingRow.review_id)
-            .run();
-        } else if (!["merged", "voided"].includes(existingRow.status) || action === "reopened") {
-          // S-4: External synchronize resets non-merged/voided rows back to pending_hermes, preserving fix_rounds & clearing prior decision
-          await env.AUDIT_DB.prepare(
-            `UPDATE review_queue
-             SET head_sha = ?1, branch = ?2, status = 'pending_hermes', hermes_verdict = NULL, owner_decision = NULL, merge_retry_count = 0, updated_at = ?3
-             WHERE review_id = ?4`,
-          )
-            .bind(headSha, headRef, nowIso, existingRow.review_id)
-            .run();
+        if (curRow?.status === "voided") {
+          // R2-5: voided stays voided permanently; rewrite cto-audit=failure and post fixed rejection comment on reopened
+          targetState = "failure";
+          await ghApiCall(ghBase, ctoTok, "POST", `/repos/${repo}/statuses/${headSha}`, {
+            state: "failure",
+            context: "cto-audit",
+            description: "Marked void previously; open a new PR for re-review",
+          });
+          if (action === "reopened") {
+            const { token: botTok } = await getInstallationToken(env, repo, "bot");
+            await ghApiCall(ghBase, botTok, "POST", `/repos/${repo}/issues/${pr.number}/comments`, {
+              body: FIXED_VOID_REOPEN_COMMENT,
+            });
+          }
+        } else if (curRow?.status === "merged") {
+          targetState = "success";
+        } else {
+          targetState = "pending";
+          await ghApiCall(ghBase, ctoTok, "POST", `/repos/${repo}/statuses/${headSha}`, {
+            state: "pending",
+            context: "cto-audit",
+            description: "Awaiting automated second-tier patch review",
+          });
         }
       }
 
@@ -1799,7 +2113,14 @@ export default {
         repo,
         issue_or_pr: Number(pr.number),
         status: `cto_audit_${targetState}`,
-        request_json: JSON.stringify({ action, branch: headRef, head_sha: headSha }),
+        request_json: JSON.stringify({
+          action,
+          branch: headRef,
+          head_sha: headSha,
+          head_repo: pr?.head?.repo?.full_name || null,
+          user: pr?.user?.login || null,
+          trusted_autofix: isAutofix,
+        }),
         response_json: JSON.stringify({ state: targetState, review_id: reviewId }),
       });
 
