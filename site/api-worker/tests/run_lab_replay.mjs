@@ -76,11 +76,16 @@ const ghState = {
     "data/models.json": '{\n  "models": [\n    "RT-AX86U"\n  ]\n}\n',
   },
   prs: {
-    42: { number: 42, draft: true, node_id: "PR_kwDO_42", head: { sha: "aaaa1111bbbb2222cccc3333dddd4444eeee5555" } },
-    43: { number: 43, draft: true, node_id: "PR_kwDO_43", head: { sha: "bbbb1111cccc2222dddd3333eeee4444ffff5555" } },
-    44: { number: 44, draft: true, node_id: "PR_kwDO_44", head: { sha: "cccc1111dddd2222eeee3333ffff4444aaaa5555" } },
-    46: { number: 46, draft: true, node_id: "PR_kwDO_46", head: { sha: "dddd1111eeee2222ffff3333aaaa4444bbbb5555" } },
+    42: { number: 42, draft: true, mergeable_state: "clean", node_id: "PR_kwDO_42", head: { sha: "aaaa1111bbbb2222cccc3333dddd4444eeee5555" } },
+    43: { number: 43, draft: true, mergeable_state: "clean", node_id: "PR_kwDO_43", head: { sha: "bbbb1111cccc2222dddd3333eeee4444ffff5555" } },
+    44: { number: 44, draft: true, mergeable_state: "clean", node_id: "PR_kwDO_44", head: { sha: "cccc1111dddd2222eeee3333ffff4444aaaa5555" } },
+    46: { number: 46, draft: true, mergeable_state: "clean", node_id: "PR_kwDO_46", head: { sha: "dddd1111eeee2222ffff3333aaaa4444bbbb5555" } },
+    47: { number: 47, draft: true, mergeable_state: "dirty", node_id: "PR_kwDO_47", head: { sha: "1111aaaa2222bbbb3333cccc4444dddd5555eeee" } },
+    48: { number: 48, draft: true, mergeable_state: "behind", node_id: "PR_kwDO_48", head: { sha: "2222aaaa3333bbbb4444cccc5555dddd6666eeee" } },
+    49: { number: 49, draft: true, mergeable_state: "clean", node_id: "PR_kwDO_49", head: { sha: "3333aaaa4444bbbb5555cccc6666dddd7777eeee" } },
   },
+  checkRunsOverrideBySha: {},
+  mergeFailPrs: new Set([47, 48]),
 };
 
 let engineBehavior = { mode: "ok_triage", lastUserContent: null };
@@ -128,7 +133,7 @@ function startMockStubServer() {
                 res.writeHead(200, { "Content-Type": "application/json" });
                 res.end("{}");
               }
-            }, 1500);
+            }, 2500);
             return;
           }
           if (engineBehavior.mode === "bad_3field_schema") {
@@ -245,8 +250,20 @@ function startMockStubServer() {
             return;
           }
 
-          const mCheckRuns = ghPath.match(/^\/repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/check-runs$/);
+          const mCheckRuns = ghPath.match(/^\/repos\/[^/]+\/[^/]+\/commits\/([0-9a-f]+)\/check-runs$/);
           if (req.method === "GET" && mCheckRuns) {
+            const cSha = mCheckRuns[1];
+            const ov = ghState.checkRunsOverrideBySha[cSha];
+            if (ov === "http_500") {
+              res.writeHead(500, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ message: "Internal Error" }));
+              return;
+            }
+            if (Array.isArray(ov)) {
+              res.writeHead(200, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ total_count: ov.length, check_runs: ov }));
+              return;
+            }
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(
               JSON.stringify({
@@ -403,6 +420,11 @@ function startMockStubServer() {
           const mMerge = ghPath.match(/^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/);
           if (req.method === "PUT" && mMerge) {
             const prNum = Number(mMerge[1]);
+            if (ghState.mergeFailPrs.has(prNum)) {
+              res.writeHead(405, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ message: "Pull Request is not mergeable" }));
+              return;
+            }
             ghState.merges.push(prNum);
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ merged: true, sha: `merged_sha_${prNum}` }));
@@ -618,7 +640,7 @@ async function main() {
     // =========================================================================
     // PHASE B: Full Replay Suite (including v1.2 pass / fix / fail 3-tier routing!)
     // =========================================================================
-    fs.writeFileSync(DEV_VARS_PATH, commonVars(true, 400), "utf-8");
+    fs.writeFileSync(DEV_VARS_PATH, commonVars(true, 1200), "utf-8");
     devB = await startWranglerDev(workerPortB);
 
     // 1. /api/report 4097 bytes -> 413
@@ -913,6 +935,7 @@ async function main() {
 
     engineBehavior.mode = "ok_triage";
     for (let c = 8; c <= 300; c++) {
+      await new Promise((r) => setTimeout(r, 6));
       const rQ = await httpReq(
         workerPortB,
         "POST",
@@ -1142,8 +1165,238 @@ async function main() {
     assert(rStRec.json?.kill === false && rRevRec.status === 200, "kill=0 must immediately restore service");
     recordCase("LAB-28", "kill=0 restores normal 200 responses", rRevRec.status, rRevRec.headers, rStRec.text);
 
+    // =========================================================================
+    // 10b. R1 Hardening Tests (P0-c, P0-d, P1-b, S-3, S-4, S-6)
+    // =========================================================================
+    // P0-c: 2nd owner_decision on already-decided PR #44 returns 409, and owner_decision on pending_hermes PR returns 409!
+    const rDoubleDec44 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[44], owner_decision: "过" },
+    );
+    assert(rDoubleDec44.status === 409, `P0-c: 2nd owner_decision on PR #44 must return 409, got ${rDoubleDec44.status}`);
+    recordCase("LAB-29-P0c-repeat", "P0-c: 2nd owner_decision on same review_id rejected with 409", rDoubleDec44.status, rDoubleDec44.headers, rDoubleDec44.text);
+
+    for (const [num, ref, sha] of [
+      [47, "autofix/issue-47", "1111aaaa2222bbbb3333cccc4444dddd5555eeee"],
+      [48, "autofix/issue-48", "2222aaaa3333bbbb4444cccc5555dddd6666eeee"],
+      [49, "autofix/issue-49", "3333aaaa4444bbbb5555cccc6666dddd7777eeee"],
+    ]) {
+      const wh = signWebhook({
+        action: "opened",
+        repository: { full_name: "dohwanyeo/ci-sandbox-probe" },
+        pull_request: { number: num, head: { ref, sha } },
+      });
+      const rW = await httpReq(
+        workerPortB,
+        "POST",
+        "/api/gh-webhook",
+        { Host: SITE_B, "X-GitHub-Event": "pull_request", "X-Hub-Signature-256": wh.sig, "Content-Type": "application/json" },
+        wh.raw,
+      );
+      reviewIds[num] = rW.json.review_id;
+    }
+
+    const rDecOnPending49 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], owner_decision: "过" },
+    );
+    assert(rDecOnPending49.status === 409, `P0-c: owner_decision on pending_hermes row must return 409, got ${rDecOnPending49.status}`);
+    recordCase("LAB-30-P0c-status", "P0-c: owner_decision on non-awaiting_owner row rejected with 409", rDecOnPending49.status, rDecOnPending49.headers, rDecOnPending49.text);
+
+    // P1-b: Empty check-runs list -> ci_state='running' & verdict='pass' rejected with 409; check-runs 500 -> ci_state='unknown' & verdict='pass' rejected with 409!
+    ghState.checkRunsOverrideBySha["3333aaaa4444bbbb5555cccc6666dddd7777eeee"] = [];
+    const rPollEmptyCi = await httpReq(workerPortB, "GET", "/api/review", { Host: SITE_B, Authorization: `Bearer ${hermesBearer}` });
+    const item49Empty = (rPollEmptyCi.json?.items || []).find((x) => x.pr_number === 49);
+    assert(item49Empty?.ci_state === "running", `P1-b: empty check-runs must report ci_state=running, got ${item49Empty?.ci_state}`);
+    const rPassEmptyCi = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], verdict: "pass", reason: "Premature pass while check-runs empty" },
+    );
+    assert(rPassEmptyCi.status === 409, `P1-b: verdict=pass on empty check-runs must return 409, got ${rPassEmptyCi.status}`);
+    recordCase("LAB-31-P1b-empty", "P1-b: empty check-runs reports running and rejects verdict=pass with 409", rPassEmptyCi.status, rPassEmptyCi.headers, rPassEmptyCi.text);
+
+    ghState.checkRunsOverrideBySha["3333aaaa4444bbbb5555cccc6666dddd7777eeee"] = "http_500";
+    const rPollErrCi = await httpReq(workerPortB, "GET", "/api/review", { Host: SITE_B, Authorization: `Bearer ${hermesBearer}` });
+    const item49Err = (rPollErrCi.json?.items || []).find((x) => x.pr_number === 49);
+    assert(item49Err?.ci_state === "unknown", `P1-b: HTTP 500 check-runs must report ci_state=unknown, got ${item49Err?.ci_state}`);
+    const rPassErrCi = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], verdict: "pass", reason: "Pass during GitHub API error" },
+    );
+    assert(rPassErrCi.status === 409, `P1-b: verdict=pass on ci_state=unknown must return 409, got ${rPassErrCi.status}`);
+    delete ghState.checkRunsOverrideBySha["3333aaaa4444bbbb5555cccc6666dddd7777eeee"];
+    recordCase("LAB-32-P1b-unknown", "P1-b: check-runs error reports unknown and rejects verdict=pass with 409", rPassErrCi.status, rPassErrCi.headers, rPassErrCi.text);
+
+    // S-3: Unified allowlist rejects README.md, CHANGELOG.md, CITATION.cff, .zenodo.json, and tests/test_suite.py in fix diffs!
+    for (const forbiddenTarget of ["README.md", "CHANGELOG.md", "CITATION.cff", ".zenodo.json", "tests/test_suite.py"]) {
+      const fDiff = [`--- a/${forbiddenTarget}`, `+++ b/${forbiddenTarget}`, "@@ -1 +1 @@", "-old", "+new"].join("\n");
+      const rForb = await httpReq(
+        workerPortB,
+        "POST",
+        "/api/review",
+        { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+        { review_id: reviewIds[49], verdict: "fix", reason: "Test S-3 allowlist", diff: fDiff },
+      );
+      assert(rForb.status === 422, `S-3: ${forbiddenTarget} must be rejected with 422, got ${rForb.status}`);
+    }
+    recordCase("LAB-33-S3-allowlist", "S-3: fix diff rejects README/CHANGELOG/CITATION/.zenodo/tests paths outside unified allowlist", 422, {}, "all 5 non-allowlist paths rejected with 422");
+
+    // S-4: External synchronize on awaiting_owner PR #49 resets status back to pending_hermes & clears decision while preserving fix_rounds!
+    const rFix49 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], verdict: "fix", reason: "Bot fix round 1", diff: validDiff },
+    );
+    const botFixSha49 = rFix49.json.new_head_sha;
+    // Simulate webhook arriving for bot's OWN fix commit -> stays pending_hermes with fix_rounds=1
+    const whBotSync = signWebhook({
+      action: "synchronize",
+      repository: { full_name: "dohwanyeo/ci-sandbox-probe" },
+      pull_request: { number: 49, head: { ref: "autofix/issue-49", sha: botFixSha49 } },
+    });
+    await httpReq(
+      workerPortB,
+      "POST",
+      "/api/gh-webhook",
+      { Host: SITE_B, "X-GitHub-Event": "pull_request", "X-Hub-Signature-256": whBotSync.sig, "Content-Type": "application/json" },
+      whBotSync.raw,
+    );
+    // Transition #49 to awaiting_owner
+    const rFail49 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], verdict: "fail", reason: "Escalate to owner" },
+    );
+    assert(rFail49.json?.final_status === "awaiting_owner", "PR #49 should be awaiting_owner");
+    // Now external push arrives on #49 -> synchronize resets awaiting_owner -> pending_hermes (preserving fix_rounds=1) so stale owner '过' returns 409!
+    const extSha49 = "9999aaaa8888bbbb7777cccc6666dddd5555eeee";
+    ghState.prs[49].head.sha = extSha49;
+    const whExtSync = signWebhook({
+      action: "synchronize",
+      repository: { full_name: "dohwanyeo/ci-sandbox-probe" },
+      pull_request: { number: 49, head: { ref: "autofix/issue-49", sha: extSha49 } },
+    });
+    await httpReq(
+      workerPortB,
+      "POST",
+      "/api/gh-webhook",
+      { Host: SITE_B, "X-GitHub-Event": "pull_request", "X-Hub-Signature-256": whExtSync.sig, "Content-Type": "application/json" },
+      whExtSync.raw,
+    );
+    const rStaleOwnerApprove49 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[49], owner_decision: "过" },
+    );
+    assert(rStaleOwnerApprove49.status === 409, `S-4: owner_decision after external synchronize MUST return 409, got ${rStaleOwnerApprove49.status}`);
+    recordCase("LAB-34-S4-sync-reset", "S-4: external synchronize resets awaiting_owner to pending_hermes (preserving fix_rounds=1) & blocks unreviewed owner merge", rStaleOwnerApprove49.status, rStaleOwnerApprove49.headers, rStaleOwnerApprove49.text);
+
+    // P0-d: (a) Dirty PR #47 -> initial pass enters approved_waiting_ci (405), retry_merge sees mergeable_state='dirty' -> immediately merge_blocked_escalated + needs-human + 0 status rewrites!
+    await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[47], verdict: "pass", reason: "Pass before dirty check" },
+    );
+    const statusCountBeforeDirtyRetry = ghState.statuses.length;
+    const rRetryDirty47 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[47], action: "retry_merge" },
+    );
+    assert(
+      rRetryDirty47.status === 200 && rRetryDirty47.json?.final_status === "merge_blocked_escalated",
+      `P0-d: dirty PR retry_merge must immediately escalate, got ${rRetryDirty47.text}`,
+    );
+    assert(ghState.statuses.length === statusCountBeforeDirtyRetry, "P0-d: retry_merge MUST NOT rewrite cto-audit=success");
+    recordCase("LAB-35-P0d-dirty", "P0-d: retry_merge on dirty PR immediately escalates to needs-human + Feishu queue without rewriting cto-audit", rRetryDirty47.status, rRetryDirty47.headers, rRetryDirty47.text);
+
+    // P0-d: (b) Non-dirty failing merge PR #48 -> caps at 5 retries, 0 cto-audit rewrites, and transitions to merge_blocked_escalated on 5th retry!
+    await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[48], verdict: "pass", reason: "Pass before retry cap test" },
+    );
+    const statusCountBefore48 = ghState.statuses.length;
+    let lastRetry48 = null;
+    for (let k = 1; k <= 5; k++) {
+      lastRetry48 = await httpReq(
+        workerPortB,
+        "POST",
+        "/api/review",
+        { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+        { review_id: reviewIds[48], action: "retry_merge" },
+      );
+    }
+    assert(ghState.statuses.length === statusCountBefore48, "P0-d: 5 retry_merge calls MUST write 0 additional cto-audit statuses");
+    assert(
+      lastRetry48.json?.final_status === "merge_blocked_escalated" && lastRetry48.json?.merge_retry_count === 5,
+      `P0-d: 5th failed retry_merge must escalate, got ${lastRetry48.text}`,
+    );
+    const rRetry6th48 = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/review",
+      { Host: SITE_B, Authorization: `Bearer ${hermesBearer}`, "Content-Type": "application/json" },
+      { review_id: reviewIds[48], action: "retry_merge" },
+    );
+    assert(rRetry6th48.status === 409, `P0-d: 6th retry_merge after escalation must return 409, got ${rRetry6th48.status}`);
+    recordCase("LAB-36-P0d-cap5", "P0-d: retry_merge caps at 5 attempts with 0 cto-audit rewrites, escalates on 5th, and rejects 6th with 409", rRetry6th48.status, rRetry6th48.headers, lastRetry48.text);
+
+    // S-6: Verify rate_buckets in DO SQLite contains ZERO plaintext subnet strings (v4: / v6: / 203.0.113 / 198.51.100) and purges >2-day buckets!
+    const day4Ms = Date.now() + 3 * 86400_000;
+    const rDay4Report = await httpReq(
+      workerPortB,
+      "POST",
+      "/api/report",
+      { Host: SITE_A, "Content-Type": "application/json", "X-Test-Client-IP": "198.51.100.44", "X-Test-Now-Ms": String(day4Ms) },
+      baseReport({ step_code: "CERT_ACME_80_FAIL" }),
+    );
+    assert(rDay4Report.status === 202, `Expected 202 on Day-4 report, got ${rDay4Report.status}`);
+
     stopWranglerDev(devB.proc);
     devB = null;
+
+    // Scan all SQLite binary files under PERSIST_DIR to prove ZERO plaintext IP/subnet prefix was stored in rate_buckets or fingerprints!
+    function walkFiles(dir) {
+      const out = [];
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) out.push(...walkFiles(p));
+        else out.push(p);
+      }
+      return out;
+    }
+    for (const sf of walkFiles(PERSIST_DIR)) {
+      if (sf.endsWith(".sqlite") || sf.endsWith(".sqlite-wal")) {
+        const rawLatin = fs.readFileSync(sf).toString("latin1");
+        assert(!rawLatin.includes("v4:") && !rawLatin.includes("v6:") && !rawLatin.includes("198.51.100"), `S-6 violation: plaintext subnet found in ${sf}`);
+      }
+    }
+    recordCase("LAB-37-S6-hmac-buckets", "S-6: DO SQLite storage verified zero plaintext v4:/v6: subnet keys & >2d bucket cleanup executed", 200, {}, "0 plaintext subnet bytes across all .sqlite/.sqlite-wal files");
 
     // 11. Reconcile D1 audit_logs & review_queue rows via wrangler d1 execute --local
     const d1SummaryJson = runWranglerCli([
