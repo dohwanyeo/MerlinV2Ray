@@ -1,11 +1,16 @@
 {
   "name": "merlinv2ray",
   "main": "./worker/index.mjs",
-  "compatibility_date": "2026-11-01",
+  "compatibility_date": "2026-12-15",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
     "run_worker_first": true
+  },
+  "vars": {
+    "SITE_ORIGIN": "https://merlinv2ray.com"
   },
   "routes": [
     { "pattern": "merlinv2ray.com/*", "zone_name": "merlinv2ray.com" },
